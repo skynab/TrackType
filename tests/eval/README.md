@@ -101,6 +101,8 @@ TRACKTYPE_EVAL_REPORT=eval-base.en.tsv \
 | `TRACKTYPE_EVAL_CHUNK_MS` | size of each buffer fed to the engine | `20` |
 | `TRACKTYPE_EVAL_TAIL_MS` | silence after each clip, i.e. how long you wait before stopping dictation | `500` |
 | `TRACKTYPE_EVAL_REALTIME` | `1` feeds audio at wall-clock speed (see below) | `0` |
+| `TRACKTYPE_EVAL_BEAM` | beam size for the final text, `1` = greedy | engine default |
+| `TRACKTYPE_EVAL_CONTEXT` | `1` prompts each decode with the session's earlier text, `0` doesn't | engine default |
 | `TRACKTYPE_EVAL_REPORT` | write per-clip results to this TSV file | none |
 | `TRACKTYPE_EVAL_MAX_WER` | fail if overall WER is above this, e.g. `0.15` or `15%` | none |
 
@@ -130,8 +132,11 @@ for clips with errors a word-level diff:
   stopped, so this is roughly one decode, plus any backlog in realtime mode.
 - **Overall WER** is total errors divided by total reference words, so long clips
   count for more than short ones.
-- **RTF** (real-time factor) is processing time divided by audio length. Above
-  1.0, the model can't keep up with live speech and the app would drop audio.
+- **RTF** (real-time factor) is processing time divided by audio length, with a
+  live preview decoded every 0.8 s of speech. When the app falls behind, it skips
+  previews to catch up, so an RTF a little above 1.0 is fine. Whether a model really
+  keeps up shows in realtime mode: audio is only dropped once the engine is 10 s
+  behind.
 
 ### Modes
 

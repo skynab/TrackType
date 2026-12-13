@@ -81,6 +81,7 @@ public slots:
             m_ctx = nullptr;
         }
         resetUtterance();
+        m_context.clear();
 
         whisper_context_params cparams = whisper_context_default_params();
         cparams.use_gpu = false;   // CPU-only build
@@ -97,6 +98,14 @@ public slots:
     void setLanguage(const QString& lang)
     {
         m_language = lang.isEmpty() ? QStringLiteral("auto") : lang;
+    }
+
+    void setDecodeOptions(int beamSize, bool useContext)
+    {
+        m_beamSize   = qBound(1, beamSize, 8);
+        m_useContext = useContext;
+        if (!m_useContext)
+            m_context.clear();
     }
 
     // A buffer of contiguous mono / 16 kHz / 16-bit PCM from AudioCapture.
@@ -116,6 +125,7 @@ public slots:
         if (m_ctx && m_inSpeech)
             finalizeUtterance();
         resetUtterance();
+        m_context.clear();   // the next session may be in another document
         emit flushed();
     }
 
@@ -135,6 +145,7 @@ private:
     static constexpr int   kMaxUtteranceMs    = 20000;  // force finalize past this
     static constexpr int   kMinUtteranceMs    = 300;    // ignore sub-blips
     static constexpr int   kMaxPartialLagMs   = 300;    // skip partials when further behind
+    static constexpr int   kMaxContextChars   = 300;    // ≈ 70 tokens of earlier text as prompt
 
     // Whether to spend a decode on a partial now.  `currentBytes` is the buffer
     // being processed; anything queued beyond it is audio we are behind on.
@@ -190,10 +201,27 @@ private:
     {
         if (utteranceMs() >= kMinUtteranceMs) {
             const QString t = transcribe(m_utter, /*singleSegment*/ false);
-            if (!t.isEmpty())
+            if (!t.isEmpty()) {
                 emit finalTranscript(t);
+                rememberContext(t);
+            }
         }
         resetUtterance();
+    }
+
+    // Keep the session's most recent text, cut at a word boundary, to prompt
+    // the next decode: whisper then continues the same sentence, names and
+    // style instead of starting each utterance cold.
+    void rememberContext(const QString& text)
+    {
+        if (!m_useContext)
+            return;
+        m_context = m_context.isEmpty() ? text : m_context + QLatin1Char(' ') + text;
+        if (m_context.size() > kMaxContextChars) {
+            const int cut   = int(m_context.size()) - kMaxContextChars;
+            const int space = int(m_context.indexOf(QLatin1Char(' '), cut));
+            m_context = m_context.mid(space >= 0 ? space + 1 : cut);
+        }
     }
 
     QString transcribe(const QByteArray& pcm, bool singleSegment)
@@ -208,7 +236,13 @@ private:
         for (int i = 0; i < n; ++i)
             f[i] = s[i] / 32768.0f;
 
-        whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+        // Beam search only for finals: partials are a throwaway preview, and
+        // decoding them quickly is what keeps the worker from falling behind.
+        const bool beam = !singleSegment && m_beamSize > 1;
+        whisper_full_params p = whisper_full_default_params(
+            beam ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
+        if (beam)
+            p.beam_search.beam_size = m_beamSize;
         p.n_threads        = qBound(1, QThread::idealThreadCount(), 8);
         p.print_progress   = false;
         p.print_realtime   = false;
@@ -216,13 +250,16 @@ private:
         p.print_timestamps = false;
         p.no_timestamps    = true;
         p.single_segment   = singleSegment;
-        p.no_context       = true;     // utterances are independent
+        p.no_context       = true;     // context comes only from the prompt below
         p.translate        = false;
         p.suppress_blank   = true;
 
         // Keep the language bytes alive for the duration of the call.
         const QByteArray lang = m_language.toUtf8();
         p.language = lang.constData();
+        const QByteArray prompt = m_useContext ? m_context.toUtf8() : QByteArray();
+        if (!prompt.isEmpty())
+            p.initial_prompt = prompt.constData();
 
         if (whisper_full(m_ctx, p, f.data(), n) != 0) {
             emit errorOccurred(tr("Speech recognition failed."));
@@ -241,6 +278,9 @@ private:
 
     whisper_context* m_ctx = nullptr;
     QString          m_language = QStringLiteral("en");
+    int              m_beamSize   = WhisperDecodeOptions().beamSize;
+    bool             m_useContext = WhisperDecodeOptions().useContext;
+    QString          m_context;      // this session's recent final text
 
     QByteArray m_utter;            // current utterance PCM (contiguous)
     bool       m_inSpeech       = false;
@@ -272,6 +312,8 @@ WhisperSttEngine::WhisperSttEngine(QObject* parent)
             m_worker, &WhisperWorker::setLanguage);
     connect(this, &WhisperSttEngine::requestFlush,
             m_worker, &WhisperWorker::flush);
+    connect(this, &WhisperSttEngine::requestSetDecodeOptions,
+            m_worker, &WhisperWorker::setDecodeOptions);
 
     // Worker → engine: update state and re-emit on the owning thread.
     connect(m_worker, &WhisperWorker::modelLoaded, this, [this]{
@@ -312,6 +354,12 @@ void WhisperSttEngine::loadModel(const QString& modelPath)
 void WhisperSttEngine::setLanguage(const QString& lang)
 {
     emit requestSetLanguage(lang);
+}
+
+void WhisperSttEngine::setDecodeOptions(const WhisperDecodeOptions& options)
+{
+    m_decode = options;
+    emit requestSetDecodeOptions(options.beamSize, options.useContext);
 }
 
 int WhisperSttEngine::queuedMs() const

@@ -7,12 +7,9 @@ namespace {
 const char* kDefaultModel = "ggml-base.en.bin";
 const char* kBaseUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";
 
-// Download catalog.  base.en carries its authoritative checksum/size; the others
-// have empty sha256 (checksum skipped) until their values are filled in — see the
-// note below.  Order matters: the default model is listed first.
-//
-// TODO: populate the tiny.en and base (multilingual) sha256/size from the
-// canonical HuggingFace LFS pointers so those downloads are checksum-verified too.
+// Download catalog.  Checksums and sizes are the Hugging Face LFS values for
+// ggerganov/whisper.cpp, so every download is verified.  Order matters: the
+// default model is listed first.
 QList<ModelInfo> makeCatalog()
 {
     return {
@@ -22,10 +19,12 @@ QList<ModelInfo> makeCatalog()
           147964211, false },
         { "ggml-tiny.en.bin", "Tiny — English (fastest)",
           QString(kBaseUrl) + "ggml-tiny.en.bin",
-          QString(), 0, false },
+          "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+          77704715, false },
         { "ggml-base.bin",    "Base — multilingual",
           QString(kBaseUrl) + "ggml-base.bin",
-          QString(), 0, true },
+          "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+          147951465, true },
     };
 }
 } // namespace

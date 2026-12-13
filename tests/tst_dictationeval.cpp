@@ -29,6 +29,9 @@
 //    TRACKTYPE_EVAL_REALTIME  1 = feed at wall-clock speed, so a model
 //                             too slow for live use drops audio as it
 //                             would in the app                        (default 0)
+//    TRACKTYPE_EVAL_BEAM      beam size for final text, 1 = greedy  (default: engine's)
+//    TRACKTYPE_EVAL_CONTEXT   1/0: prompt with the session's earlier text
+//                                                                     (default: engine's)
 //    TRACKTYPE_EVAL_REPORT    write per-clip results to this TSV file
 //    TRACKTYPE_EVAL_MAX_WER   fail if overall WER exceeds this, e.g. 0.15 or 15%
 //
@@ -201,6 +204,10 @@ void DictationEval::evaluateClips()
             [&](const QString& m){ errors << m; });
 
     engine.setLanguage(lang);
+    WhisperDecodeOptions decode = engine.decodeOptions();
+    decode.beamSize   = qBound(1, envInt("TRACKTYPE_EVAL_BEAM", decode.beamSize), 8);
+    decode.useContext = envInt("TRACKTYPE_EVAL_CONTEXT", decode.useContext ? 1 : 0) != 0;
+    engine.setDecodeOptions(decode);
     engine.loadModel(model);
     QVERIFY2(QTest::qWaitFor([&]{ return engine.isModelLoaded() || !errors.isEmpty(); },
                              120000),
@@ -305,8 +312,11 @@ void DictationEval::evaluateClips()
 
     // ── Summary ──────────────────────────────────────────────────────────────
     qInfo().noquote() << QStringLiteral(
-        "=== %1 clips | model %2 | lang %3 | %4 ms buffers | %5 ms tail | %6 ===")
+        "=== %1 clips | model %2 | lang %3 | beam %4 | context %5 | %6 ms buffers | "
+        "%7 ms tail | %8 ===")
         .arg(results.size()).arg(QFileInfo(model).fileName(), lang)
+        .arg(decode.beamSize)
+        .arg(decode.useContext ? QStringLiteral("on") : QStringLiteral("off"))
         .arg(chunkMs).arg(tailMs)
         .arg(realtime ? QStringLiteral("realtime") : QStringLiteral("lossless"));
     qInfo().noquote() << QStringLiteral("Overall WER %1  (%2)")
@@ -320,8 +330,9 @@ void DictationEval::evaluateClips()
             .arg(totalDroppedMs).arg(totalAudioMs / 1000.0, 0, 'f', 1);
     } else {
         qInfo().noquote() << QStringLiteral(
-            "Processing took %1 s for %2 s of audio (real-time factor %3; above 1.0 "
-            "the live app would fall behind and drop audio)")
+            "Processing took %1 s for %2 s of audio (real-time factor %3, with every "
+            "preview decoded; the live app skips previews to keep up, so check "
+            "TRACKTYPE_EVAL_REALTIME=1 for drops)")
             .arg(totalWallMs / 1000.0, 0, 'f', 1).arg(totalAudioMs / 1000.0, 0, 'f', 1)
             .arg(double(totalWallMs) / qMax<qint64>(1, totalAudioMs), 0, 'f', 2);
     }
