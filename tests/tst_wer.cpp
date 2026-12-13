@@ -9,6 +9,7 @@ class WerTest : public QObject
 private slots:
     void normalizesCaseAndPunctuation();
     void numberSpacingIsNotAnError();
+    void compoundSpacingIsNotAnError();
     void keepsInWordApostrophes();
     void identicalTextIsZero();
     void countsSubstitution();
@@ -37,6 +38,20 @@ void WerTest::numberSpacingIsNotAnError()
              (QStringList{ "3", "pm", "on", "the", "14", "th" }));
     QCOMPARE(Wer::score("at 3 pm", "at 3pm").errors(), 0);
     QCOMPARE(Wer::score("at 3 pm", "at 4pm").substitutions, 1);
+}
+
+void WerTest::compoundSpacingIsNotAnError()
+{
+    QCOMPARE(Wer::score("for the offsite", "for the off-site").errors(), 0);
+    QCOMPARE(Wer::score("in the Lakeview room", "in the Lake View room").errors(), 0);
+    QCOMPARE(Wer::score("the PO number is", "the PONumber is").errors(), 0);
+    const Wer::Alignment a = Wer::align("in the Lakeview room", "in the Lake View room");
+    QCOMPARE(a.score.referenceWords, 4);
+    QCOMPARE(a.diff, QStringLiteral("in the lakeview room"));
+    const Wer::Alignment b = Wer::align("the po number", "the ponumber");
+    QCOMPARE(b.diff, QStringLiteral("the po number"));
+    // Different words are still errors.
+    QCOMPARE(Wer::score("offsite", "off sight").errors(), 2);
 }
 
 void WerTest::keepsInWordApostrophes()

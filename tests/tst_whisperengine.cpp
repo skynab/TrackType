@@ -82,13 +82,17 @@ void WhisperEngineTest::recognizesSpeechFromWav()
     QVERIFY(engine.isRunning());
 
     QSignalSpy finals(&engine, &SttEngine::finalTranscript);
+    QSignalSpy stopped(&engine, &SttEngine::stopped);
 
-    // Feed the speech, then ~1 s of silence so the VAD finalizes the utterance.
+    // Feed the speech, then silence so the VAD finalizes the last utterance,
+    // then stop; every final (the clip's pauses may split it) precedes stopped().
     engine.feedAudio(m_pcm);
     QTest::qWait(50);
-    engine.feedAudio(QByteArray(16000 * 2, '\0'));   // 1 s of silence at 16 kHz s16
+    engine.feedAudio(QByteArray(2 * 16000 * 2, '\0'));   // 2 s of silence at 16 kHz s16
+    engine.stop();
 
-    QVERIFY2(finals.wait(120000), "no finalTranscript was emitted in time");
+    QVERIFY2(stopped.wait(120000), "engine did not report stopped() in time");
+    QVERIFY2(!finals.isEmpty(), "no finalTranscript was emitted");
 
     // End-to-end: pipe each final transcript through the same TranscriptProcessor
     // the app uses, and assert the post-processing text is correct.
@@ -124,7 +128,10 @@ void WhisperEngineTest::stopFlushesOpenUtterance()
     QVERIFY(!engine.isRunning());
 
     QTRY_VERIFY_WITH_TIMEOUT(events.contains(QStringLiteral("stopped")), 120000);
-    QCOMPARE(events, (QStringList{ QStringLiteral("final"), QStringLiteral("stopped") }));
+    // One or more finals (the clip's own pauses may split it), then stopped().
+    QVERIFY2(events.size() >= 2, qPrintable(events.join(QLatin1Char(' '))));
+    QCOMPARE(events.last(), QStringLiteral("stopped"));
+    QCOMPARE(events.count(QStringLiteral("stopped")), 1);
     QVERIFY2(finalText.contains("country", Qt::CaseInsensitive),
              qPrintable(QStringLiteral("unexpected transcript: '%1'").arg(finalText)));
 

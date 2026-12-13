@@ -32,7 +32,7 @@ cmake --build build-tests --config Debug --parallel
 ctest --test-dir build-tests --output-on-failure
 ```
 
-- `TextNormalizer`, `TranscriptProcessor`, `AudioCapture`, `PcmConverter`, `Wer`,
+- `TextNormalizer`, `TranscriptProcessor`, `AudioCapture`, `PcmConverter`, `SpeechDetector`, `Wer`,
   `Placeholder` run headless everywhere (set `QT_QPA_PLATFORM=offscreen`).
 - The `Whisper` end-to-end test (WAV → engine → processor) only runs when a model
   and WAV are provided, so it is skipped unless you point it at them:

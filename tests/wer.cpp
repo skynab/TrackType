@@ -65,6 +65,16 @@ Alignment align(const QString& reference, const QString& hypothesis)
     const int n = int(ref.size());
     const int m = int(hyp.size());
 
+    // A compound written as one word on one side and two on the other
+    // ("offsite" / "off-site", "Lakeview" / "Lake View") is spacing, not a
+    // recognition error, so it aligns at no cost.
+    auto split = [&](int i, int j) {   // ref[i-1] == hyp[j-2] + hyp[j-1]
+        return i >= 1 && j >= 2 && ref[i - 1] == hyp[j - 2] + hyp[j - 1];
+    };
+    auto join = [&](int i, int j) {    // ref[i-2] + ref[i-1] == hyp[j-1]
+        return i >= 2 && j >= 1 && ref[i - 2] + ref[i - 1] == hyp[j - 1];
+    };
+
     // d(i, j): minimum edits turning ref[0..i) into hyp[0..j).
     std::vector<int> table(size_t(n + 1) * size_t(m + 1));
     auto d = [&](int i, int j) -> int& { return table[size_t(i) * size_t(m + 1) + size_t(j)]; };
@@ -73,7 +83,10 @@ Alignment align(const QString& reference, const QString& hypothesis)
     for (int i = 1; i <= n; ++i) {
         for (int j = 1; j <= m; ++j) {
             const int diag = d(i - 1, j - 1) + (ref[i - 1] == hyp[j - 1] ? 0 : 1);
-            d(i, j) = std::min({ diag, d(i - 1, j) + 1, d(i, j - 1) + 1 });
+            int best = std::min({ diag, d(i - 1, j) + 1, d(i, j - 1) + 1 });
+            if (split(i, j)) best = std::min(best, d(i - 1, j - 2));
+            if (join(i, j))  best = std::min(best, d(i - 2, j - 1));
+            d(i, j) = best;
         }
     }
 
@@ -92,6 +105,14 @@ Alignment align(const QString& reference, const QString& hypothesis)
                 ops << QStringLiteral("[%1->%2]").arg(ref[i - 1], hyp[j - 1]);
             }
             --i;
+            --j;
+        } else if (split(i, j) && d(i, j) == d(i - 1, j - 2)) {
+            ops << ref[i - 1];
+            --i;
+            j -= 2;
+        } else if (join(i, j) && d(i, j) == d(i - 2, j - 1)) {
+            ops << ref[i - 1] << ref[i - 2];   // reversed below
+            i -= 2;
             --j;
         } else if (i > 0 && d(i, j) == d(i - 1, j) + 1) {
             ++a.score.deletions;

@@ -1,6 +1,7 @@
 #include "whisperengine.h"
 
 #include "audiocapture.h"   // kSampleRate / kBytesPerSample (PCM contract)
+#include "speechdetector.h"
 #include "whisper.h"
 
 #include <QElapsedTimer>
@@ -20,21 +21,6 @@ inline int bytesToMs(int bytes)
     return bytesPerMs > 0 ? bytes / bytesPerMs : 0;
 }
 
-// RMS amplitude (0..1) of an int16 buffer — the same energy metric the toolbar
-// level meter shows; used here as a simple voice-activity detector.
-float rms16(const QByteArray& pcm)
-{
-    const int n = int(pcm.size() / int(sizeof(qint16)));
-    if (n <= 0)
-        return 0.0f;
-    const auto* s = reinterpret_cast<const qint16*>(pcm.constData());
-    double sumsq = 0.0;
-    for (int i = 0; i < n; ++i) {
-        const double v = s[i] / 32768.0;
-        sumsq += v * v;
-    }
-    return float(std::sqrt(sumsq / n));
-}
 } // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -42,7 +28,10 @@ float rms16(const QByteArray& pcm)
 //  all blocking whisper.cpp calls.
 //
 //  Segmentation strategy (reduces whisper's chunked lag):
-//   * An energy-threshold VAD splits the contiguous PCM stream into utterances.
+//   * SpeechDetector marks 20 ms frames as speech against an adaptive noise
+//     floor, which splits the contiguous PCM stream into utterances.  The
+//     300 ms before speech is detected is kept as a lead-in, so a soft first
+//     sound below the threshold is not cut off.
 //   * While speech continues, the growing utterance is re-decoded periodically
 //     and emitted as partialTranscript (live, may change).
 //   * After a short run of silence the utterance is finalized: decoded once more
@@ -129,6 +118,8 @@ public slots:
         if (m_ctx && m_inSpeech)
             finalizeUtterance();
         resetUtterance();
+        m_preRoll.clear();               // audio from before this session ended
+        m_detector.discardPending();     // keeps the noise history: same room
         m_context.clear();   // the next session may be in another document
         emit flushed();
     }
@@ -142,9 +133,13 @@ signals:
     void flushed();
 
 private:
-    // VAD / windowing tunables.
-    static constexpr float kVadThreshold     = 0.015f;  // RMS above this = speech
-    static constexpr int   kFinalizeSilenceMs = 700;    // trailing silence → finalize
+    // Segmentation tunables.
+    // Trailing silence that ends an utterance.  0.7 s split sentences at
+    // commas and breaths; 1.0 s had the fewest errors in the dictation eval
+    // (1.2 s was no better).  Stopping dictation flushes at once regardless.
+    static constexpr int   kFinalizeSilenceMs = 1000;
+    static constexpr int   kPreRollMs         = 300;    // lead-in kept before speech
+    static constexpr int   kMinVoicedMs       = 100;    // less speech than this: a click, not words
     static constexpr int   kPartialIntervalMs = 800;    // min gap between partials
     static constexpr int   kMaxPartialIntervalMs = 10000; // cap for slow models
     static constexpr int   kMaxUtteranceMs    = 20000;  // force finalize past this
@@ -167,6 +162,7 @@ private:
         m_utter.clear();
         m_inSpeech       = false;
         m_silenceMs      = 0;
+        m_voicedMs       = 0;
         m_msSincePartial = 0;
     }
 
@@ -174,17 +170,27 @@ private:
 
     void ingest(const QByteArray& pcm)
     {
-        const int   durMs  = bytesToMs(int(pcm.size()));
-        const bool  voiced = rms16(pcm) >= kVadThreshold;
+        for (const SpeechDetector::Frame& frame : m_detector.push(pcm))
+            ingestFrame(frame, int(pcm.size()));
+    }
 
-        if (voiced) {
+    void ingestFrame(const SpeechDetector::Frame& frame, int bufferBytes)
+    {
+        constexpr int durMs = SpeechDetector::kFrameMs;
+
+        if (frame.speech) {
+            if (!m_inSpeech) {
+                m_utter = m_preRoll;   // start with the lead-in
+                m_preRoll.clear();
+            }
             m_inSpeech  = true;
             m_silenceMs = 0;
-            m_utter.append(pcm);
+            m_voicedMs += durMs;
+            m_utter.append(frame.pcm);
             m_msSincePartial += durMs;
 
             // A skipped partial stays due, so it runs as soon as we catch up.
-            if (m_msSincePartial >= m_partialIntervalMs && partialsAllowed(int(pcm.size()))) {
+            if (m_msSincePartial >= m_partialIntervalMs && partialsAllowed(bufferBytes)) {
                 QElapsedTimer cost;
                 cost.start();
                 const QString t = transcribe(m_utter, /*singleSegment*/ true);
@@ -198,17 +204,24 @@ private:
                 finalizeUtterance();
         } else if (m_inSpeech) {
             // Keep a little trailing silence — it helps whisper close the segment.
-            m_utter.append(pcm);
+            m_utter.append(frame.pcm);
             m_silenceMs += durMs;
             if (m_silenceMs >= kFinalizeSilenceMs)
                 finalizeUtterance();
+        } else {
+            // Idle: keep the most recent audio as the next utterance's lead-in.
+            m_preRoll.append(frame.pcm);
+            const int maxBytes = kPreRollMs * SpeechDetector::kFrameBytes / durMs;
+            if (m_preRoll.size() > maxBytes)
+                m_preRoll.remove(0, int(m_preRoll.size()) - maxBytes);
         }
-        // else: idle silence before any speech — ignore.
     }
 
     void finalizeUtterance()
     {
-        if (utteranceMs() >= kMinUtteranceMs) {
+        // Skip blips (a click, a bump) that are not words: whisper would only
+        // invent text for them.
+        if (utteranceMs() >= kMinUtteranceMs && m_voicedMs >= kMinVoicedMs) {
             const QString t = transcribe(m_utter, /*singleSegment*/ false);
             if (!t.isEmpty()) {
                 emit finalTranscript(t);
@@ -291,9 +304,12 @@ private:
     bool             m_useContext = WhisperDecodeOptions().useContext;
     QString          m_context;      // this session's recent final text
 
+    SpeechDetector m_detector;
+    QByteArray m_preRoll;          // recent idle audio, the next lead-in
     QByteArray m_utter;            // current utterance PCM (contiguous)
     bool       m_inSpeech       = false;
     int        m_silenceMs      = 0;
+    int        m_voicedMs       = 0;   // speech frames in the current utterance
     int        m_msSincePartial = 0;
     int        m_partialIntervalMs = kPartialIntervalMs;   // adapts to decode cost
 };

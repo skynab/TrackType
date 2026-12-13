@@ -10,7 +10,8 @@
 //  minimum-edit-distance alignment of the two word sequences.  Both texts are
 //  normalized first (see normalizeWords) so that capitalization and
 //  punctuation, which TextNormalizer and the user's own style decide, do not
-//  count as recognition errors.
+//  count as recognition errors.  For the same reason a compound written as one
+//  word on one side and two on the other ("offsite" / "off-site") matches.
 // ─────────────────────────────────────────────────────────────────────────────
 namespace Wer {
 
