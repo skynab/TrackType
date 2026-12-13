@@ -71,6 +71,7 @@ set(SOURCES
     pcmconverter.cpp
     speechdetector.cpp
     nonspeechfilter.cpp
+    languagepolicy.cpp
     levelmeter.cpp
     whisperengine.cpp
     modelmanager.cpp
@@ -91,6 +92,7 @@ set(HEADERS
     pcmconverter.h
     speechdetector.h
     nonspeechfilter.h
+    languagepolicy.h
     levelmeter.h
     sttengine.h
     whisperengine.h

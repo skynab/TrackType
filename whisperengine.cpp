@@ -1,6 +1,7 @@
 #include "whisperengine.h"
 
 #include "audiocapture.h"   // kSampleRate / kBytesPerSample (PCM contract)
+#include "languagepolicy.h"
 #include "nonspeechfilter.h"
 #include "speechdetector.h"
 #include "whisper.h"
@@ -91,7 +92,7 @@ public slots:
 
     void setLanguage(const QString& lang)
     {
-        m_language = lang.isEmpty() ? QStringLiteral("auto") : lang;
+        m_language.setSetting(lang);
     }
 
     void setDecodeOptions(int beamSize, bool useContext)
@@ -122,6 +123,7 @@ public slots:
         m_preRoll.clear();               // audio from before this session ended
         m_detector.discardPending();     // keeps the noise history: same room
         m_context.clear();   // the next session may be in another document
+        m_language.endSession();   // ...or in another language
         emit flushed();
     }
 
@@ -247,6 +249,36 @@ private:
         }
     }
 
+    // Language for this decode (see LanguagePolicy).  Returns a whisper code, or
+    // "auto" to let whisper detect when nothing is known yet.
+    QString chooseLanguage(const std::vector<float>& samples, bool partial)
+    {
+        if (!whisper_is_multilingual(m_ctx))
+            return QStringLiteral("en");          // English-only model
+        if (partial || !m_language.needsDetection()) {
+            const QString lang = m_language.current();
+            return lang.isEmpty() ? QStringLiteral("auto") : lang;
+        }
+        float probability = 0.0f;
+        const QString detected = detectLanguage(samples, &probability);
+        const QString lang = m_language.chooseForFinal(detected, probability, m_voicedMs);
+        return lang.isEmpty() ? QStringLiteral("auto") : lang;
+    }
+
+    // Whisper's most likely language for `samples`, or empty on failure.
+    QString detectLanguage(const std::vector<float>& samples, float* probability)
+    {
+        const int threads = qBound(1, QThread::idealThreadCount(), 8);
+        if (whisper_pcm_to_mel(m_ctx, samples.data(), int(samples.size()), threads) != 0)
+            return {};
+        std::vector<float> probs(size_t(whisper_lang_max_id()) + 1, 0.0f);
+        const int id = whisper_lang_auto_detect(m_ctx, 0, threads, probs.data());
+        if (id < 0)
+            return {};
+        *probability = probs[size_t(id)];
+        return QString::fromLatin1(whisper_lang_str(id));
+    }
+
     QString transcribe(const QByteArray& pcm, bool singleSegment)
     {
         const int n = int(pcm.size() / AudioCapture::kBytesPerSample);
@@ -278,7 +310,7 @@ private:
         p.suppress_blank   = true;
 
         // Keep the language bytes alive for the duration of the call.
-        const QByteArray lang = m_language.toUtf8();
+        const QByteArray lang = chooseLanguage(f, singleSegment).toUtf8();
         p.language = lang.constData();
         const QByteArray prompt = m_useContext ? m_context.toUtf8() : QByteArray();
         if (!prompt.isEmpty())
@@ -301,7 +333,7 @@ private:
     const std::atomic<qint64>* m_queuedBytes;   // engine's in-flight audio
 
     whisper_context* m_ctx = nullptr;
-    QString          m_language = QStringLiteral("en");
+    LanguagePolicy   m_language;     // fixed setting, or per-session detection
     int              m_beamSize   = WhisperDecodeOptions().beamSize;
     bool             m_useContext = WhisperDecodeOptions().useContext;
     QString          m_context;      // this session's recent final text

@@ -80,6 +80,15 @@ target_include_directories(tst_nonspeechfilter PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(tst_nonspeechfilter PRIVATE ${QT}::Core ${QT}::Test)
 add_test(NAME NonSpeechFilter COMMAND tst_nonspeechfilter)
 
+# LanguagePolicy — per-session language lock for auto-detect (headless, fast).
+add_executable(tst_languagepolicy
+    tst_languagepolicy.cpp
+    ${CMAKE_SOURCE_DIR}/languagepolicy.cpp
+)
+target_include_directories(tst_languagepolicy PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(tst_languagepolicy PRIVATE ${QT}::Core ${QT}::Test)
+add_test(NAME LanguagePolicy COMMAND tst_languagepolicy)
+
 # WER scorer used by the dictation eval (headless, fast).
 add_executable(tst_wer
     tst_wer.cpp
@@ -98,6 +107,7 @@ add_executable(tst_whisperengine
     ${CMAKE_SOURCE_DIR}/whisperengine.cpp
     ${CMAKE_SOURCE_DIR}/speechdetector.cpp
     ${CMAKE_SOURCE_DIR}/nonspeechfilter.cpp
+    ${CMAKE_SOURCE_DIR}/languagepolicy.cpp
     ${CMAKE_SOURCE_DIR}/transcriptprocessor.cpp
     ${CMAKE_SOURCE_DIR}/textnormalizer.cpp
     # SttEngine has Q_OBJECT but no .cpp; list the header so AUTOMOC generates its
@@ -129,6 +139,7 @@ add_executable(tst_dictationeval
     ${CMAKE_SOURCE_DIR}/whisperengine.cpp
     ${CMAKE_SOURCE_DIR}/speechdetector.cpp
     ${CMAKE_SOURCE_DIR}/nonspeechfilter.cpp
+    ${CMAKE_SOURCE_DIR}/languagepolicy.cpp
     ${CMAKE_SOURCE_DIR}/sttengine.h
 )
 target_include_directories(tst_dictationeval PRIVATE ${CMAKE_SOURCE_DIR})
