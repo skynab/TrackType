@@ -14,7 +14,7 @@ jobs:
         include:
           - os: ubuntu-22.04
             name: Linux
-          - os: macos-14
+          - os: macos-15   # macos-14 runners are no longer supported
             name: macOS
           - os: windows-latest
             name: Windows
@@ -59,13 +59,18 @@ jobs:
         # Fast tests only — they don't link whisper, so this avoids compiling the
         # vendored whisper.cpp/ggml on every platform.  The whisper integration
         # test is built/run in a Linux-only step below.
-        run: cmake --build build-tests --config Debug --parallel --target tst_placeholder tst_audiocapture tst_textnormalizer tst_transcriptprocessor
+        run: >-
+          cmake --build build-tests --config Debug --parallel --target
+          tst_placeholder tst_audiocapture tst_textnormalizer tst_transcriptprocessor
+          tst_pcmconverter tst_speechdetector tst_nonspeechfilter tst_languagepolicy tst_wer
 
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen
-        # Exclude the Whisper integration test here; it runs in the Linux step.
-        run: ctest --test-dir build-tests -C Debug -E Whisper --output-on-failure
+        # Exclude the tests that link whisper: the integration test runs in the
+        # Linux step below, and DictationEval needs a recorded clip set
+        # (tests/eval/README.md), so it would only skip.
+        run: ctest --test-dir build-tests -C Debug -E "Whisper|DictationEval" --output-on-failure
 
       # ── Whisper end-to-end integration test (Linux only) ───────────────────────
       # Compiles whisper once here and runs real recognition against a small model.
@@ -106,7 +111,7 @@ jobs:
         include:
           - os: ubuntu-22.04
             name: Linux
-          - os: macos-14
+          - os: macos-15   # macos-14 runners are no longer supported
             name: macOS
           - os: windows-latest
             name: Windows
