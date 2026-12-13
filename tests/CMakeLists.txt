@@ -52,6 +52,15 @@ target_include_directories(tst_transcriptprocessor PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(tst_transcriptprocessor PRIVATE ${QT}::Core ${QT}::Test)
 add_test(NAME TranscriptProcessor COMMAND tst_transcriptprocessor)
 
+# WER scorer used by the dictation eval (headless, fast).
+add_executable(tst_wer
+    tst_wer.cpp
+    wer.cpp
+)
+target_include_directories(tst_wer PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(tst_wer PRIVATE ${QT}::Core ${QT}::Test)
+add_test(NAME Wer COMMAND tst_wer)
+
 # Whisper end-to-end integration test.  Links the vendored whisper static lib and
 # compiles the engine directly.  Runs only when TRACKTYPE_TEST_MODEL points at a
 # real model (otherwise it skips), so the binary always builds but inference runs
@@ -79,3 +88,22 @@ target_link_libraries(tst_whisperengine PRIVATE
 )
 
 add_test(NAME Whisper COMMAND tst_whisperengine)
+
+# Dictation accuracy eval: word error rate of a model over a folder of recorded
+# clips, fed through the engine's live VAD/segmentation path.  Skips unless
+# TRACKTYPE_TEST_MODEL and TRACKTYPE_EVAL_DIR are set — see tests/eval/README.md.
+add_executable(tst_dictationeval
+    tst_dictationeval.cpp
+    wer.cpp
+    ${CMAKE_SOURCE_DIR}/whisperengine.cpp
+    ${CMAKE_SOURCE_DIR}/sttengine.h
+)
+target_include_directories(tst_dictationeval PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(tst_dictationeval PRIVATE
+    ${QT}::Core
+    ${QT}::Test
+    ${QT}::Multimedia
+    whisper
+)
+add_test(NAME DictationEval COMMAND tst_dictationeval)
+set_tests_properties(DictationEval PROPERTIES TIMEOUT 3600)

@@ -1,0 +1,83 @@
+#pragma once
+
+#include <QByteArray>
+#include <QFile>
+#include <QString>
+
+// Minimal RIFF/WAVE reader for test fixtures.  Reports the "fmt " chunk so a
+// caller can reject audio that is not the STT capture format (mono / 16 kHz /
+// signed 16-bit PCM) instead of feeding it to the recognizer as garbage.
+struct TestWav
+{
+    QByteArray pcm;            // contents of the "data" chunk
+    int     formatTag     = 0; // 1 = PCM, 0xFFFE = WAVE_FORMAT_EXTENSIBLE
+    int     channels      = 0;
+    int     sampleRate    = 0;
+    int     bitsPerSample = 0;
+    QString error;             // empty on success
+
+    bool ok() const { return error.isEmpty(); }
+
+    bool isSttFormat() const
+    {
+        return (formatTag == 1 || formatTag == 0xFFFE)
+            && channels == 1 && sampleRate == 16000 && bitsPerSample == 16;
+    }
+
+    QString describeFormat() const
+    {
+        return QStringLiteral("%1 Hz, %2 ch, %3-bit, format tag 0x%4")
+            .arg(sampleRate).arg(channels).arg(bitsPerSample)
+            .arg(formatTag, 0, 16);
+    }
+
+    // Duration of `pcm`, assuming the STT format.
+    int durationMs() const { return int(qint64(pcm.size()) * 1000 / (16000 * 2)); }
+
+    static TestWav read(const QString& path)
+    {
+        TestWav w;
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) {
+            w.error = QStringLiteral("cannot open file");
+            return w;
+        }
+        const QByteArray all = f.readAll();
+        if (all.size() < 12 || all.left(4) != "RIFF" || all.mid(8, 4) != "WAVE") {
+            w.error = QStringLiteral("not a RIFF/WAVE file");
+            return w;
+        }
+
+        auto u16 = [&](int at) {
+            return quint32(quint8(all[at])) | (quint32(quint8(all[at + 1])) << 8);
+        };
+        auto u32 = [&](int at) { return u16(at) | (u16(at + 2) << 16); };
+
+        bool haveFmt = false, haveData = false;
+        int pos = 12;
+        while (pos + 8 <= all.size()) {
+            const QByteArray id = all.mid(pos, 4);
+            const quint32 sz = u32(pos + 4);
+            pos += 8;
+            if (id == "fmt " && sz >= 16 && pos + 16 <= all.size()) {
+                w.formatTag     = int(u16(pos));
+                w.channels      = int(u16(pos + 2));
+                w.sampleRate    = int(u32(pos + 4));
+                w.bitsPerSample = int(u16(pos + 14));
+                haveFmt = true;
+            } else if (id == "data") {
+                w.pcm = all.mid(pos, int(qMin<qint64>(sz, all.size() - pos)));
+                haveData = true;
+            }
+            // Streamed recordings may leave the size at 0xFFFFFFFF; stop there.
+            if (qint64(sz) >= qint64(all.size()) - pos)
+                break;
+            pos += int(sz) + (int(sz) & 1);   // chunks are word-aligned
+        }
+        if (!haveFmt)
+            w.error = QStringLiteral("no fmt chunk");
+        else if (!haveData)
+            w.error = QStringLiteral("no data chunk");
+        return w;
+    }
+};

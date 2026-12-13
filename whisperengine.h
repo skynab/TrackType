@@ -26,6 +26,14 @@ public:
     bool isRunning() const override     { return m_running.load(); }
     void setLanguage(const QString& lang) override;
 
+    // Audio handed to the worker and not yet processed, in milliseconds.  Lets a
+    // caller (the dictation eval) feed faster than real time without dropping.
+    int queuedMs() const;
+
+    // Audio discarded since construction because the recognizer was already
+    // kMaxBacklogMs behind.  Non-zero means speech never reached whisper.
+    int droppedMs() const;
+
 public slots:
     void start() override;
     void stop() override;
@@ -36,17 +44,21 @@ signals:
     void requestLoadModel(const QString& modelPath);
     void requestProcess(const QByteArray& pcm);
     void requestSetLanguage(const QString& lang);
+    void requestFlush();
 
 private:
-    // Cap on in-flight buffers so a recognizer slower than real time cannot grow
-    // an unbounded backlog — excess buffers are dropped (this is a live STT, not
-    // a transcription job).  Most buffers are cheap (VAD only); only periodic
-    // decodes are heavy, so the cap is generous to ride out decode bursts.
-    static constexpr int kMaxQueued = 32;
+    // Most process() calls are cheap (VAD only), but a decode blocks the worker
+    // for up to a second or more, and audio queues up meanwhile.  The backlog is
+    // allowed to grow to this much audio before buffers are dropped, which only
+    // happens if the model is persistently slower than real time (this is live
+    // dictation, so beyond that, latency matters more than completeness).
+    static constexpr int kMaxBacklogMs = 10000;
 
-    QThread*          m_thread = nullptr;
-    WhisperWorker*    m_worker = nullptr;
-    std::atomic<bool> m_modelLoaded{false};
-    std::atomic<bool> m_running{false};
-    std::atomic<int>  m_queued{0};
+    QThread*             m_thread = nullptr;
+    WhisperWorker*       m_worker = nullptr;
+    std::atomic<bool>    m_modelLoaded{false};
+    std::atomic<bool>    m_running{false};
+    std::atomic<qint64>  m_queuedBytes{0};    // read by the worker too
+    std::atomic<qint64>  m_droppedBytes{0};
+    bool                 m_warnedDropThisSession = false;
 };

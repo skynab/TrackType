@@ -597,12 +597,16 @@ void MainWindow::onSttFinal(const QString& raw)
         // (e.g. brackets) where a plain backspace count would be wrong.
         m_lastInjectedLen = (r.cursorBack == 0) ? int(r.text.size()) : 0;
         if (m_undoAct) m_undoAct->setEnabled(m_lastInjectedLen > 0);
-        setSttStatus(SttState::Injecting, tr("Injecting…"));
-        // Fall back to the listening state shortly after.
-        QTimer::singleShot(150, this, [this]{
-            if (m_dictateBtn && m_dictateBtn->isChecked() && !m_paused)
-                setSttStatus(SttState::Listening, tr("Listening"));
-        });
+        // The last utterance of a session arrives just after the user stopped
+        // (the engine flushes it on stop); leave the idle/error status alone then.
+        if (m_dictateBtn && m_dictateBtn->isChecked()) {
+            setSttStatus(SttState::Injecting, tr("Injecting…"));
+            // Fall back to the listening state shortly after.
+            QTimer::singleShot(150, this, [this]{
+                if (m_dictateBtn && m_dictateBtn->isChecked() && !m_paused)
+                    setSttStatus(SttState::Listening, tr("Listening"));
+            });
+        }
     }
 }
 
@@ -632,8 +636,10 @@ void MainWindow::onDictateToggled(bool on)
     } else {
         if (m_stt)   m_stt->stop();
         if (m_audio) m_audio->stop();
-        m_pendingPartialLen = 0;
-        m_paused = false;
+        // m_pendingPartialLen and m_paused are deliberately kept until the next
+        // session starts: the engine flushes the utterance that was still open,
+        // and that final must retract the live partial it replaces and must not
+        // be typed if injecting was paused.
         if (m_preview) m_preview->hide();
 
         playCue();
@@ -1215,8 +1221,8 @@ void MainWindow::retranslateUi()
     const bool dictating = m_dictateBtn && m_dictateBtn->isChecked();
     if (m_dictateAct)  m_dictateAct->setText(dictating ? tr("Stop Dictation")
                                                        : tr("Start Dictation"));
-    if (m_pauseAct)    m_pauseAct->setText(m_paused ? tr("Resume Injecting")
-                                                    : tr("Pause Injecting"));
+    if (m_pauseAct)    m_pauseAct->setText(dictating && m_paused ? tr("Resume Injecting")
+                                                                 : tr("Pause Injecting"));
     if (m_undoAct)     m_undoAct->setText(tr("Undo Last Injection"));
     if (m_settingsAct) m_settingsAct->setText(tr("Settings…"));
     if (m_quitAct)     m_quitAct->setText(tr("Quit TrackType"));

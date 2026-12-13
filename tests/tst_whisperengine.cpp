@@ -3,61 +3,43 @@
 #include <QFile>
 #include "whisperengine.h"
 #include "transcriptprocessor.h"
+#include "testwav.h"
 
 #ifndef TT_FIXTURE_DIR
 #  define TT_FIXTURE_DIR ""
 #endif
 
-// Integration test: feed a short speech WAV through WhisperSttEngine end to end
-// and assert the recognized text contains an expected word.
+// Integration tests: feed a short speech WAV through WhisperSttEngine end to end
+// and assert on the recognized text and the engine's session behaviour.
 //
 // Needs a real whisper model and a speech WAV.  Both are taken from the
 // environment so CI can supply them without committing large binaries:
 //   TRACKTYPE_TEST_MODEL — path to a ggml model (e.g. ggml-tiny.en.bin)
 //   TRACKTYPE_TEST_WAV   — path to a 16 kHz mono 16-bit PCM WAV (falls back to
 //                          <fixtures>/jfk.wav if that file is present)
-// When neither is available (typical local dev) the test is skipped.
+// When neither is available (typical local dev) the tests are skipped.
 class WhisperEngineTest : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void recognizesSpeechFromWav();
+    void stopFlushesOpenUtterance();
+    void burstOfSmallBuffersIsNotDropped();
 
 private:
-    // Minimal RIFF/WAVE reader: returns the PCM bytes of the "data" chunk.
-    static QByteArray readWavPcm(const QString& path);
+    // Load the model into `engine`; false (with a test failure) on error.
+    bool loadModel(WhisperSttEngine& engine);
+
+    QString    m_model;
+    QByteArray m_pcm;   // the fixture's speech, mono / 16 kHz / s16
 };
 
-QByteArray WhisperEngineTest::readWavPcm(const QString& path)
+void WhisperEngineTest::initTestCase()
 {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
-        return {};
-    const QByteArray all = f.readAll();
-    if (all.size() < 44 || all.left(4) != "RIFF" || all.mid(8, 4) != "WAVE")
-        return {};
-
-    // Walk the chunks looking for "data".
-    int pos = 12;
-    while (pos + 8 <= all.size()) {
-        const QByteArray id = all.mid(pos, 4);
-        const quint32 sz = quint32(quint8(all[pos + 4]))
-                         | (quint32(quint8(all[pos + 5])) << 8)
-                         | (quint32(quint8(all[pos + 6])) << 16)
-                         | (quint32(quint8(all[pos + 7])) << 24);
-        pos += 8;
-        if (id == "data")
-            return all.mid(pos, int(qMin<qint64>(sz, all.size() - pos)));
-        pos += int(sz) + (int(sz) & 1);   // chunks are word-aligned
-    }
-    return {};
-}
-
-void WhisperEngineTest::recognizesSpeechFromWav()
-{
-    const QString model = qEnvironmentVariable("TRACKTYPE_TEST_MODEL");
-    if (model.isEmpty() || !QFile::exists(model))
+    m_model = qEnvironmentVariable("TRACKTYPE_TEST_MODEL");
+    if (m_model.isEmpty() || !QFile::exists(m_model))
         QSKIP("TRACKTYPE_TEST_MODEL not set/found — skipping whisper integration test.");
 
     QString wav = qEnvironmentVariable("TRACKTYPE_TEST_WAV");
@@ -66,18 +48,35 @@ void WhisperEngineTest::recognizesSpeechFromWav()
     if (wav.isEmpty() || !QFile::exists(wav))
         QSKIP("No speech WAV available — skipping whisper integration test.");
 
-    const QByteArray pcm = readWavPcm(wav);
-    QVERIFY2(!pcm.isEmpty(), "could not read PCM from WAV fixture");
+    const TestWav fixture = TestWav::read(wav);
+    QVERIFY2(fixture.ok(), qPrintable(QStringLiteral("could not read WAV fixture: %1")
+                                          .arg(fixture.error)));
+    QVERIFY2(fixture.isSttFormat(),
+             qPrintable(QStringLiteral("WAV fixture is %1, needs 16000 Hz mono 16-bit PCM")
+                            .arg(fixture.describeFormat())));
+    m_pcm = fixture.pcm;
+    QVERIFY2(!m_pcm.isEmpty(), "WAV fixture has no audio");
+}
 
-    WhisperSttEngine engine;
+bool WhisperEngineTest::loadModel(WhisperSttEngine& engine)
+{
     engine.setLanguage("en");
-
     QSignalSpy loaded(&engine, &SttEngine::modelLoaded);
     QSignalSpy errors(&engine, &SttEngine::errorOccurred);
-    engine.loadModel(model);
-    QVERIFY2(loaded.wait(60000) || !errors.isEmpty(), "model did not load");
-    QVERIFY2(errors.isEmpty(), "engine reported an error while loading the model");
-    QVERIFY(engine.isModelLoaded());
+    engine.loadModel(m_model);
+    [&]{
+        QVERIFY2(loaded.wait(60000) || !errors.isEmpty(), "model did not load");
+        QVERIFY2(errors.isEmpty(), "engine reported an error while loading the model");
+        QVERIFY(engine.isModelLoaded());
+    }();
+    return engine.isModelLoaded() && errors.isEmpty();
+}
+
+void WhisperEngineTest::recognizesSpeechFromWav()
+{
+    WhisperSttEngine engine;
+    if (!loadModel(engine))
+        return;
 
     engine.start();
     QVERIFY(engine.isRunning());
@@ -85,7 +84,7 @@ void WhisperEngineTest::recognizesSpeechFromWav()
     QSignalSpy finals(&engine, &SttEngine::finalTranscript);
 
     // Feed the speech, then ~1 s of silence so the VAD finalizes the utterance.
-    engine.feedAudio(pcm);
+    engine.feedAudio(m_pcm);
     QTest::qWait(50);
     engine.feedAudio(QByteArray(16000 * 2, '\0'));   // 1 s of silence at 16 kHz s16
 
@@ -100,6 +99,74 @@ void WhisperEngineTest::recognizesSpeechFromWav()
 
     QVERIFY2(text.contains("country", Qt::CaseInsensitive),
              qPrintable(QStringLiteral("unexpected transcript: '%1'").arg(text)));
+}
+
+// Stopping right after the last word (no trailing silence for the VAD) must still
+// produce that utterance's text, before stopped(), instead of holding it over
+// into the next session.
+void WhisperEngineTest::stopFlushesOpenUtterance()
+{
+    WhisperSttEngine engine;
+    if (!loadModel(engine))
+        return;
+
+    QStringList events;
+    QString finalText;
+    connect(&engine, &SttEngine::finalTranscript, &engine, [&](const QString& t){
+        events << QStringLiteral("final");
+        finalText += t + ' ';
+    });
+    connect(&engine, &SttEngine::stopped, &engine, [&]{ events << QStringLiteral("stopped"); });
+
+    engine.start();
+    engine.feedAudio(m_pcm);   // speech only: nothing has finalized it yet
+    engine.stop();
+    QVERIFY(!engine.isRunning());
+
+    QTRY_VERIFY_WITH_TIMEOUT(events.contains(QStringLiteral("stopped")), 120000);
+    QCOMPARE(events, (QStringList{ QStringLiteral("final"), QStringLiteral("stopped") }));
+    QVERIFY2(finalText.contains("country", Qt::CaseInsensitive),
+             qPrintable(QStringLiteral("unexpected transcript: '%1'").arg(finalText)));
+
+    // The next session starts clean: silence alone produces no text.
+    events.clear();
+    engine.start();
+    engine.feedAudio(QByteArray(16000 * 2, '\0'));
+    engine.stop();
+    QTRY_VERIFY_WITH_TIMEOUT(events.contains(QStringLiteral("stopped")), 120000);
+    QCOMPARE(events, (QStringList{ QStringLiteral("stopped") }));
+}
+
+// Audio arriving while the worker is busy must queue, not be dropped, however
+// small the backend's buffers are: the backlog limit is a duration.
+void WhisperEngineTest::burstOfSmallBuffersIsNotDropped()
+{
+    WhisperSttEngine engine;
+    if (!loadModel(engine))
+        return;
+
+    QString finalText;
+    QSignalSpy stopped(&engine, &SttEngine::stopped);
+    connect(&engine, &SttEngine::finalTranscript, &engine,
+            [&](const QString& t){ finalText += t + ' '; });
+
+    // 5 s of speech as 500 × 10 ms buffers, handed over without letting the
+    // worker report progress in between (as during a long decode).
+    const int bytesPer10Ms = 16000 * 2 / 100;
+    const QByteArray speech = m_pcm.left(qMin<qsizetype>(m_pcm.size(), 500 * bytesPer10Ms));
+    engine.start();
+    for (int off = 0; off < speech.size(); off += bytesPer10Ms)
+        engine.feedAudio(speech.mid(off, bytesPer10Ms));
+
+    QCOMPARE(engine.droppedMs(), 0);
+    QVERIFY2(engine.queuedMs() > 0, "nothing was queued");
+
+    engine.stop();
+    QVERIFY2(stopped.wait(120000), "engine did not report stopped()");
+    QCOMPARE(engine.queuedMs(), 0);
+    QCOMPARE(engine.droppedMs(), 0);
+    QVERIFY2(finalText.contains("Americans", Qt::CaseInsensitive),
+             qPrintable(QStringLiteral("unexpected transcript: '%1'").arg(finalText)));
 }
 
 QTEST_MAIN(WhisperEngineTest)

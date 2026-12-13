@@ -5,6 +5,7 @@
 
 #include <QThread>
 #include <QString>
+#include <climits>
 #include <cmath>
 #include <vector>
 
@@ -45,11 +46,25 @@ float rms16(const QByteArray& pcm)
 //     and emitted as partialTranscript (live, may change).
 //   * After a short run of silence the utterance is finalized: decoded once more
 //     and emitted as finalTranscript, then the buffer is reset.
+//   * stop() queues a flush() behind any pending audio, so an utterance still
+//     open when dictation stops is finalized rather than carried into the next
+//     session.
+//
+//  Keeping up: a decode blocks the worker for a while (whisper always encodes a
+//  full 30 s window), and audio queues up meanwhile.  Partials are only a
+//  preview, so they are skipped while the worker is behind or the session is
+//  ending; that lets it catch up without losing audio the final needs.
 // ─────────────────────────────────────────────────────────────────────────────
 class WhisperWorker : public QObject
 {
     Q_OBJECT
 public:
+    // `running` and `queuedBytes` belong to the engine, which outlives the worker.
+    WhisperWorker(const std::atomic<bool>* running, const std::atomic<qint64>* queuedBytes)
+        : m_running(running), m_queuedBytes(queuedBytes)
+    {
+    }
+
     ~WhisperWorker() override
     {
         if (m_ctx) {
@@ -89,7 +104,19 @@ public slots:
     {
         if (m_ctx)
             ingest(pcm);
-        emit chunkDone();   // always: keeps the engine's in-flight counter honest
+        // Always: keeps the engine's in-flight byte count honest.
+        emit chunkDone(int(pcm.size()));
+    }
+
+    // End of a dictation session: finalize whatever utterance is still open
+    // (the user often stops within a moment of the last word, before the
+    // silence gap would have finalized it), then start clean.
+    void flush()
+    {
+        if (m_ctx && m_inSpeech)
+            finalizeUtterance();
+        resetUtterance();
+        emit flushed();
     }
 
 signals:
@@ -97,7 +124,8 @@ signals:
     void errorOccurred(const QString& message);
     void partialTranscript(const QString& text);
     void finalTranscript(const QString& text);
-    void chunkDone();
+    void chunkDone(int bytes);
+    void flushed();
 
 private:
     // VAD / windowing tunables.
@@ -106,6 +134,17 @@ private:
     static constexpr int   kPartialIntervalMs = 800;    // min gap between partials
     static constexpr int   kMaxUtteranceMs    = 20000;  // force finalize past this
     static constexpr int   kMinUtteranceMs    = 300;    // ignore sub-blips
+    static constexpr int   kMaxPartialLagMs   = 300;    // skip partials when further behind
+
+    // Whether to spend a decode on a partial now.  `currentBytes` is the buffer
+    // being processed; anything queued beyond it is audio we are behind on.
+    bool partialsAllowed(int currentBytes) const
+    {
+        if (!m_running->load())
+            return false;   // session ending: only the final matters
+        const qint64 behind = m_queuedBytes->load() - currentBytes;
+        return behind <= 0 || bytesToMs(int(qMin<qint64>(behind, INT_MAX))) <= kMaxPartialLagMs;
+    }
 
     void resetUtterance()
     {
@@ -128,7 +167,8 @@ private:
             m_utter.append(pcm);
             m_msSincePartial += durMs;
 
-            if (m_msSincePartial >= kPartialIntervalMs) {
+            // A skipped partial stays due, so it runs as soon as we catch up.
+            if (m_msSincePartial >= kPartialIntervalMs && partialsAllowed(int(pcm.size()))) {
                 const QString t = transcribe(m_utter, /*singleSegment*/ true);
                 if (!t.isEmpty())
                     emit partialTranscript(t);
@@ -196,6 +236,9 @@ private:
         return text.trimmed();
     }
 
+    const std::atomic<bool>*   m_running;       // engine's session flag
+    const std::atomic<qint64>* m_queuedBytes;   // engine's in-flight audio
+
     whisper_context* m_ctx = nullptr;
     QString          m_language = QStringLiteral("en");
 
@@ -211,19 +254,24 @@ private:
 WhisperSttEngine::WhisperSttEngine(QObject* parent)
     : SttEngine(parent)
     , m_thread(new QThread(this))
-    , m_worker(new WhisperWorker)
 {
+    // Created here, not in the initializer list, so the atomics it points at are
+    // already initialized.
+    m_worker = new WhisperWorker(&m_running, &m_queuedBytes);
     m_worker->moveToThread(m_thread);
     // Worker is destroyed by the thread on shutdown (canonical QThread pattern).
     connect(m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
 
-    // Engine → worker (queued across threads).
+    // Engine → worker (queued across threads, so delivered in emission order:
+    // a flush always runs after the audio fed before it).
     connect(this, &WhisperSttEngine::requestLoadModel,
             m_worker, &WhisperWorker::loadModel);
     connect(this, &WhisperSttEngine::requestProcess,
             m_worker, &WhisperWorker::process);
     connect(this, &WhisperSttEngine::requestSetLanguage,
             m_worker, &WhisperWorker::setLanguage);
+    connect(this, &WhisperSttEngine::requestFlush,
+            m_worker, &WhisperWorker::flush);
 
     // Worker → engine: update state and re-emit on the owning thread.
     connect(m_worker, &WhisperWorker::modelLoaded, this, [this]{
@@ -236,10 +284,13 @@ WhisperSttEngine::WhisperSttEngine(QObject* parent)
             this, &WhisperSttEngine::partialTranscript);
     connect(m_worker, &WhisperWorker::finalTranscript,
             this, &WhisperSttEngine::finalTranscript);
-    connect(m_worker, &WhisperWorker::chunkDone, this, [this]{
-        if (m_queued.load() > 0)
-            m_queued.fetch_sub(1);
+    connect(m_worker, &WhisperWorker::chunkDone, this, [this](int bytes){
+        m_queuedBytes.fetch_sub(bytes);
     });
+    // The session's trailing finalTranscript (if any) was queued before this,
+    // so stopped() follows it, as the SttEngine contract promises.
+    connect(m_worker, &WhisperWorker::flushed,
+            this, &WhisperSttEngine::stopped);
 
     m_thread->start();
 }
@@ -263,6 +314,16 @@ void WhisperSttEngine::setLanguage(const QString& lang)
     emit requestSetLanguage(lang);
 }
 
+int WhisperSttEngine::queuedMs() const
+{
+    return bytesToMs(int(qMin<qint64>(m_queuedBytes.load(), INT_MAX)));
+}
+
+int WhisperSttEngine::droppedMs() const
+{
+    return bytesToMs(int(qMin<qint64>(m_droppedBytes.load(), INT_MAX)));
+}
+
 void WhisperSttEngine::start()
 {
     if (!m_modelLoaded.load()) {
@@ -271,6 +332,7 @@ void WhisperSttEngine::start()
     }
     if (m_running.exchange(true))
         return;   // already running
+    m_warnedDropThisSession = false;
     emit started();
 }
 
@@ -278,18 +340,33 @@ void WhisperSttEngine::stop()
 {
     if (!m_running.exchange(false))
         return;
-    emit stopped();
+    // Audio already queued is still processed; the flush then finalizes any
+    // open utterance and the worker answers with flushed() → stopped().
+    emit requestFlush();
 }
 
 void WhisperSttEngine::feedAudio(const QByteArray& pcm)
 {
     if (!m_running.load() || !m_modelLoaded.load())
         return;
-    // Most process() calls are cheap (VAD only); drop rather than grow without
-    // bound if the recognizer falls behind during a decode burst.
-    if (m_queued.load() >= kMaxQueued)
+    // The backlog is bounded by audio duration, not buffer count, so it holds
+    // the same amount of speech whatever buffer size the audio backend uses.
+    // It only fills if the model is persistently slower than real time.  An
+    // empty queue always takes the buffer, however long it is.
+    const qint64 maxBytes = qint64(kMaxBacklogMs)
+        * AudioCapture::kSampleRate * AudioCapture::kChannelCount
+        * AudioCapture::kBytesPerSample / 1000;
+    const qint64 queued = m_queuedBytes.load();
+    if (queued > 0 && queued + pcm.size() > maxBytes) {
+        m_droppedBytes.fetch_add(pcm.size());
+        if (!m_warnedDropThisSession) {
+            m_warnedDropThisSession = true;
+            qWarning("TrackType STT: recognizer is more than %d s behind; dropping "
+                     "audio. Try a smaller/faster speech model.", kMaxBacklogMs / 1000);
+        }
         return;
-    m_queued.fetch_add(1);
+    }
+    m_queuedBytes.fetch_add(pcm.size());
     emit requestProcess(pcm);
 }
 

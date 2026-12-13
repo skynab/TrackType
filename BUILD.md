@@ -42,6 +42,10 @@ ctest --test-dir build-tests --output-on-failure
   TRACKTYPE_TEST_WAV=/path/jfk.wav \
   ctest --test-dir build-tests -R Whisper --output-on-failure
   ```
+- `DictationEval` measures dictation accuracy (word error rate) over a folder of
+  your own recorded clips. It is skipped unless `TRACKTYPE_TEST_MODEL` and
+  `TRACKTYPE_EVAL_DIR` are set. See [tests/eval/README.md](tests/eval/README.md)
+  for how to record clips and read the results.
 
 ## Speech model
 
