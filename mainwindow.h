@@ -8,13 +8,11 @@
 #include <QPropertyAnimation>
 #include <QAction>
 #include <QSettings>
-#ifdef HAVE_MULTIMEDIA
-#  include <QSoundEffect>
-#endif
+#include <QSoundEffect>
 #include <QTranslator>
 #include "textinjector.h"
 #include "transcriptprocessor.h"
-#include "settingsdialog.h"
+#include "appsettings.h"
 
 class AudioCapture;
 class LevelMeter;
@@ -26,7 +24,11 @@ class MainWindow : public QWidget
 {
     Q_OBJECT
 public:
-    explicit MainWindow(QTranslator* startupTranslator = nullptr, QWidget* parent = nullptr);
+    // `settings` are the persisted preferences (main() has already loaded them
+    // to install the startup translator).
+    explicit MainWindow(const AppSettings& settings,
+                        QTranslator* startupTranslator = nullptr,
+                        QWidget* parent = nullptr);
     ~MainWindow() override = default;
 
 protected:
@@ -47,8 +49,12 @@ private slots:
     void onEdgePoll();
 
 private:
+    void applyWindowFlags();     // frameless / always-on-top (+ macOS behaviour)
     void buildUi();
     void buildTray();
+    // Dictate tooltip + tray Start/Stop and Pause/Resume, from the current state.
+    void updateDictationUi();
+    QString exitButtonToolTip() const;   // depends on "Top X minimizes app"
     void initAudio();
     void initStt();
     void ensureModelThenStart();
@@ -130,9 +136,7 @@ private:
     QAction*          m_settingsAct= nullptr;
     QAction*          m_quitAct    = nullptr;
     QTranslator*      m_translator = nullptr;
-#ifdef HAVE_MULTIMEDIA
     QSoundEffect*     m_clickSound = nullptr;
-#endif
 
     AppSettings   m_settings;
     QSettings     m_persist;

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
-# Reuse the Qt version already detected by the parent.
-find_package(${QT} REQUIRED COMPONENTS Core Test Multimedia)
+# Qt 6, as for the app (see the top-level CMakeLists.txt).
+find_package(Qt6 REQUIRED COMPONENTS Core Test Multimedia)
 
 add_executable(tst_placeholder
     tst_placeholder.cpp
@@ -10,8 +10,8 @@ add_executable(tst_placeholder
 target_include_directories(tst_placeholder PRIVATE ${CMAKE_SOURCE_DIR})
 
 target_link_libraries(tst_placeholder PRIVATE
-    ${QT}::Core
-    ${QT}::Test
+    Qt6::Core
+    Qt6::Test
 )
 
 add_test(NAME Placeholder COMMAND tst_placeholder)
@@ -27,9 +27,9 @@ add_executable(tst_audiocapture
 target_include_directories(tst_audiocapture PRIVATE ${CMAKE_SOURCE_DIR})
 
 target_link_libraries(tst_audiocapture PRIVATE
-    ${QT}::Core
-    ${QT}::Test
-    ${QT}::Multimedia
+    Qt6::Core
+    Qt6::Test
+    Qt6::Multimedia
 )
 
 add_test(NAME AudioCapture COMMAND tst_audiocapture)
@@ -40,7 +40,7 @@ add_executable(tst_textnormalizer
     ${CMAKE_SOURCE_DIR}/textnormalizer.cpp
 )
 target_include_directories(tst_textnormalizer PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(tst_textnormalizer PRIVATE ${QT}::Core ${QT}::Test)
+target_link_libraries(tst_textnormalizer PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME TextNormalizer COMMAND tst_textnormalizer)
 
 # TranscriptProcessor — command map + dictation passthrough (headless, fast).
@@ -50,7 +50,7 @@ add_executable(tst_transcriptprocessor
     ${CMAKE_SOURCE_DIR}/textnormalizer.cpp
 )
 target_include_directories(tst_transcriptprocessor PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(tst_transcriptprocessor PRIVATE ${QT}::Core ${QT}::Test)
+target_link_libraries(tst_transcriptprocessor PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME TranscriptProcessor COMMAND tst_transcriptprocessor)
 
 # PcmConverter — device format → 16 kHz mono 16-bit (headless, fast).
@@ -59,7 +59,7 @@ add_executable(tst_pcmconverter
     ${CMAKE_SOURCE_DIR}/pcmconverter.cpp
 )
 target_include_directories(tst_pcmconverter PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(tst_pcmconverter PRIVATE ${QT}::Core ${QT}::Test)
+target_link_libraries(tst_pcmconverter PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME PcmConverter COMMAND tst_pcmconverter)
 
 # SpeechDetector — framing + adaptive speech/silence decisions (headless, fast).
@@ -68,7 +68,7 @@ add_executable(tst_speechdetector
     ${CMAKE_SOURCE_DIR}/speechdetector.cpp
 )
 target_include_directories(tst_speechdetector PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(tst_speechdetector PRIVATE ${QT}::Core ${QT}::Test)
+target_link_libraries(tst_speechdetector PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME SpeechDetector COMMAND tst_speechdetector)
 
 # NonSpeechFilter — removes whisper's captions for non-speech sounds (headless, fast).
@@ -77,7 +77,7 @@ add_executable(tst_nonspeechfilter
     ${CMAKE_SOURCE_DIR}/nonspeechfilter.cpp
 )
 target_include_directories(tst_nonspeechfilter PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(tst_nonspeechfilter PRIVATE ${QT}::Core ${QT}::Test)
+target_link_libraries(tst_nonspeechfilter PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME NonSpeechFilter COMMAND tst_nonspeechfilter)
 
 # LanguagePolicy — per-session language lock for auto-detect (headless, fast).
@@ -86,8 +86,20 @@ add_executable(tst_languagepolicy
     ${CMAKE_SOURCE_DIR}/languagepolicy.cpp
 )
 target_include_directories(tst_languagepolicy PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(tst_languagepolicy PRIVATE ${QT}::Core ${QT}::Test)
+target_link_libraries(tst_languagepolicy PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME LanguagePolicy COMMAND tst_languagepolicy)
+
+# AppSettings — QSettings keys, defaults and round trip (headless, fast).
+add_executable(tst_appsettings
+    tst_appsettings.cpp
+    ${CMAKE_SOURCE_DIR}/appsettings.cpp
+    ${CMAKE_SOURCE_DIR}/modelmanager.cpp
+    ${CMAKE_SOURCE_DIR}/transcriptprocessor.cpp
+    ${CMAKE_SOURCE_DIR}/textnormalizer.cpp
+)
+target_include_directories(tst_appsettings PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(tst_appsettings PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME AppSettings COMMAND tst_appsettings)
 
 # WER scorer used by the dictation eval (headless, fast).
 add_executable(tst_wer
@@ -95,7 +107,7 @@ add_executable(tst_wer
     wer.cpp
 )
 target_include_directories(tst_wer PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(tst_wer PRIVATE ${QT}::Core ${QT}::Test)
+target_link_libraries(tst_wer PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME Wer COMMAND tst_wer)
 
 # Whisper end-to-end integration test.  Links the vendored whisper static lib and
@@ -121,9 +133,9 @@ target_compile_definitions(tst_whisperengine PRIVATE
     TT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 target_link_libraries(tst_whisperengine PRIVATE
-    ${QT}::Core
-    ${QT}::Test
-    ${QT}::Multimedia
+    Qt6::Core
+    Qt6::Test
+    Qt6::Multimedia
     whisper
 )
 
@@ -144,9 +156,9 @@ add_executable(tst_dictationeval
 )
 target_include_directories(tst_dictationeval PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(tst_dictationeval PRIVATE
-    ${QT}::Core
-    ${QT}::Test
-    ${QT}::Multimedia
+    Qt6::Core
+    Qt6::Test
+    Qt6::Multimedia
     whisper
 )
 add_test(NAME DictationEval COMMAND tst_dictationeval)

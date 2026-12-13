@@ -1,13 +1,10 @@
 #include "audiocapture.h"
 
+#include <QAudioSource>
+#include <QDebug>
+#include <QIODevice>
+#include <QMediaDevices>
 #include <cmath>
-
-#if TT_HAVE_AUDIO_CAPTURE
-#  include <QAudioSource>
-#  include <QMediaDevices>
-#  include <QIODevice>
-#  include <QDebug>
-#endif
 
 namespace {
 // Bytes occupied by `ms` milliseconds of the STT capture format.
@@ -45,7 +42,6 @@ void AudioCapture::setInputDevice(const QString& id)
 QList<AudioInputDevice> AudioCapture::availableDevices()
 {
     QList<AudioInputDevice> list;
-#if TT_HAVE_AUDIO_CAPTURE
     const QAudioDevice def = QMediaDevices::defaultAudioInput();
     const auto inputs = QMediaDevices::audioInputs();
     list.reserve(inputs.size());
@@ -56,11 +52,8 @@ QList<AudioInputDevice> AudioCapture::availableDevices()
         e.isDefault = (d.id() == def.id());
         list.append(e);
     }
-#endif
     return list;
 }
-
-#if TT_HAVE_AUDIO_CAPTURE
 
 bool AudioCapture::isCapturing() const
 {
@@ -213,12 +206,3 @@ qreal AudioCapture::computeLevel(const QByteArray& pcm) const
     }
     return qBound(0.0, std::sqrt(sumsq / n), 1.0);
 }
-
-#else  // ── Qt5 stub: no QAudioSource/QMediaDevices available ───────────────────
-
-bool AudioCapture::isCapturing() const { return false; }
-void AudioCapture::start() {}
-void AudioCapture::stop()  {}
-void AudioCapture::teardown() {}
-
-#endif // TT_HAVE_AUDIO_CAPTURE

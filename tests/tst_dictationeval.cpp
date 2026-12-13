@@ -343,10 +343,7 @@ void DictationEval::evaluateClips()
         QFile out(reportPath);
         QVERIFY2(out.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text),
                  qPrintable(QStringLiteral("cannot write %1").arg(reportPath)));
-        QTextStream ts(&out);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        ts.setCodec("UTF-8");
-#endif
+        QTextStream ts(&out);   // UTF-8, the Qt 6 default
         ts << "clip\twords\tsub\tdel\tins\twer\tsegments\taudio_s\twall_s\tstop_latency_ms\tdropped_ms"
               "\treference\thypothesis\n";
         auto row = [&](const QString& name, const Wer::Score& s, qsizetype segments,

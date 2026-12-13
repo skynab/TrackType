@@ -7,22 +7,11 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-# ── Qt version detection ──────────────────────────────────────────────────────
-# Prefer Qt6; fall back to Qt5 (5.12+) if Qt6 is not available.
-find_package(Qt6 QUIET COMPONENTS Core Gui Widgets)
-if(Qt6_FOUND)
-    set(QT Qt6)
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg Multimedia Network)
-    find_package(Qt6 OPTIONAL_COMPONENTS LinguistTools QUIET)
-    set(LINGUIST_FOUND ${Qt6LinguistTools_FOUND})
-    message(STATUS "TrackType: building with Qt6 ${Qt6_VERSION}")
-else()
-    find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Widgets Svg Multimedia Network)
-    set(QT Qt5)
-    find_package(Qt5 OPTIONAL_COMPONENTS LinguistTools QUIET)
-    set(LINGUIST_FOUND ${Qt5LinguistTools_FOUND})
-    message(STATUS "TrackType: building with Qt5 ${Qt5_VERSION}")
-endif()
+# ── Qt ────────────────────────────────────────────────────────────────────────
+# Qt 6 only: audio capture needs QAudioSource / QMediaDevices (Qt 6.2+).
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg Multimedia Network)
+find_package(Qt6 OPTIONAL_COMPONENTS LinguistTools QUIET)
+message(STATUS "TrackType: building with Qt6 ${Qt6_VERSION}")
 
 # ── whisper.cpp (vendored, third_party/whisper) ───────────────────────────────
 # Built as a static library, CPU-only — all GPU/accelerator backends and the
@@ -67,6 +56,7 @@ set(SOURCES
     globalhotkey.cpp
     transcriptpreview.cpp
     settingsdialog.cpp
+    appsettings.cpp
     audiocapture.cpp
     pcmconverter.cpp
     speechdetector.cpp
@@ -88,6 +78,7 @@ set(HEADERS
     globalhotkey.h
     transcriptpreview.h
     settingsdialog.h
+    appsettings.h
     audiocapture.h
     pcmconverter.h
     speechdetector.h
@@ -124,22 +115,18 @@ else()
 endif()
 
 target_link_libraries(TrackType PRIVATE
-    ${QT}::Core
-    ${QT}::Gui
-    ${QT}::Widgets
-    ${QT}::Svg
-    ${QT}::Network
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Svg
+    Qt6::Network
+    Qt6::Multimedia   # audio capture and the start/stop cue
     whisper
 )
 
 if(DEFINED BUILD_NUMBER)
     target_compile_definitions(TrackType PRIVATE BUILD_NUMBER=${BUILD_NUMBER})
 endif()
-
-# Qt Multimedia is a hard dependency: audio support is always compiled in.
-target_link_libraries(TrackType PRIVATE ${QT}::Multimedia)
-target_compile_definitions(TrackType PRIVATE HAVE_MULTIMEDIA)
-message(STATUS "TrackType: audio support enabled (Qt Multimedia required)")
 
 if(WIN32)
     target_link_libraries(TrackType PRIVATE user32)
@@ -200,17 +187,11 @@ set(TS_FILES
 # .ts files are embedded in resources.qrc and parsed at runtime by TsTranslator
 # — no lrelease required for the build.
 # If LinguistTools ARE available, also compile .qm files for faster startup.
-if(LINGUIST_FOUND)
-    if(Qt6_FOUND)
-        qt_add_lrelease(TrackType
-            TS_FILES ${TS_FILES}
-            QM_FILES_OUTPUT_VARIABLE QM_FILES
-        )
-    else()
-        qt5_add_translation(QM_FILES ${TS_FILES})
-        add_custom_target(TrackType_translations DEPENDS ${QM_FILES})
-        add_dependencies(TrackType TrackType_translations)
-    endif()
+if(Qt6LinguistTools_FOUND)
+    qt_add_lrelease(TrackType
+        TS_FILES ${TS_FILES}
+        QM_FILES_OUTPUT_VARIABLE QM_FILES
+    )
 
     add_custom_command(TARGET TrackType POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory

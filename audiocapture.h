@@ -2,23 +2,13 @@
 
 #include <QtGlobal>
 #include <QObject>
+#include <QAudioDevice>
+#include <QAudioFormat>
 #include <QByteArray>
 #include <QList>
 #include <QString>
 
 #include "pcmconverter.h"
-
-// QAudioSource / QMediaDevices / QAudioDevice are Qt6-only.  The dictation
-// pipeline targets Qt6 (what CI builds), but the project still keeps a Qt5
-// fallback in CMake, so guard the real implementation and provide a compile-safe
-// stub under Qt5 (empty device list, no-op capture).
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-#  define TT_HAVE_AUDIO_CAPTURE 1
-#  include <QAudioFormat>
-#  include <QAudioDevice>
-#else
-#  define TT_HAVE_AUDIO_CAPTURE 0
-#endif
 
 QT_BEGIN_NAMESPACE
 class QAudioSource;
@@ -137,21 +127,17 @@ signals:
     void captureError(const QString& message);
 
 private:
-    void teardown();
-
-    QString    m_requestedId;   // persisted id ("" → system default)
-    PcmChunker m_chunker;
-
-#if TT_HAVE_AUDIO_CAPTURE
+    void  teardown();
     void  onReadyRead();
     bool  resolveFormatAndDevice();
     void  processPcm(const QByteArray& raw);
     qreal computeLevel(const QByteArray& pcm) const;
 
+    QString       m_requestedId;   // persisted id ("" → system default)
+    PcmChunker    m_chunker;
     QAudioFormat  m_format;      // what the device delivers
     PcmConverter  m_converter;   // m_format → STT format (pass-through if equal)
     QAudioDevice  m_device;
     QAudioSource* m_source = nullptr;
     QIODevice*    m_io     = nullptr;   // owned by m_source (pull-mode buffer)
-#endif
 };

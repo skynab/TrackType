@@ -63,6 +63,7 @@ jobs:
           cmake --build build-tests --config Debug --parallel --target
           tst_placeholder tst_audiocapture tst_textnormalizer tst_transcriptprocessor
           tst_pcmconverter tst_speechdetector tst_nonspeechfilter tst_languagepolicy tst_wer
+          tst_appsettings
 
       - name: Run tests
         env:

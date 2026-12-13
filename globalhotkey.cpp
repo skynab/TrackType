@@ -1,16 +1,10 @@
 #include "globalhotkey.h"
 #include <QGuiApplication>
 
-// Extract the single chord (key + modifiers) from a QKeySequence portably.
+// The first chord (key + modifiers) of a QKeySequence; 0 when it is empty.
 static int firstChord(const QKeySequence& seq)
 {
-    if (seq.isEmpty())
-        return 0;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    return seq[0].toCombined();
-#else
-    return seq[0];
-#endif
+    return seq.isEmpty() ? 0 : seq[0].toCombined();
 }
 
 GlobalHotkey::GlobalHotkey(QObject* parent) : QObject(parent) {}

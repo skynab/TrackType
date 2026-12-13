@@ -4,11 +4,6 @@
 #include <QFile>
 #include <QStandardPaths>
 #include <QTextStream>
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-#  define GLOBAL_POS(ev) (ev)->globalPosition().toPoint()
-#else
-#  define GLOBAL_POS(ev) (ev)->globalPos()
-#endif
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QMouseEvent>
@@ -30,8 +25,8 @@
 #include "modeldownloader.h"
 #include "globalhotkey.h"
 #include "transcriptpreview.h"
+#include "settingsdialog.h"
 #include <QProgressDialog>
-#include <QDir>
 #include <QKeySequence>
 #ifdef Q_OS_MAC
 #  include "macos_utils.h"
@@ -78,39 +73,12 @@ QToolTip {
 // ─────────────────────────────────────────────────────────────
 //  MainWindow
 // ─────────────────────────────────────────────────────────────
-MainWindow::MainWindow(QTranslator* startupTranslator, QWidget* parent)
+MainWindow::MainWindow(const AppSettings& settings, QTranslator* startupTranslator,
+                       QWidget* parent)
     : QWidget(parent)
+    , m_settings(settings)
     , m_persist("TrackType", "TrackType")
 {
-    // Load persisted settings
-    m_settings.windowOpacity   = m_persist.value("window/opacity",  1.0).toDouble();
-    m_settings.alwaysOnTop     = m_persist.value("window/alwaysOnTop", true).toBool();
-    m_settings.startMinimized  = m_persist.value("window/startMin",         false).toBool();
-    m_settings.xMinimizesApp   = m_persist.value("window/xMinimizesApp",    false).toBool();
-    m_settings.launchOnStartup = m_persist.value("window/launchOnStartup",  false).toBool();
-    m_settings.audioFeedback   = m_persist.value("audio/enabled",    false).toBool();
-    m_settings.inputDevice     = m_persist.value("audio/inputDevice",  "").toString();
-    m_settings.sttModel        = m_persist.value("stt/model", "ggml-base.en.bin").toString();
-    m_settings.sttLanguage     = m_persist.value("stt/language",     "en").toString();
-    m_settings.injectionMode   = static_cast<InjectionMode>(
-                                     m_persist.value("inject/mode", 0).toInt());
-    m_settings.injectPartials  = m_persist.value("inject/partials",  false).toBool();
-    m_settings.autoFormat      = m_persist.value("inject/autoFormat", true).toBool();
-    m_settings.hotkey          = m_persist.value("hotkey/sequence",   "").toString();
-    m_settings.hotkeyPushToTalk= m_persist.value("hotkey/pushToTalk", false).toBool();
-
-    // Voice commands: fall back to the built-in defaults on first run.
-    const QVariantMap cmdVar = m_persist.value("commands").toMap();
-    if (cmdVar.isEmpty()) {
-        m_settings.commands = TranscriptProcessor::defaultCommands();
-    } else {
-        for (auto it = cmdVar.constBegin(); it != cmdVar.constEnd(); ++it)
-            m_settings.commands.insert(it.key(), it.value().toString());
-    }
-    m_settings.language        = m_persist.value("language",          "en").toString();
-    m_settings.edgeLock        = static_cast<EdgeLock>(m_persist.value("window/edgeLock", 0).toInt());
-    m_settings.edgeHide        = m_persist.value("window/edgeHide", false).toBool();
-
     // Adopt any translator already installed at startup so installLanguage()
     // can remove it when the user later switches languages (e.g. back to English).
     if (startupTranslator) {
@@ -118,11 +86,36 @@ MainWindow::MainWindow(QTranslator* startupTranslator, QWidget* parent)
         m_translator->setParent(this);   // transfer ownership from QApplication
     }
 
-    // Window flags: frameless, stays on top
+    applyWindowFlags();
+    setAttribute(Qt::WA_TranslucentBackground, false);
+    setStyleSheet(BASE_STYLE);
+    setWindowTitle(tr("TrackType"));
+    setWindowOpacity(m_settings.windowOpacity);
+
+    m_clickSound = new QSoundEffect(this);
+    m_clickSound->setSource(QUrl("qrc:/sounds/click-noise.wav"));
+
+    buildUi();
+    buildTray();
+    updateDictationUi();
+    loadWindowSettings();
+    initAudio();
+    initStt();
+    setupHotkey();
+
+    // If launch-on-startup is enabled, make sure the OS registration still
+    // exists and points at the current executable (self-heals after updates).
+    syncLaunchOnStartup();
+}
+
+// Frameless tool window, optionally always on top.  Also re-run when that
+// setting changes: setWindowFlags() recreates the native window, which loses
+// the macOS behaviour below.
+void MainWindow::applyWindowFlags()
+{
     Qt::WindowFlags flags = Qt::Window | Qt::FramelessWindowHint | Qt::Tool;
     if (m_settings.alwaysOnTop) flags |= Qt::WindowStaysOnTopHint;
     setWindowFlags(flags);
-    setAttribute(Qt::WA_TranslucentBackground, false);
     // On macOS, Qt::Tool creates an NSPanel that hides when another app becomes
     // active (hidesOnDeactivation = true by default).  This attribute disables
     // that behaviour so the toolbar stays visible regardless of focus.
@@ -132,25 +125,36 @@ MainWindow::MainWindow(QTranslator* startupTranslator, QWidget* parent)
     // Must be called after setWindowFlags (which can recreate the native handle).
     applyMacOSWindowBehavior(winId());
 #endif
-    setStyleSheet(BASE_STYLE);
-    setWindowTitle(tr("TrackType"));
-    setWindowOpacity(m_settings.windowOpacity);
+}
 
-#ifdef HAVE_MULTIMEDIA
-    m_clickSound = new QSoundEffect(this);
-    m_clickSound->setSource(QUrl("qrc:/sounds/click-noise.wav"));
-#endif
+// The texts and enabled states that follow the dictation session: the Dictate
+// button's tooltip and the tray's Start/Stop and Pause/Resume items.  Called
+// whenever the session, the pause state, model readiness or the language
+// changes, so they can never disagree.
+void MainWindow::updateDictationUi()
+{
+    const bool ready     = m_dictateBtn && m_dictateBtn->isEnabled();
+    const bool dictating = m_dictateBtn && m_dictateBtn->isChecked();
 
-    buildUi();
-    buildTray();
-    loadWindowSettings();
-    initAudio();
-    initStt();
-    setupHotkey();
+    if (m_dictateBtn)
+        m_dictateBtn->setToolTip(!ready     ? tr("Loading speech model…")
+                                 : dictating ? tr("Stop dictation")
+                                             : tr("Start dictation"));
+    if (m_dictateAct) {
+        m_dictateAct->setEnabled(ready);
+        m_dictateAct->setText(dictating ? tr("Stop Dictation") : tr("Start Dictation"));
+    }
+    if (m_pauseAct) {
+        m_pauseAct->setEnabled(dictating);   // only meaningful while dictating
+        m_pauseAct->setText(dictating && m_paused ? tr("Resume Injecting")
+                                                  : tr("Pause Injecting"));
+    }
+}
 
-    // If launch-on-startup is enabled, make sure the OS registration still
-    // exists and points at the current executable (self-heals after updates).
-    syncLaunchOnStartup();
+QString MainWindow::exitButtonToolTip() const
+{
+    return m_settings.xMinimizesApp ? tr("Hide to tray (right-click tray icon to quit)")
+                                    : tr("Close application");
 }
 
 void MainWindow::buildUi()
@@ -196,7 +200,6 @@ void MainWindow::buildUi()
     m_dictateBtn->setIconSize(QSize(18, 18));
     m_dictateBtn->setFixedSize(28, 24);
     m_dictateBtn->setEnabled(false);   // enabled once the speech model is ready
-    m_dictateBtn->setToolTip(tr("Loading speech model…"));
     m_dictateBtn->setStyleSheet(
         "QPushButton { background:#3A3A3A; border:1px solid #FFA600; border-radius:3px; }"
         "QPushButton:hover { background:#4A4A4A; }"
@@ -236,7 +239,7 @@ void MainWindow::buildUi()
     m_exitBtn->setIcon(QIcon(":/icons/close.svg"));
     m_exitBtn->setIconSize(QSize(14, 14));
     m_exitBtn->setFixedSize(22, 22);
-    m_exitBtn->setToolTip(tr("Hide to tray (right-click tray icon to quit)"));
+    m_exitBtn->setToolTip(exitButtonToolTip());
     m_exitBtn->setStyleSheet(
         "QPushButton { background:#3A3A3A; color:#CCC; border:1px solid #555; border-radius:3px; font-size:12px; }"
         "QPushButton:hover { background:#CC3333; color:#FFF; border:1px solid #CC3333; }"
@@ -264,10 +267,8 @@ void MainWindow::buildTray()
     );
     m_showAct = m_trayMenu->addAction(tr("Show / Hide"));
     m_trayMenu->addSeparator();
-    m_dictateAct = m_trayMenu->addAction(tr("Start Dictation"));
-    m_dictateAct->setEnabled(false);   // until the model is ready
-    m_pauseAct = m_trayMenu->addAction(tr("Pause Injecting"));
-    m_pauseAct->setEnabled(false);     // only meaningful while dictating
+    m_dictateAct = m_trayMenu->addAction(QString());   // text/state: updateDictationUi()
+    m_pauseAct = m_trayMenu->addAction(QString());
     m_undoAct = m_trayMenu->addAction(tr("Undo Last Injection"));
     m_undoAct->setEnabled(false);
     m_trayMenu->addSeparator();
@@ -306,10 +307,13 @@ void MainWindow::initAudio()
     connect(m_audio, &AudioCapture::captureError, this, [this](const QString& msg){
         qWarning("TrackType audio error: %s", qUtf8Printable(msg));
         if (m_dictateBtn && m_dictateBtn->isChecked()) {
-            QSignalBlocker block(m_dictateBtn);   // avoid re-entering onDictateToggled
+            // Blocked so onDictateToggled() does not replace the error status
+            // with "Ready to dictate".
+            QSignalBlocker block(m_dictateBtn);
             m_dictateBtn->setChecked(false);
         }
         if (m_stt) m_stt->stop();
+        updateDictationUi();
         setSttStatus(SttState::Error, msg);
     });
 }
@@ -331,11 +335,9 @@ void MainWindow::initStt()
     // Model ready → enable the Dictate toggle (recognition starts on demand).
     connect(m_stt, &SttEngine::modelLoaded, this, [this]{
         qInfo("TrackType STT: model loaded — ready to dictate.");
-        if (m_dictateBtn) {
+        if (m_dictateBtn)
             m_dictateBtn->setEnabled(true);
-            m_dictateBtn->setToolTip(tr("Start dictation"));
-        }
-        if (m_dictateAct) m_dictateAct->setEnabled(true);
+        updateDictationUi();
         if (!m_dictateBtn || !m_dictateBtn->isChecked())
             setSttStatus(SttState::Idle, tr("Ready to dictate"));
     });
@@ -530,9 +532,7 @@ void MainWindow::onDictateToggled(bool on)
         m_stt->start();                   // begin recognizing → inject finals/partials
 
         playCue();
-        m_dictateBtn->setToolTip(tr("Stop dictation"));
-        if (m_dictateAct) m_dictateAct->setText(tr("Stop Dictation"));
-        if (m_pauseAct) { m_pauseAct->setEnabled(true); m_pauseAct->setText(tr("Pause Injecting")); }
+        updateDictationUi();
         setSttStatus(SttState::Listening, tr("Listening"));
     } else {
         if (m_stt)   m_stt->stop();
@@ -544,9 +544,7 @@ void MainWindow::onDictateToggled(bool on)
         if (m_preview) m_preview->hide();
 
         playCue();
-        m_dictateBtn->setToolTip(tr("Start dictation"));
-        if (m_dictateAct) m_dictateAct->setText(tr("Start Dictation"));
-        if (m_pauseAct)   m_pauseAct->setEnabled(false);
+        updateDictationUi();
         setSttStatus(SttState::Idle, tr("Ready to dictate"));
     }
 }
@@ -587,8 +585,7 @@ void MainWindow::togglePause()
         return;   // pause only matters during an active session
     m_paused = !m_paused;
     if (m_preview && m_paused) m_preview->hide();
-    if (m_pauseAct)
-        m_pauseAct->setText(m_paused ? tr("Resume Injecting") : tr("Pause Injecting"));
+    updateDictationUi();
     setSttStatus(m_paused ? SttState::Paused : SttState::Listening,
                  m_paused ? tr("Paused (engine warm)") : tr("Listening"));
 }
@@ -604,10 +601,8 @@ void MainWindow::undoLastInjection()
 
 void MainWindow::playCue()
 {
-#ifdef HAVE_MULTIMEDIA
     if (m_settings.audioFeedback && m_clickSound)
         m_clickSound->play();
-#endif
 }
 
 // ─── Resize / drag the frameless window ──────────────────────────────────
@@ -649,21 +644,21 @@ void MainWindow::mousePressEvent(QMouseEvent* ev)
     const ResizeEdge edge = edgeAt(ev->pos());
     if (edge != ResizeEdge::None) {
         m_resizeEdge  = edge;
-        m_resizeStart = GLOBAL_POS(ev);
+        m_resizeStart = ev->globalPosition().toPoint();
         m_resizeGeo   = frameGeometry();
         return;
     }
 
     if (m_titleBar && m_titleBar->geometry().contains(ev->pos())) {
         m_dragging   = true;
-        m_dragOffset = GLOBAL_POS(ev) - frameGeometry().topLeft();
+        m_dragOffset = ev->globalPosition().toPoint() - frameGeometry().topLeft();
     }
 }
 
 void MainWindow::mouseMoveEvent(QMouseEvent* ev)
 {
     if (m_resizeEdge != ResizeEdge::None) {
-        const QPoint delta = GLOBAL_POS(ev) - m_resizeStart;
+        const QPoint delta = ev->globalPosition().toPoint() - m_resizeStart;
         QRect geo = m_resizeGeo;
         switch (m_resizeEdge) {
             case ResizeEdge::Left:        geo.setLeft(geo.left()   + delta.x()); break;
@@ -681,7 +676,7 @@ void MainWindow::mouseMoveEvent(QMouseEvent* ev)
     }
 
     if (m_dragging) {
-        QPoint newPos = GLOBAL_POS(ev) - m_dragOffset;
+        QPoint newPos = ev->globalPosition().toPoint() - m_dragOffset;
         if (m_settings.edgeLock != EdgeLock::None) {
             QRect avail = QGuiApplication::primaryScreen()->availableGeometry();
             newPos.setX(m_settings.edgeLock == EdgeLock::Left
@@ -983,55 +978,25 @@ void MainWindow::applySettings(const AppSettings& s)
     m_settings = s;
 
     setWindowOpacity(s.windowOpacity);
-
-    Qt::WindowFlags flags = Qt::Window | Qt::FramelessWindowHint | Qt::Tool;
-    if (s.alwaysOnTop) flags |= Qt::WindowStaysOnTopHint;
-    setWindowFlags(flags);
-    setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-#ifdef Q_OS_MAC
-    applyMacOSWindowBehavior(winId());
-#endif
-    show();
+    applyWindowFlags();
+    show();   // setWindowFlags() hides the window
 
     if (s.language != oldLanguage)
         installLanguage(s.language);  // also calls retranslateUi
 
-    if (m_exitBtn) m_exitBtn->setToolTip(s.xMinimizesApp
-        ? tr("Hide to tray (right-click tray icon to quit)")
-        : tr("Close application"));
+    if (m_exitBtn) m_exitBtn->setToolTip(exitButtonToolTip());
 
-    // Persist
-    m_persist.setValue("window/opacity",     s.windowOpacity);
-    m_persist.setValue("window/alwaysOnTop", s.alwaysOnTop);
-    m_persist.setValue("window/startMin",      s.startMinimized);
-    m_persist.setValue("window/xMinimizesApp", s.xMinimizesApp);
-    m_persist.setValue("window/launchOnStartup", s.launchOnStartup);
+    s.save(m_persist);
+
     // Reconcile unconditionally: the registry/autostart entry must match the
     // setting even when it is unchanged here but was lost externally, never
     // written by an older build, or points at a stale executable path.
     setLaunchOnStartup(s.launchOnStartup);
-    m_persist.setValue("audio/enabled",      s.audioFeedback);
-    m_persist.setValue("audio/inputDevice",  s.inputDevice);
-    m_persist.setValue("stt/model",          s.sttModel);
-    m_persist.setValue("stt/language",       s.sttLanguage);
-    m_persist.setValue("inject/mode",        int(s.injectionMode));
-    m_persist.setValue("inject/partials",    s.injectPartials);
-    m_persist.setValue("inject/autoFormat",  s.autoFormat);
-    m_persist.setValue("hotkey/sequence",    s.hotkey);
-    m_persist.setValue("hotkey/pushToTalk",  s.hotkeyPushToTalk);
-    QVariantMap cmdVar;
-    for (auto it = s.commands.constBegin(); it != s.commands.constEnd(); ++it)
-        cmdVar.insert(it.key(), it.value());
-    m_persist.setValue("commands",           cmdVar);
-    m_persist.setValue("language",           s.language);
 
-    // Switch the live capture to the chosen microphone (restarts capture if the
-    // device changed); ensure it is running in case it had no device at launch.
-    if (m_audio) {
+    // Switch to the chosen microphone.  If dictating, capture restarts on it;
+    // otherwise it is used at the next start (the mic stays closed when idle).
+    if (m_audio)
         m_audio->setInputDevice(s.inputDevice);
-        if (!m_audio->isCapturing())
-            m_audio->start();
-    }
 
     // Injection mode / formatting and the global hotkey take effect immediately.
     applyInjectionSettings();
@@ -1045,8 +1010,6 @@ void MainWindow::applySettings(const AppSettings& s)
         if (s.sttModel != oldSttModel)
             ensureModelThenStart();   // m_settings already updated above
     }
-    m_persist.setValue("window/edgeLock",    static_cast<int>(s.edgeLock));
-    m_persist.setValue("window/edgeHide",    s.edgeHide);
     applyEdgeLock();
 }
 
@@ -1114,16 +1077,10 @@ void MainWindow::retranslateUi()
     if (m_titleLabel)
         m_titleLabel->setText(tr("TrackType"));
     if (m_settingsBtn) m_settingsBtn->setToolTip(tr("Settings"));
-    if (m_exitBtn)     m_exitBtn->setToolTip(m_settings.xMinimizesApp
-                           ? tr("Hide to tray (right-click tray icon to quit)")
-                           : tr("Close application"));
+    if (m_exitBtn)     m_exitBtn->setToolTip(exitButtonToolTip());
     if (m_tray)        m_tray->setToolTip(tr("TrackType"));
     if (m_showAct)     m_showAct->setText(tr("Show / Hide"));
-    const bool dictating = m_dictateBtn && m_dictateBtn->isChecked();
-    if (m_dictateAct)  m_dictateAct->setText(dictating ? tr("Stop Dictation")
-                                                       : tr("Start Dictation"));
-    if (m_pauseAct)    m_pauseAct->setText(dictating && m_paused ? tr("Resume Injecting")
-                                                                 : tr("Pause Injecting"));
+    updateDictationUi();
     if (m_undoAct)     m_undoAct->setText(tr("Undo Last Injection"));
     if (m_settingsAct) m_settingsAct->setText(tr("Settings…"));
     if (m_quitAct)     m_quitAct->setText(tr("Quit TrackType"));

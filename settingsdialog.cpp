@@ -387,7 +387,7 @@ void SettingsDialog::buildUi()
     m_cmbEdgeLock->addItem(tr("Left edge"),  static_cast<int>(EdgeLock::Left));
     m_cmbEdgeLock->addItem(tr("Right edge"), static_cast<int>(EdgeLock::Right));
     m_chkEdgeHide = new QCheckBox(tr("Slide off screen when idle"));
-    connect(m_cmbEdgeLock, QOverload<int>::of(&QComboBox::currentIndexChanged),
+    connect(m_cmbEdgeLock, &QComboBox::currentIndexChanged,
             this, [this](int idx){ m_chkEdgeHide->setEnabled(idx != 0); });
 
     m_chkAlwaysOnTop    = new QCheckBox(tr("Always on top"));
@@ -436,7 +436,7 @@ void SettingsDialog::buildUi()
     m_cmbSttLanguage->addItem("한국어",      "ko");
 
     // Disable the language picker for English-only (.en) models.
-    connect(m_cmbSttModel, QOverload<int>::of(&QComboBox::currentIndexChanged),
+    connect(m_cmbSttModel, &QComboBox::currentIndexChanged,
             this, [this](int){
         const ModelInfo mi = ModelManager::modelInfo(
             m_cmbSttModel->currentData().toString());
@@ -461,7 +461,7 @@ void SettingsDialog::buildUi()
 
     // Live partials only make sense with simulated keystrokes (paste cannot
     // retract); disable the option in clipboard-paste mode.
-    connect(m_cmbInjectMode, QOverload<int>::of(&QComboBox::currentIndexChanged),
+    connect(m_cmbInjectMode, &QComboBox::currentIndexChanged,
             this, [this](int){
         const bool typeMode = m_cmbInjectMode->currentData().toInt()
                               == int(InjectionMode::Type);
@@ -676,7 +676,7 @@ void SettingsDialog::promptInstallOnScreenKeyboard()
     progress->setCancelButton(nullptr);   // apt cannot be safely interrupted mid-run
     progress->show();
 
-    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+    connect(proc, &QProcess::finished,
             this, [this, proc, progress](int code, QProcess::ExitStatus status) {
         progress->close();
         progress->deleteLater();

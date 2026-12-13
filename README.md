@@ -30,7 +30,7 @@ chat window, or anywhere else you can type.
 
 | Platform | Requirement |
 |---|---|
-| All | Qt 6.2+ (Qt 5.12+ also supported), CMake 3.16+, C++17 compiler |
+| All | Qt 6.2+, CMake 3.16+, C++17 compiler |
 | Windows | MSVC 2019+ or MinGW-w64 |
 | macOS | Xcode 13+; grant **Accessibility** permission so TrackType can type into other apps (and **Microphone** permission for dictation) |
 | Linux | `libx11-dev` + `libxtst-dev` (Debian/Ubuntu) or `libX11-devel` + `libXtst-devel` (Fedora/RHEL); X11/XWayland required |
@@ -163,7 +163,8 @@ TrackType/
 ├── textinjector.h/cpp    — Cross-platform Unicode text injector (types into the
 │                            focused window: Win SendInput / macOS CGEvent / X11 XTest)
 ├── macos_utils.h/.mm     — macOS window-behaviour helper
-├── settingsdialog.h/cpp  — Configuration dialog & AppSettings struct
+├── settingsdialog.h/cpp  — Configuration dialog
+├── appsettings.h/cpp    — AppSettings: every preference, its default, and its saved key
 └── tests/                — Unit tests (ctest)
 ```
 

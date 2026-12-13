@@ -1,0 +1,175 @@
+#include <QtTest>
+#include <QSettings>
+#include <QTemporaryDir>
+#include "appsettings.h"
+#include "transcriptprocessor.h"
+
+// Unit tests for AppSettings::load/save: the keys must stay the ones existing
+// installs already have on disk, missing or bad values fall back to the
+// defaults, and everything saved loads back unchanged.
+class AppSettingsTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void emptyStoreLoadsDefaults();
+    void readsTheKeysExistingInstallsUse();
+    void saveThenLoadRoundTrips();
+    void emptyCommandMapLoadsBuiltInCommands();
+    void outOfRangeEnumsFallBackToDefaults();
+
+private:
+    QString storePath() const { return m_path; }
+    static void compareAll(const AppSettings& got, const AppSettings& want);
+
+    QTemporaryDir m_dir;
+    QString       m_path;
+    int           m_count = 0;
+};
+
+// A new file per test, so no test sees another's values (QSettings caches an
+// open file per process, so reusing one path is not a clean slate).
+void AppSettingsTest::init()
+{
+    QVERIFY(m_dir.isValid());
+    m_path = m_dir.filePath(QStringLiteral("settings-%1.ini").arg(++m_count));
+}
+
+void AppSettingsTest::compareAll(const AppSettings& got, const AppSettings& want)
+{
+    QCOMPARE(got.windowOpacity,    want.windowOpacity);
+    QCOMPARE(got.alwaysOnTop,      want.alwaysOnTop);
+    QCOMPARE(got.startMinimized,   want.startMinimized);
+    QCOMPARE(got.xMinimizesApp,    want.xMinimizesApp);
+    QCOMPARE(got.launchOnStartup,  want.launchOnStartup);
+    QCOMPARE(got.audioFeedback,    want.audioFeedback);
+    QCOMPARE(got.inputDevice,      want.inputDevice);
+    QCOMPARE(got.sttModel,         want.sttModel);
+    QCOMPARE(got.sttLanguage,      want.sttLanguage);
+    QCOMPARE(int(got.injectionMode), int(want.injectionMode));
+    QCOMPARE(got.injectPartials,   want.injectPartials);
+    QCOMPARE(got.autoFormat,       want.autoFormat);
+    QCOMPARE(got.hotkey,           want.hotkey);
+    QCOMPARE(got.hotkeyPushToTalk, want.hotkeyPushToTalk);
+    QVERIFY(got.commands == want.commands);
+    QCOMPARE(got.language,         want.language);
+    QCOMPARE(int(got.edgeLock),    int(want.edgeLock));
+    QCOMPARE(got.edgeHide,         want.edgeHide);
+}
+
+void AppSettingsTest::emptyStoreLoadsDefaults()
+{
+    const QSettings store(storePath(), QSettings::IniFormat);
+    const AppSettings s = AppSettings::load(store);
+    compareAll(s, AppSettings{});
+    QCOMPARE(s.sttModel, QStringLiteral("ggml-base.en.bin"));
+    QVERIFY(s.commands == TranscriptProcessor::defaultCommands());
+}
+
+// Written the way earlier builds wrote them, key by key.  A renamed key would
+// silently reset that preference for every existing user.
+void AppSettingsTest::readsTheKeysExistingInstallsUse()
+{
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        store.setValue("window/opacity",         0.6);
+        store.setValue("window/alwaysOnTop",     false);
+        store.setValue("window/startMin",        true);
+        store.setValue("window/xMinimizesApp",   true);
+        store.setValue("window/launchOnStartup", true);
+        store.setValue("window/edgeLock",        2);
+        store.setValue("window/edgeHide",        true);
+        store.setValue("audio/enabled",          true);
+        store.setValue("audio/inputDevice",      "abc123");
+        store.setValue("stt/model",              "ggml-small.en.bin");
+        store.setValue("stt/language",           "auto");
+        store.setValue("inject/mode",            1);
+        store.setValue("inject/partials",        true);
+        store.setValue("inject/autoFormat",      false);
+        store.setValue("hotkey/sequence",        "Ctrl+Alt+D");
+        store.setValue("hotkey/pushToTalk",      true);
+        store.setValue("commands",               QVariantMap{{"comma", ","}});
+        store.setValue("language",               "fr");
+    }
+
+    const QSettings store(storePath(), QSettings::IniFormat);
+    const AppSettings s = AppSettings::load(store);
+    QCOMPARE(s.windowOpacity,    0.6);
+    QCOMPARE(s.alwaysOnTop,      false);
+    QCOMPARE(s.startMinimized,   true);
+    QCOMPARE(s.xMinimizesApp,    true);
+    QCOMPARE(s.launchOnStartup,  true);
+    QCOMPARE(int(s.edgeLock),    int(EdgeLock::Right));
+    QCOMPARE(s.edgeHide,         true);
+    QCOMPARE(s.audioFeedback,    true);
+    QCOMPARE(s.inputDevice,      QStringLiteral("abc123"));
+    QCOMPARE(s.sttModel,         QStringLiteral("ggml-small.en.bin"));
+    QCOMPARE(s.sttLanguage,      QStringLiteral("auto"));
+    QCOMPARE(int(s.injectionMode), int(InjectionMode::ClipboardPaste));
+    QCOMPARE(s.injectPartials,   true);
+    QCOMPARE(s.autoFormat,       false);
+    QCOMPARE(s.hotkey,           QStringLiteral("Ctrl+Alt+D"));
+    QCOMPARE(s.hotkeyPushToTalk, true);
+    QCOMPARE(s.commands.size(),  1);
+    QCOMPARE(s.commands.value("comma"), QStringLiteral(","));
+    QCOMPARE(s.language,         QStringLiteral("fr"));
+}
+
+void AppSettingsTest::saveThenLoadRoundTrips()
+{
+    AppSettings want;
+    want.windowOpacity    = 0.45;
+    want.alwaysOnTop      = false;
+    want.startMinimized   = true;
+    want.xMinimizesApp    = true;
+    want.launchOnStartup  = true;
+    want.audioFeedback    = true;
+    want.inputDevice      = "deadbeef";
+    want.sttModel         = "ggml-base.bin";
+    want.sttLanguage      = "de";
+    want.injectionMode    = InjectionMode::ClipboardPaste;
+    want.injectPartials   = true;
+    want.autoFormat       = false;
+    want.hotkey           = "Ctrl+Shift+Space";
+    want.hotkeyPushToTalk = true;
+    want.commands         = {{"new paragraph", "\n\n"}, {"brackets", "[{|}]"}};
+    want.language         = "zh_CN";
+    want.edgeLock         = EdgeLock::Left;
+    want.edgeHide         = true;
+
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        want.save(store);
+    }
+    const QSettings store(storePath(), QSettings::IniFormat);
+    compareAll(AppSettings::load(store), want);
+}
+
+// An empty map is what the settings table saves when every row was removed;
+// like a first run, it loads as the built-in commands.
+void AppSettingsTest::emptyCommandMapLoadsBuiltInCommands()
+{
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        store.setValue("commands", QVariantMap{});
+    }
+    const QSettings store(storePath(), QSettings::IniFormat);
+    QVERIFY(AppSettings::load(store).commands == TranscriptProcessor::defaultCommands());
+}
+
+void AppSettingsTest::outOfRangeEnumsFallBackToDefaults()
+{
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        store.setValue("inject/mode",     7);
+        store.setValue("window/edgeLock", -1);
+    }
+    const QSettings store(storePath(), QSettings::IniFormat);
+    const AppSettings s = AppSettings::load(store);
+    QCOMPARE(int(s.injectionMode), int(InjectionMode::Type));
+    QCOMPARE(int(s.edgeLock),      int(EdgeLock::None));
+}
+
+QTEST_MAIN(AppSettingsTest)
+#include "tst_appsettings.moc"

@@ -3,16 +3,13 @@
 #include <QMessageBox>
 #include <QSettings>
 #include <QSystemTrayIcon>
+#include "appsettings.h"
 #include "mainwindow.h"
 #include "translations/tsparser.h"
 
 int main(int argc, char* argv[])
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // High-DPI is always enabled in Qt6 — no extra setup needed
-#endif
-
-    QApplication app(argc, argv);
+    QApplication app(argc, argv);   // Qt 6 always enables high-DPI scaling
     app.setApplicationName("TrackType");
     app.setApplicationVersion("0.9.0");
     app.setOrganizationName("TrackType");
@@ -29,17 +26,18 @@ int main(int argc, char* argv[])
     app.setDesktopFileName("TrackType");
 #endif
 
+    AppSettings settings;
+    {
+        const QSettings store("TrackType", "TrackType");
+        settings = AppSettings::load(store);
+    }
+
     // Install translator for the saved language before any UI is created.
     // The pointer is passed to MainWindow so it can remove it when the user
     // switches languages (e.g. back to English); MainWindow takes ownership.
-    QTranslator* startupTranslator = nullptr;
-    {
-        QSettings s("TrackType", "TrackType");
-        const QString lang = s.value("language", "en").toString();
-        startupTranslator = loadBestTranslator(lang, &app);
-        if (startupTranslator)
-            app.installTranslator(startupTranslator);
-    }
+    QTranslator* startupTranslator = loadBestTranslator(settings.language, &app);
+    if (startupTranslator)
+        app.installTranslator(startupTranslator);
 
     // Don't quit when last window is hidden (keep tray alive)
     app.setQuitOnLastWindowClosed(false);
@@ -52,15 +50,12 @@ int main(int argc, char* argv[])
                 "but you won't be able to hide it to the tray."));
     }
 
-    MainWindow w(startupTranslator);
+    MainWindow w(settings, startupTranslator);
 
-    // Honour "start minimized to tray": read the persisted setting before
-    // showing the window so we never flash it on screen then hide it.
-    {
-        QSettings s("TrackType", "TrackType");
-        if (!s.value("window/startMin", false).toBool())
-            w.show();
-    }
+    // Honour "start minimized to tray" by not showing the window at all, so it
+    // never flashes on screen and then hides.
+    if (!settings.startMinimized)
+        w.show();
 
     return app.exec();
 }

@@ -26,11 +26,7 @@ public:
     bool setShortcut(const QKeySequence& seq);
     QKeySequence shortcut() const { return m_seq; }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     bool nativeEventFilter(const QByteArray& type, void* message, qintptr* result) override;
-#else
-    bool nativeEventFilter(const QByteArray& type, void* message, long* result) override;
-#endif
 
 signals:
     void pressed();
