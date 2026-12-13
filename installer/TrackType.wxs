@@ -45,7 +45,7 @@
       <Component Id="StartMenuShortcut" Directory="AppMenuFolder" Guid="*">
         <Shortcut Id="AppStartMenuShortcut"
                   Name="TrackType"
-                  Description="Virtual mouse / dwell clicker"
+                  Description="Voice-to-text dictation"
                   Target="[INSTALLFOLDER]TrackType.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="TrackTypeApp.ico" />
@@ -59,7 +59,7 @@
       <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="*">
         <Shortcut Id="AppDesktopShortcut"
                   Name="TrackType"
-                  Description="Virtual mouse / dwell clicker"
+                  Description="Voice-to-text dictation"
                   Target="[INSTALLFOLDER]TrackType.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="TrackTypeApp.ico" />

@@ -33,10 +33,6 @@ public:
     // positioning between command-inserted brackets).
     static void moveCursorLeft(int count);
 
-    // Whether synthetic input injection is available for this session.  Retained
-    // for the Linux input-access prompt; currently a stub that returns true.
-    static bool hasInputDeviceAccess();
-
 private:
     static void injectUnicode(const QString& text);  // per-character (Type mode)
     static void sendPasteShortcut();                 // Ctrl/Cmd+V (paste mode)

@@ -45,12 +45,14 @@ Recognized speech is typed into whatever window currently has focus
 | Windows | `SendInput` with `KEYEVENTF_UNICODE` — layout-independent Unicode | none |
 | macOS | `CGEventKeyboardSetUnicodeString` + `CGEventPost` | **Accessibility permission is required** (System Settings → Privacy & Security → Accessibility). Without it, keystrokes are silently dropped. |
 | Linux (X11 / XWayland) | XTest, remapping a spare keycode per character for full Unicode | works for X11 apps and XWayland clients |
-| Linux (native Wayland) | uinput fallback (ASCII only) — Wayland blocks synthetic XTest input to native clients | for reliable Unicode on Wayland, use **clipboard-paste** mode |
+| Linux (no X display) | uinput fallback (ASCII only), used only when no X display is available — Wayland blocks synthetic XTest input to native clients | needs **write access to `/dev/uinput`**, which most distributions give only to root, and TrackType does not set it up. Without it nothing is typed. With it, use **clipboard-paste** mode for full Unicode. |
 
 **Clipboard-paste mode** (Settings → *Type text by: Clipboard paste*) puts each
 result on the clipboard and synthesizes Ctrl/Cmd+V. Use it where per-character
-injection is unreliable (native Wayland, some Electron/Java apps). The previous
-clipboard contents are restored shortly after each paste.
+injection is unreliable (no X display, some Electron/Java apps). The Ctrl+V goes
+through the same backend as typing, so with no X display it also needs
+`/dev/uinput` access. The previous clipboard contents are restored shortly after
+each paste.
 
 **Global hotkey** (Settings → *Dictation hotkey*) toggles dictation from any app
 via a system-wide shortcut, with an optional push-to-talk (hold) mode. It uses
@@ -155,7 +157,7 @@ TrackType/
 ├── icons/                — SVG toolbar icons
 ├── sounds/               — Audio cues
 ├── translations/         — Qt Linguist .ts sources + runtime .ts parser
-├── installer/            — Windows (WiX), Linux (.desktop, udev, deb) packaging
+├── installer/            — Windows (WiX), Linux (.desktop, deb) packaging
 ├── main.cpp              — Entry point
 ├── mainwindow.h/cpp      — Floating toolbar UI
 ├── textinjector.h/cpp    — Cross-platform Unicode text injector (types into the

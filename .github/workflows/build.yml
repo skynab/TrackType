@@ -133,8 +133,7 @@ jobs:
             qt6-multimedia-dev \
             libgl1-mesa-dev \
             libx11-dev \
-            libxtst-dev \
-            libxi-dev
+            libxtst-dev
           # uinput is needed at runtime on Wayland; ensure the header is present for the build
           sudo modprobe uinput || true
 

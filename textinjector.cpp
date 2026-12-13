@@ -375,6 +375,3 @@ void TextInjector::moveCursorLeft(int)           {}
 void TextInjector::sendPasteShortcut()           {}
 
 #endif
-
-// Common across platforms.
-bool TextInjector::hasInputDeviceAccess() { return true; }
