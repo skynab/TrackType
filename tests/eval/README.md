@@ -20,9 +20,11 @@ on the microphone and in the room you dictate in.
   product terms and jargon you use, and some numbers and dates.
 - **Include a few hard cases**: a sentence with a pause in the middle, a quiet
   start ("so…", "hi"), a long run-on sentence.
-- **Add one or two clips of silence or background noise only**, with an empty
-  `.txt`. Any text recognized there is made up (Whisper tends to produce
-  "Thank you." on silence), and these clips catch that.
+- **Add a few clips with no speech at all**, with an empty `.txt`: typing, a
+  cough, a door, your phone buzzing, music in the background. Any text
+  recognized there is made up (Whisper captions such sounds, e.g. typing as
+  "(clapping)"; the engine filters those captions out), and these clips catch
+  it if anything gets through.
 - **Leave about half a second before you start speaking**, as you would after
   pressing the dictation hotkey. Don't trim the start tightly.
 - **Leave out voice commands** ("new line", "period"). The eval scores the
@@ -152,5 +154,7 @@ for clips with errors a word-level diff:
 
 Keep the clip set fixed. Save a report before a change (`eval-before.tsv`) and
 another after it, then compare the `TOTAL` rows. On a set of a few hundred words,
-a difference of one or two errors is noise. Look for clear moves, and check the
-diffs to see whether the kind of error changed.
+a difference of one or two errors is noise. Even two runs of the same build can
+differ by a word or two on long sessions, so repeat a run before trusting a small
+change. Look for clear moves, and check the diffs to see whether the kind of error
+changed.

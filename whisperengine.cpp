@@ -1,6 +1,7 @@
 #include "whisperengine.h"
 
 #include "audiocapture.h"   // kSampleRate / kBytesPerSample (PCM contract)
+#include "nonspeechfilter.h"
 #include "speechdetector.h"
 #include "whisper.h"
 
@@ -292,7 +293,8 @@ private:
         const int segs = whisper_full_n_segments(m_ctx);
         for (int i = 0; i < segs; ++i)
             text += QString::fromUtf8(whisper_full_get_segment_text(m_ctx, i));
-        return text.trimmed();
+        // Drop captions whisper writes for non-speech sounds ("(clapping)").
+        return NonSpeechFilter::clean(text);
     }
 
     const std::atomic<bool>*   m_running;       // engine's session flag

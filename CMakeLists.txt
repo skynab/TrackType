@@ -70,6 +70,7 @@ set(SOURCES
     audiocapture.cpp
     pcmconverter.cpp
     speechdetector.cpp
+    nonspeechfilter.cpp
     levelmeter.cpp
     whisperengine.cpp
     modelmanager.cpp
@@ -89,6 +90,7 @@ set(HEADERS
     audiocapture.h
     pcmconverter.h
     speechdetector.h
+    nonspeechfilter.h
     levelmeter.h
     sttengine.h
     whisperengine.h
