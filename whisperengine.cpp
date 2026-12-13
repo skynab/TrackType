@@ -3,6 +3,7 @@
 #include "audiocapture.h"   // kSampleRate / kBytesPerSample (PCM contract)
 #include "whisper.h"
 
+#include <QElapsedTimer>
 #include <QThread>
 #include <QString>
 #include <climits>
@@ -53,7 +54,10 @@ float rms16(const QByteArray& pcm)
 //  Keeping up: a decode blocks the worker for a while (whisper always encodes a
 //  full 30 s window), and audio queues up meanwhile.  Partials are only a
 //  preview, so they are skipped while the worker is behind or the session is
-//  ending; that lets it catch up without losing audio the final needs.
+//  ending, and they are spaced by at least twice the last partial's decode
+//  time, so previews never take more than about half the CPU.  On a fast
+//  machine or a small model that is every 0.8 s of speech; with a larger model
+//  on a slower CPU, previews come less often instead of the final text lagging.
 // ─────────────────────────────────────────────────────────────────────────────
 class WhisperWorker : public QObject
 {
@@ -142,6 +146,7 @@ private:
     static constexpr float kVadThreshold     = 0.015f;  // RMS above this = speech
     static constexpr int   kFinalizeSilenceMs = 700;    // trailing silence → finalize
     static constexpr int   kPartialIntervalMs = 800;    // min gap between partials
+    static constexpr int   kMaxPartialIntervalMs = 10000; // cap for slow models
     static constexpr int   kMaxUtteranceMs    = 20000;  // force finalize past this
     static constexpr int   kMinUtteranceMs    = 300;    // ignore sub-blips
     static constexpr int   kMaxPartialLagMs   = 300;    // skip partials when further behind
@@ -179,11 +184,15 @@ private:
             m_msSincePartial += durMs;
 
             // A skipped partial stays due, so it runs as soon as we catch up.
-            if (m_msSincePartial >= kPartialIntervalMs && partialsAllowed(int(pcm.size()))) {
+            if (m_msSincePartial >= m_partialIntervalMs && partialsAllowed(int(pcm.size()))) {
+                QElapsedTimer cost;
+                cost.start();
                 const QString t = transcribe(m_utter, /*singleSegment*/ true);
                 if (!t.isEmpty())
                     emit partialTranscript(t);
                 m_msSincePartial = 0;
+                m_partialIntervalMs = qBound(kPartialIntervalMs, int(2 * cost.elapsed()),
+                                             kMaxPartialIntervalMs);
             }
             if (utteranceMs() >= kMaxUtteranceMs)
                 finalizeUtterance();
@@ -286,6 +295,7 @@ private:
     bool       m_inSpeech       = false;
     int        m_silenceMs      = 0;
     int        m_msSincePartial = 0;
+    int        m_partialIntervalMs = kPartialIntervalMs;   // adapts to decode cost
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

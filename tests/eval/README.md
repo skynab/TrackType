@@ -132,11 +132,12 @@ for clips with errors a word-level diff:
   stopped, so this is roughly one decode, plus any backlog in realtime mode.
 - **Overall WER** is total errors divided by total reference words, so long clips
   count for more than short ones.
-- **RTF** (real-time factor) is processing time divided by audio length, with a
-  live preview decoded every 0.8 s of speech. When the app falls behind, it skips
-  previews to catch up, so an RTF a little above 1.0 is fine. Whether a model really
-  keeps up shows in realtime mode: audio is only dropped once the engine is 10 s
-  behind.
+- **RTF** (real-time factor) is processing time divided by audio length, when the
+  engine is never behind. Live previews are spaced by twice their decode time
+  (at least every 0.8 s of speech), and skipped while behind, so an RTF a little
+  above 1.0 can still be usable. Whether a model really keeps up shows in realtime
+  mode: watch **Done … after stop** (the lag you'd feel), and dropped audio, which
+  only happens once the engine is 10 s behind.
 
 ### Modes
 

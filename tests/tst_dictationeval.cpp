@@ -330,9 +330,9 @@ void DictationEval::evaluateClips()
             .arg(totalDroppedMs).arg(totalAudioMs / 1000.0, 0, 'f', 1);
     } else {
         qInfo().noquote() << QStringLiteral(
-            "Processing took %1 s for %2 s of audio (real-time factor %3, with every "
-            "preview decoded; the live app skips previews to keep up, so check "
-            "TRACKTYPE_EVAL_REALTIME=1 for drops)")
+            "Processing took %1 s for %2 s of audio (real-time factor %3, never "
+            "behind; the live app skips previews to keep up, so check "
+            "TRACKTYPE_EVAL_REALTIME=1 for drops and lag)")
             .arg(totalWallMs / 1000.0, 0, 'f', 1).arg(totalAudioMs / 1000.0, 0, 'f', 1)
             .arg(double(totalWallMs) / qMax<qint64>(1, totalAudioMs), 0, 'f', 2);
     }
@@ -389,5 +389,16 @@ void DictationEval::evaluateClips()
     }
 }
 
-QTEST_GUILESS_MAIN(DictationEval)
+int main(int argc, char** argv)
+{
+    // A slow model over a large clip set takes far longer than QtTest's
+    // 5-minute per-function watchdog, which would kill the run.
+    if (qEnvironmentVariableIsEmpty("QTEST_FUNCTION_TIMEOUT"))
+        qputenv("QTEST_FUNCTION_TIMEOUT", "86400000");   // 24 h
+    QCoreApplication app(argc, argv);
+    DictationEval eval;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&eval, argc, argv);
+}
+
 #include "tst_dictationeval.moc"

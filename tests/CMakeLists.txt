@@ -117,4 +117,4 @@ target_link_libraries(tst_dictationeval PRIVATE
     whisper
 )
 add_test(NAME DictationEval COMMAND tst_dictationeval)
-set_tests_properties(DictationEval PROPERTIES TIMEOUT 3600)
+set_tests_properties(DictationEval PROPERTIES TIMEOUT 14400)

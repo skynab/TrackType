@@ -17,6 +17,13 @@ QList<ModelInfo> makeCatalog()
           QString(kBaseUrl) + "ggml-base.en.bin",
           "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
           147964211, false },
+        // ~3 points lower word error rate than base.en in the dictation eval, but
+        // each final decode takes ~3x longer: on a 4-core CPU the last text
+        // arrived ~4-5 s after stopping (base.en: ~1.3 s).
+        { "ggml-small.en.bin", "Small — English (more accurate, slower)",
+          QString(kBaseUrl) + "ggml-small.en.bin",
+          "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+          487614201, false },
         { "ggml-tiny.en.bin", "Tiny — English (fastest)",
           QString(kBaseUrl) + "ggml-tiny.en.bin",
           "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
