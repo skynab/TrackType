@@ -22,8 +22,6 @@
 #include <QFont>
 #include <QIcon>
 #include <QSize>
-#include <QProcess>
-#include <QTemporaryFile>
 #include "translations/tsparser.h"
 #include "audiocapture.h"
 #include "levelmeter.h"
@@ -155,103 +153,6 @@ MainWindow::MainWindow(QTranslator* startupTranslator, QWidget* parent)
     syncLaunchOnStartup();
 }
 
-void MainWindow::promptForInputAccessIfNeeded()
-{
-#ifdef Q_OS_LINUX
-    if (TextInjector::hasInputDeviceAccess())
-        return;
-
-    // Respect a previous "Don't ask again" choice.
-    if (m_persist.value("linux/skipInputAccessPrompt", false).toBool())
-        return;
-
-    QMessageBox box(this);
-    box.setIcon(QMessageBox::Question);
-    box.setWindowTitle(tr("Enable cursor tracking"));
-    box.setText(tr("TrackType needs permission to read mouse movement."));
-    box.setInformativeText(tr(
-        "Without it, dwell-clicking only works while the cursor is over the "
-        "TrackType window. Granting permission installs a small system rule "
-        "and shows a password prompt — no terminal required."));
-    QPushButton* grant = box.addButton(tr("Grant Permission…"), QMessageBox::AcceptRole);
-    box.addButton(tr("Not Now"), QMessageBox::RejectRole);
-    QPushButton* never = box.addButton(tr("Don't Ask Again"), QMessageBox::ActionRole);
-    box.setDefaultButton(grant);
-    box.exec();
-
-    if (box.clickedButton() == never)
-        m_persist.setValue("linux/skipInputAccessPrompt", true);
-    // Only proceed on an explicit Grant; "Not Now", "Don't Ask Again" and
-    // dismissing the dialog all leave permissions unchanged.
-    if (box.clickedButton() != grant)
-        return;
-
-    // Grant: extract the bundled udev rule, then install it as root via pkexec
-    // (graphical polkit auth), reload the rules and re-tag input devices so the
-    // uaccess ACL applies to the current session.
-    QString ruleText;
-    {
-        QFile res(":/linux/71-tracktype-input.rules");
-        if (res.open(QIODevice::ReadOnly | QIODevice::Text))
-            ruleText = QString::fromUtf8(res.readAll());
-    }
-    if (ruleText.isEmpty()) {
-        QMessageBox::warning(this, tr("TrackType"),
-            tr("Internal error: the permission rule could not be loaded."));
-        return;
-    }
-
-    QString tmpPath;
-    {
-        QTemporaryFile tmp(QDir::tempPath() + "/tracktype-XXXXXX.rules");
-        tmp.setAutoRemove(false);
-        if (!tmp.open()) {
-            QMessageBox::warning(this, tr("TrackType"),
-                tr("Could not create a temporary file for the permission rule."));
-            return;
-        }
-        tmp.write(ruleText.toUtf8());
-        tmp.flush();
-        tmpPath = tmp.fileName();
-    }
-
-    const QString dest = QStringLiteral("/etc/udev/rules.d/71-tracktype-input.rules");
-    const QString script = QStringLiteral(
-        "cp '%1' '%2' && chmod 0644 '%2' && "
-        "udevadm control --reload-rules && "
-        "udevadm trigger --subsystem-match=input --action=change")
-        .arg(tmpPath, dest);
-
-    QProcess proc;
-    proc.start(QStringLiteral("pkexec"), {QStringLiteral("/bin/sh"),
-                                          QStringLiteral("-c"), script});
-    const bool started = proc.waitForStarted(5000);
-    bool finished = false;
-    if (started)
-        finished = proc.waitForFinished(120000);  // allow time at the password prompt
-
-    QFile::remove(tmpPath);
-
-    if (!started) {
-        // pkexec unavailable — fall back to copyable manual instructions.
-        QMessageBox::information(this, tr("TrackType"),
-            tr("Could not launch the graphical authentication helper (pkexec).\n\n"
-               "To enable full cursor tracking, install this file as root:\n  %1\n\n"
-               "with the following contents:\n\n%2").arg(dest, ruleText));
-        return;
-    }
-    if (finished && proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0) {
-        QMessageBox::information(this, tr("TrackType"),
-            tr("Permission granted. Please restart TrackType to enable cursor "
-               "tracking across all windows."));
-    } else {
-        QMessageBox::warning(this, tr("TrackType"),
-            tr("Permission was not granted. TrackType will ask again next time "
-               "it starts. (On an X11/Xorg session this permission is not needed.)"));
-    }
-#endif
-}
-
 void MainWindow::buildUi()
 {
     setMouseTracking(true);   // needed for cursor updates without a button held
@@ -311,8 +212,8 @@ void MainWindow::buildUi()
     m_statusDot->setFixedSize(10, 10);
     tbLayout->addWidget(m_statusDot);
 
-    // Microphone input-level meter — reuses the app-wide orange QProgressBar
-    // style (BASE_STYLE) so it matches the look of the old dwell countdown.
+    // Microphone input-level meter — uses the app-wide orange QProgressBar
+    // style (BASE_STYLE).
     m_levelMeter = new LevelMeter;
     tbLayout->addWidget(m_levelMeter);
 
@@ -354,7 +255,7 @@ void MainWindow::buildTray()
     if (!QSystemTrayIcon::isSystemTrayAvailable()) return;
 
     m_tray = new QSystemTrayIcon(QIcon(":/icons/app.svg"), this);
-    m_tray->setToolTip(tr("TrackType Virtual Mouse"));
+    m_tray->setToolTip(tr("TrackType"));
 
     m_trayMenu = new QMenu(this);
     m_trayMenu->setStyleSheet(
@@ -1216,7 +1117,7 @@ void MainWindow::retranslateUi()
     if (m_exitBtn)     m_exitBtn->setToolTip(m_settings.xMinimizesApp
                            ? tr("Hide to tray (right-click tray icon to quit)")
                            : tr("Close application"));
-    if (m_tray)        m_tray->setToolTip(tr("TrackType Virtual Mouse"));
+    if (m_tray)        m_tray->setToolTip(tr("TrackType"));
     if (m_showAct)     m_showAct->setText(tr("Show / Hide"));
     const bool dictating = m_dictateBtn && m_dictateBtn->isChecked();
     if (m_dictateAct)  m_dictateAct->setText(dictating ? tr("Stop Dictation")

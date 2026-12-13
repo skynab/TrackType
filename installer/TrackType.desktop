@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=TrackType
-Comment=Dwell-click accessibility tool
+Comment=Voice-to-text dictation tool
 Exec=TrackType
 Icon=TrackType
 Type=Application

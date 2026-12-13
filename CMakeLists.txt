@@ -157,25 +157,13 @@ elseif(UNIX)
         message(FATAL_ERROR "libXtst not found. Install libxtst-dev (Debian/Ubuntu) or libXtst-devel (Fedora).")
     endif()
     target_link_libraries(TrackType PRIVATE X11::X11 X11::Xtst)
-    if(X11_Xi_FOUND)
-        target_link_libraries(TrackType PRIVATE X11::Xi)
-        target_compile_definitions(TrackType PRIVATE HAVE_XI2)
-        message(STATUS "TrackType: XInput2 raw motion tracking enabled (Wayland dwell fix)")
-    else()
-        message(STATUS "TrackType: XInput2 not found — install libxi-dev for accurate dwell tracking on Wayland")
-    endif()
     target_compile_definitions(TrackType PRIVATE PLATFORM_LINUX)
 endif()
 
 install(TARGETS TrackType DESTINATION bin)
 
-# ── Linux: desktop integration + input-device access rule ─────────────────────
+# ── Linux: desktop integration ────────────────────────────────────────────────
 if(UNIX AND NOT APPLE)
-    # udev rule granting the active session read access to pointer devices so the
-    # dwell timer can track the cursor over every window on Wayland.  Shipped in
-    # the .deb (the postinst reloads udev); harmless when bundled in the AppImage.
-    install(FILES installer/71-tracktype-input.rules
-            DESTINATION lib/udev/rules.d)
     install(FILES installer/TrackType.desktop
             DESTINATION share/applications)
     install(FILES icons/app.svg
@@ -240,9 +228,7 @@ if(LINGUIST_FOUND)
 endif()
 
 # ── Packaging: Debian/Ubuntu .deb ─────────────────────────────────────────────
-# The .deb installs to /usr and ships the udev rule, so input-device access is
-# set up automatically at install time (the postinst reloads udev) and the
-# on-screen keyboard is pulled in via Recommends — no terminal steps needed.
+# The .deb installs to /usr and pulls in the on-screen keyboard via Recommends.
 # The AppImage (built separately in CI) remains the portable cross-distro option.
 if(UNIX AND NOT APPLE)
     set(CPACK_PACKAGE_NAME "tracktype")
@@ -253,13 +239,9 @@ if(UNIX AND NOT APPLE)
     set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
     set(CPACK_GENERATOR "DEB")
 
-    # Reload udev after install so the input-access rule applies immediately.
-    set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
-        "${CMAKE_CURRENT_SOURCE_DIR}/installer/postinst")
-
     # Auto-derive linked-library dependencies from the binary; recommend the
-    # on-screen keyboard and polkit (pkexec) which are used at runtime but not
-    # captured by shared-library scanning.
+    # on-screen keyboard and polkit (pkexec, used by Settings to install the
+    # keyboard when none is present), which shared-library scanning misses.
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "onboard, policykit-1")
     set(CPACK_DEBIAN_PACKAGE_SECTION "utils")

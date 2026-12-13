@@ -9,7 +9,7 @@ speech-to-text. It builds CPU-only on Windows, macOS, and Linux.
 |---|---|---|---|
 | Windows | MSVC 2019+ | Qt 6.2+ (Multimedia, Network, Svg) | WiX 4 only needed for the installer |
 | macOS | Xcode 13+ | Qt 6.2+ | links Carbon (global hotkey) + ApplicationServices |
-| Linux | GCC/Clang, CMake 3.16+ | Qt 6.2+ | `libx11-dev`, `libxtst-dev`, `libxi-dev` (X11/XTest injection + hotkey) |
+| Linux | GCC/Clang, CMake 3.16+ | Qt 6.2+ | `libx11-dev`, `libxtst-dev` (X11/XTest injection + hotkey) |
 
 whisper.cpp is vendored under `third_party/whisper/` and built as a static
 library — no extra download or system package is required to compile it.
@@ -62,7 +62,14 @@ You can also drop a `ggml-*.bin` there by hand, or pick a different model in
 |---|---|---|
 | Windows | granted on first capture | none needed |
 | macOS | **Microphone** prompt (declared via `NSMicrophoneUsageDescription`) | **Accessibility** must be granted in System Settings → Privacy & Security → Accessibility |
-| Linux | none (PulseAudio/PipeWire) | X11/XWayland for XTest; native Wayland → use clipboard-paste mode |
+| Linux | none (PulseAudio/PipeWire) | X11/XWayland for XTest. With no X display, write access to `/dev/uinput` (see below) |
+
+On Linux, TrackType types through XTest whenever an X display is available. Only
+when there is none does it fall back to `/dev/uinput`, for both typing and the
+clipboard-paste Ctrl+V. Most distributions let only root write to `/dev/uinput`,
+and TrackType does not change that: a rule that opens it to the session user lets
+every program in that session synthesize keystrokes. Without that access, nothing
+is typed.
 
 ## Packaging
 

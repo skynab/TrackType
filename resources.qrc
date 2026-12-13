@@ -14,9 +14,6 @@
     <qresource prefix="/sounds">
         <file alias="click-noise.wav">sounds/click-noise.wav</file>
     </qresource>
-    <qresource prefix="/linux">
-        <file alias="71-tracktype-input.rules">installer/71-tracktype-input.rules</file>
-    </qresource>
     <qresource prefix="/translations">
         <file alias="tracktype_cs.ts">translations/tracktype_cs.ts</file>
         <file alias="tracktype_fr.ts">translations/tracktype_fr.ts</file>
