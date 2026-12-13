@@ -146,7 +146,7 @@ loads slightly faster.
 1. Create `translations/tracktype_<code>.ts` following the format of an existing file.
 2. Add it to `resources.qrc` (under the `/translations` prefix) so it is embedded in the binary.
 3. Add a `m_cmbLanguage->addItem(...)` entry in `SettingsDialog::buildUi()` (`settingsdialog.cpp`).
-4. *(Optional)* Add it to the `TS_FILES` list in `CMakeLists.txt` so CMake compiles a `.qm` file when LinguistTools are available.
+4. Add it to the `TS_FILES` list in `CMakeLists.txt` (kept in step with `resources.qrc`) so CMake also compiles a `.qm` file when LinguistTools are available.
 
 ## Project Structure
 
@@ -160,11 +160,14 @@ TrackType/
 ├── installer/            — Windows (WiX), Linux (.desktop, deb) packaging
 ├── main.cpp              — Entry point
 ├── mainwindow.h/cpp      — Floating toolbar UI
+├── edgedock.h/cpp        — Lock-to-screen-edge and slide-away for the toolbar
+├── launchonstartup.h/cpp — Start at login (Run key / LaunchAgent / XDG autostart)
+├── theme.h/cpp           — The colour palette and style-sheet colour tokens
 ├── textinjector.h/cpp    — Cross-platform Unicode text injector (types into the
 │                            focused window: Win SendInput / macOS CGEvent / X11 XTest)
 ├── macos_utils.h/.mm     — macOS window-behaviour helper
 ├── settingsdialog.h/cpp  — Configuration dialog
-├── appsettings.h/cpp    — AppSettings: every preference, its default, and its saved key
+├── appsettings.h/cpp     — AppSettings: every preference, its default, and its saved key
 └── tests/                — Unit tests (ctest)
 ```
 

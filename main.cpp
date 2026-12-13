@@ -11,7 +11,7 @@ int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);   // Qt 6 always enables high-DPI scaling
     app.setApplicationName("TrackType");
-    app.setApplicationVersion("0.9.0");
+    app.setApplicationVersion(QStringLiteral(TRACKTYPE_VERSION));   // from CMake
     app.setOrganizationName("TrackType");
     app.setOrganizationDomain("tracktype.app");
 

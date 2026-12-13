@@ -16,11 +16,11 @@ void applyMacOSWindowBehavior(quintptr winId);
 // Type Unicode `text` into the focused app via CGEventKeyboardSetUnicodeString.
 void macTypeUnicode(const QString& text);
 
-// Synthesize `count` Backspace key presses (used to retract live partials).
-void macSendBackspaces(int count);
-
-// Synthesize `count` Left-arrow key presses (caret placement).
-void macSendLeftArrows(int count);
+// Synthesize `count` presses of the key with Carbon virtual keycode `keyCode`
+// (Backspace retracts live partials; Left arrow places the caret).
+inline constexpr unsigned int kMacKeyBackspace = 51;    // kVK_Delete
+inline constexpr unsigned int kMacKeyLeftArrow = 123;   // kVK_LeftArrow
+void macTapKey(unsigned int keyCode, int count);
 
 // Synthesize Cmd+V (the clipboard-paste fallback shortcut).
 void macSendPasteShortcut();

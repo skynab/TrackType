@@ -10,15 +10,13 @@
 //  This is the swap seam between the audio pipeline and a concrete recognizer
 //  (whisper.cpp, Vosk, a cloud API, …).  The capture and UI layers talk only to
 //  this interface, so the backend can be replaced without touching either.  A
-//  typical wiring connects an AudioCapture PCM signal → SttEngine::feedAudio and
+//  typical wiring connects AudioCapture::bufferReady → SttEngine::feedAudio and
 //  SttEngine::partialTranscript/finalTranscript → the text-injection layer.
-//  (A backend that does its own VAD/segmentation prefers the contiguous
-//  bufferReady stream; one that wants fixed windows can use chunkReady.)
 //
 //  Audio contract: feedAudio() expects the same PCM that AudioCapture produces —
-//  mono, 16 kHz, signed 16-bit little-endian (see AudioCapture::kSampleRate /
-//  kChannelCount / kBytesPerSample).  A backend that needs a different rate or
-//  sample format must convert internally.
+//  the pipeline format in pcmformat.h (mono, 16 kHz, signed 16-bit
+//  little-endian).  A backend that needs a different rate or sample format must
+//  convert internally.
 //
 //  Threading: an implementation may run recognition on a worker thread.  Signals
 //  are delivered to the thread that owns the SttEngine (normal Qt queued

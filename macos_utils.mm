@@ -21,10 +21,8 @@ void applyMacOSWindowBehavior(quintptr winId)
 }
 
 // ── Text injection ──────────────────────────────────────────────────────────
-// kVK_ANSI_V == 9, kVK_Delete (Backspace) == 51 (stable Carbon virtual keycodes).
-static const CGKeyCode kVkV         = 9;
-static const CGKeyCode kVkBackspace = 51;
-static const CGKeyCode kVkLeftArrow = 123;
+// kVK_ANSI_V == 9 (a stable Carbon virtual keycode).
+static const CGKeyCode kVkV = 9;
 
 void macTypeUnicode(const QString& text)
 {
@@ -48,21 +46,12 @@ void macTypeUnicode(const QString& text)
     if (up)   CFRelease(up);
 }
 
-void macSendBackspaces(int count)
+void macTapKey(unsigned int keyCode, int count)
 {
+    const CGKeyCode code = CGKeyCode(keyCode);
     for (int i = 0; i < count; ++i) {
-        CGEventRef down = CGEventCreateKeyboardEvent(nullptr, kVkBackspace, true);
-        CGEventRef up   = CGEventCreateKeyboardEvent(nullptr, kVkBackspace, false);
-        if (down) { CGEventPost(kCGHIDEventTap, down); CFRelease(down); }
-        if (up)   { CGEventPost(kCGHIDEventTap, up);   CFRelease(up); }
-    }
-}
-
-void macSendLeftArrows(int count)
-{
-    for (int i = 0; i < count; ++i) {
-        CGEventRef down = CGEventCreateKeyboardEvent(nullptr, kVkLeftArrow, true);
-        CGEventRef up   = CGEventCreateKeyboardEvent(nullptr, kVkLeftArrow, false);
+        CGEventRef down = CGEventCreateKeyboardEvent(nullptr, code, true);
+        CGEventRef up   = CGEventCreateKeyboardEvent(nullptr, code, false);
         if (down) { CGEventPost(kCGHIDEventTap, down); CFRelease(down); }
         if (up)   { CGEventPost(kCGHIDEventTap, up);   CFRelease(up); }
     }

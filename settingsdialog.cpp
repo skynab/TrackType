@@ -1,6 +1,7 @@
 #include "settingsdialog.h"
 #include "audiocapture.h"
 #include "modelmanager.h"
+#include "theme.h"
 #include "translations/tsparser.h"
 #include <QApplication>
 #include <QEvent>
@@ -54,17 +55,18 @@ QString unescapeFromEditor(const QString& s)
 }
 } // namespace
 
-// ── TrackIR palette ──────────────────────────────────────────
+// Colours are Theme tokens (theme.h), filled in by Theme::css().  The orange
+// QPushButton rules come from Theme::primaryButtonCss().
 static const char* STYLE = R"(
 QDialog {
-    background: #2D2D2D;
-    color: #979797;
+    background: @background;
+    color: @text-muted;
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 12px;
 }
 QGroupBox {
-    color: #FFA600;
-    border: 1px solid #979797;
+    color: @accent;
+    border: 1px solid @text-muted;
     border-radius: 4px;
     margin-top: 10px;
     padding-top: 6px;
@@ -75,24 +77,24 @@ QGroupBox::title {
     padding: 0 4px;
 }
 QTabWidget::pane {
-    border: 1px solid #979797;
+    border: 1px solid @text-muted;
     border-radius: 4px;
     top: -1px;
 }
 QTabBar::tab {
-    background: #1A1A1A;
-    color: #979797;
-    border: 1px solid #555;
+    background: @surface;
+    color: @text-muted;
+    border: 1px solid @border;
     border-bottom: none;
     border-top-left-radius: 4px;
     border-top-right-radius: 4px;
     padding: 6px 14px;
     margin-right: 2px;
 }
-QTabBar::tab:selected { background: #2D2D2D; color: #FFA600; }
-QTabBar::tab:hover    { color: #FFB833; }
-QLabel  { color: #979797; }
-QCheckBox { color: #979797; spacing: 6px; }
+QTabBar::tab:selected { background: @background; color: @accent; }
+QTabBar::tab:hover    { color: @accent-hover; }
+QLabel  { color: @text-muted; }
+QCheckBox { color: @text-muted; spacing: 6px; }
 QCheckBox::indicator {
     width: 25px; height: 11px;
     border: none;
@@ -104,47 +106,37 @@ QCheckBox::indicator:checked {
     image: url(:/icons/toggle_on.svg);
 }
 QSpinBox, QDoubleSpinBox, QComboBox {
-    background: #1A1A1A;
-    color: #979797;
-    border: 1px solid #555;
+    background: @surface;
+    color: @text-muted;
+    border: 1px solid @border;
     border-radius: 3px;
     padding: 2px 4px;
 }
 QComboBox::drop-down { border: none; width: 18px; }
 QComboBox QAbstractItemView {
-    background: #2D2D2D;
-    color: #979797;
-    border: 1px solid #555;
-    selection-background-color: #FFA600;
-    selection-color: #1A1A1A;
+    background: @background;
+    color: @text-muted;
+    border: 1px solid @border;
+    selection-background-color: @accent;
+    selection-color: @surface;
 }
 QSlider::groove:horizontal {
     height: 4px;
-    background: #555;
+    background: @border;
     border-radius: 2px;
 }
 QSlider::handle:horizontal {
     width: 14px; height: 14px;
-    background: #FFA600;
+    background: @accent;
     border-radius: 7px;
     margin: -5px 0;
 }
-QSlider::sub-page:horizontal { background: #FFA600; border-radius: 2px; }
-QPushButton {
-    background: #FFA600;
-    color: #1A1A1A;
-    border: none;
-    border-radius: 4px;
-    padding: 6px 18px;
-    font-weight: bold;
-}
-QPushButton:hover  { background: #FFB833; }
-QPushButton:pressed{ background: #CC8400; }
+QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
 QPushButton[flat=true] {
-    background: #3D3D3D;
-    color: #FFFFFF;
+    background: @flat-button;
+    color: @text;
 }
-QPushButton[flat=true]:hover { background: #4D4D4D; }
+QPushButton[flat=true]:hover { background: @flat-button-hover; }
 )";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -156,7 +148,7 @@ SettingsDialog::SettingsDialog(const AppSettings& current,
 {
     setWindowTitle(tr("TrackType — Settings"));
     setModal(true);
-    setStyleSheet(STYLE);
+    setStyleSheet(Theme::primaryButtonCss() + Theme::css(STYLE));
     buildUi();
     loadFrom(current);
 
@@ -271,7 +263,7 @@ void SettingsDialog::retranslateUi()
     m_chkAlwaysOnTop->setText(tr("Always on top"));
     m_chkStartMinimized->setText(tr("Start minimized to tray"));
     m_chkXMinimizesApp->setText(tr("Top X minimizes app"));
-    m_chkLaunchOnStartup->setText(tr("Launch on system startup (Windows)"));
+    m_chkLaunchOnStartup->setText(tr("Launch on system startup"));
     m_chkAudio->setText(tr("Audio feedback"));
     m_lblInputDevice->setText(tr("Microphone:"));
     m_cmbInputDevice->setItemText(0, tr("System default"));
@@ -303,7 +295,7 @@ void SettingsDialog::buildUi()
     auto* header = new QWidget;
     header->setObjectName("appHeader");
     header->setStyleSheet(
-        "QWidget#appHeader { background: #1A1A1A; border-radius: 6px; }");
+        Theme::css("QWidget#appHeader { background: @surface; border-radius: 6px; }"));
 
     auto* hLay = new QHBoxLayout(header);
     hLay->setContentsMargins(14, 10, 14, 10);
@@ -327,24 +319,26 @@ void SettingsDialog::buildUi()
     // Vertical divider
     auto* vSep = new QFrame;
     vSep->setFrameShape(QFrame::VLine);
-    vSep->setStyleSheet("color: #444;");
+    vSep->setStyleSheet(Theme::css("color: @divider;"));
     hLay->addWidget(vSep);
 
     // App name + version
     auto* nameLay = new QVBoxLayout;
     nameLay->setSpacing(1);
     auto* appNameLbl = new QLabel("TrackType");
-    appNameLbl->setStyleSheet(
-        "color: #FFFFFF; font-size: 16px; font-weight: bold; background: transparent;");
+    appNameLbl->setStyleSheet(Theme::css(
+        "color: @text; font-size: 16px; font-weight: bold; background: transparent;"));
 #ifdef BUILD_NUMBER
 #  define TC_STR_(x) #x
 #  define TC_STR(x) TC_STR_(x)
-    auto* versionLbl = new QLabel("Version 0.9.0 (build " TC_STR(BUILD_NUMBER) ")");
+    const QString build = QString::fromLatin1(" (build " TC_STR(BUILD_NUMBER) ")");
 #else
-    auto* versionLbl = new QLabel("Version 0.9.0");
+    const QString build;
 #endif
-    versionLbl->setStyleSheet(
-        "color: #666666; font-size: 11px; background: transparent;");
+    auto* versionLbl = new QLabel(QStringLiteral("Version %1%2")
+                                      .arg(QCoreApplication::applicationVersion(), build));
+    versionLbl->setStyleSheet(Theme::css(
+        "color: @text-faint; font-size: 11px; background: transparent;"));
     nameLay->addWidget(appNameLbl);
     nameLay->addWidget(versionLbl);
     hLay->addLayout(nameLay);
@@ -393,7 +387,7 @@ void SettingsDialog::buildUi()
     m_chkAlwaysOnTop    = new QCheckBox(tr("Always on top"));
     m_chkStartMinimized = new QCheckBox(tr("Start minimized to tray"));
     m_chkXMinimizesApp  = new QCheckBox(tr("Top X minimizes app"));
-    m_chkLaunchOnStartup= new QCheckBox(tr("Launch on system startup (Windows)"));
+    m_chkLaunchOnStartup= new QCheckBox(tr("Launch on system startup"));
     m_chkAudio          = new QCheckBox(tr("Audio feedback"));
 
     // Microphone selection — enumerated from AudioCapture; the first entry is the

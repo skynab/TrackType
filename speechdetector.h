@@ -4,6 +4,8 @@
 #include <QList>
 #include <vector>
 
+#include "pcmformat.h"
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  SpeechDetector — splits mono / 16 kHz / 16-bit PCM into fixed 20 ms frames
 //  and marks each one as speech or not.
@@ -31,7 +33,7 @@ class SpeechDetector
 {
 public:
     static constexpr int kFrameMs    = 20;
-    static constexpr int kFrameBytes = 16000 * 2 * kFrameMs / 1000;   // 640
+    static constexpr int kFrameBytes = int(PcmFormat::bytesForMs(kFrameMs));   // 640
 
     struct Frame
     {

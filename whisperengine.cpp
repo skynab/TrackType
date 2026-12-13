@@ -1,8 +1,8 @@
 #include "whisperengine.h"
 
-#include "audiocapture.h"   // kSampleRate / kBytesPerSample (PCM contract)
 #include "languagepolicy.h"
 #include "nonspeechfilter.h"
+#include "pcmformat.h"
 #include "speechdetector.h"
 #include "whisper.h"
 
@@ -14,15 +14,11 @@
 #include <vector>
 
 namespace {
-// Convert a byte count of the capture format to milliseconds.
-inline int bytesToMs(int bytes)
+// Milliseconds of pipeline-format audio in `bytes`, capped to fit an int.
+int msIn(qint64 bytes)
 {
-    const int bytesPerMs =
-        AudioCapture::kSampleRate * AudioCapture::kChannelCount
-        * AudioCapture::kBytesPerSample / 1000;   // 32 bytes/ms at 16k mono s16
-    return bytesPerMs > 0 ? bytes / bytesPerMs : 0;
+    return int(qMin<qint64>(PcmFormat::msForBytes(bytes), INT_MAX));
 }
-
 } // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -157,7 +153,7 @@ private:
         if (!m_running->load())
             return false;   // session ending: only the final matters
         const qint64 behind = m_queuedBytes->load() - currentBytes;
-        return behind <= 0 || bytesToMs(int(qMin<qint64>(behind, INT_MAX))) <= kMaxPartialLagMs;
+        return behind <= 0 || msIn(behind) <= kMaxPartialLagMs;
     }
 
     void resetUtterance()
@@ -169,7 +165,7 @@ private:
         m_msSincePartial = 0;
     }
 
-    int utteranceMs() const { return bytesToMs(int(m_utter.size())); }
+    int utteranceMs() const { return msIn(m_utter.size()); }
 
     void ingest(const QByteArray& pcm)
     {
@@ -214,7 +210,7 @@ private:
         } else {
             // Idle: keep the most recent audio as the next utterance's lead-in.
             m_preRoll.append(frame.pcm);
-            const int maxBytes = kPreRollMs * SpeechDetector::kFrameBytes / durMs;
+            const int maxBytes = int(PcmFormat::bytesForMs(kPreRollMs));
             if (m_preRoll.size() > maxBytes)
                 m_preRoll.remove(0, int(m_preRoll.size()) - maxBytes);
         }
@@ -281,7 +277,7 @@ private:
 
     QString transcribe(const QByteArray& pcm, bool singleSegment)
     {
-        const int n = int(pcm.size() / AudioCapture::kBytesPerSample);
+        const int n = int(pcm.size() / PcmFormat::kBytesPerSample);
         if (n <= 0 || !m_ctx)
             return {};
 
@@ -424,12 +420,12 @@ void WhisperSttEngine::setDecodeOptions(const WhisperDecodeOptions& options)
 
 int WhisperSttEngine::queuedMs() const
 {
-    return bytesToMs(int(qMin<qint64>(m_queuedBytes.load(), INT_MAX)));
+    return msIn(m_queuedBytes.load());
 }
 
 int WhisperSttEngine::droppedMs() const
 {
-    return bytesToMs(int(qMin<qint64>(m_droppedBytes.load(), INT_MAX)));
+    return msIn(m_droppedBytes.load());
 }
 
 void WhisperSttEngine::start()
@@ -461,9 +457,7 @@ void WhisperSttEngine::feedAudio(const QByteArray& pcm)
     // the same amount of speech whatever buffer size the audio backend uses.
     // It only fills if the model is persistently slower than real time.  An
     // empty queue always takes the buffer, however long it is.
-    const qint64 maxBytes = qint64(kMaxBacklogMs)
-        * AudioCapture::kSampleRate * AudioCapture::kChannelCount
-        * AudioCapture::kBytesPerSample / 1000;
+    const qint64 maxBytes = PcmFormat::bytesForMs(kMaxBacklogMs);
     const qint64 queued = m_queuedBytes.load();
     if (queued > 0 && queued + pcm.size() > maxBytes) {
         m_droppedBytes.fetch_add(pcm.size());

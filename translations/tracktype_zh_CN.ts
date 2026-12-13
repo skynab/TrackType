@@ -109,7 +109,7 @@
     <message><source>Language:</source><translation>语言：</translation></message>
     <message><source>Scroll repeat:</source><translation>滚动重复次数：</translation></message>
     <message><source>Repeat click:</source><translation>重复点击：</translation></message>
-    <message><source>Launch on system startup (Windows)</source><translation>开机自动启动 (Windows)</translation></message>
+    <message><source>Launch on system startup</source><translation>开机自动启动</translation></message>
     <message><source>Open On-Screen Keyboard</source><translation>打开屏幕键盘</translation></message>
     <message><source>No on-screen keyboard was found.
 Please install 'onboard' or 'florence'.</source><translation>未找到屏幕键盘。

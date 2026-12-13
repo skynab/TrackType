@@ -1,16 +1,14 @@
 #pragma once
-#include <QMainWindow>
+#include <QWidget>
 #include <QPushButton>
 #include <QLabel>
 #include <QSystemTrayIcon>
 #include <QMenu>
 #include <QTimer>
-#include <QPropertyAnimation>
 #include <QAction>
 #include <QSettings>
 #include <QSoundEffect>
 #include <QTranslator>
-#include "textinjector.h"
 #include "transcriptprocessor.h"
 #include "appsettings.h"
 
@@ -19,6 +17,7 @@ class LevelMeter;
 class WhisperSttEngine;
 class GlobalHotkey;
 class TranscriptPreview;
+class EdgeDock;
 
 class MainWindow : public QWidget
 {
@@ -46,7 +45,6 @@ private slots:
     void onExitClicked();
     void onTrayActivated(QSystemTrayIcon::ActivationReason);
     void applySettings(const AppSettings& s);
-    void onEdgePoll();
 
 private:
     void applyWindowFlags();     // frameless / always-on-top (+ macOS behaviour)
@@ -82,8 +80,6 @@ private:
     // Re-assert the launch-on-startup registration at launch so it self-heals if
     // the entry was removed externally or the executable path changed.
     void syncLaunchOnStartup();
-    void applyEdgeLock();
-    void animateEdgeTo(QPoint target);
 
     // ── Resize helpers ────────────────────────────────────────────
     enum class ResizeEdge {
@@ -112,11 +108,7 @@ private:
     QPoint      m_resizeStart;           // global pos when resize began
     QRect       m_resizeGeo;             // window geometry when resize began
 
-    // ── Edge lock / slide-hide ─────────────────────────────────
-    QTimer*             m_edgePollTimer   = nullptr;
-    QPropertyAnimation* m_edgeAnim        = nullptr;
-    bool                m_edgeShown       = true;
-    int                 m_edgeHideCountMs = 0;
+    EdgeDock*   m_edgeDock    = nullptr;  // edge lock / slide-hide
 
     // ── Sub-objects ───────────────────────────────────────────
     AudioCapture*     m_audio      = nullptr;

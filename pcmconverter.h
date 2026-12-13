@@ -3,9 +3,11 @@
 #include <QByteArray>
 #include <vector>
 
+#include "pcmformat.h"
+
 // ─────────────────────────────────────────────────────────────────────────────
-//  PcmConverter — turns PCM in a capture device's own format into the STT
-//  format: mono / 16 kHz / signed 16-bit little-endian.
+//  PcmConverter — turns PCM in a capture device's own format into the
+//  pipeline format (pcmformat.h): mono / 16 kHz / signed 16-bit little-endian.
 //
 //  AudioCapture asks the device for the STT format directly, which most
 //  backends provide (WASAPI, PulseAudio and Core Audio convert internally).
@@ -26,7 +28,7 @@ class PcmConverter
 public:
     enum class SampleFormat { UInt8, Int16, Int32, Float };
 
-    static constexpr int kOutRate = 16000;
+    static constexpr int kOutRate = PcmFormat::kSampleRate;
 
     // Describe the input.  Resets all stream state.
     void configure(int inRate, int inChannels, SampleFormat format);

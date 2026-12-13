@@ -1,9 +1,6 @@
 #include "mainwindow.h"
 #include <QApplication>
 #include <QDir>
-#include <QFile>
-#include <QStandardPaths>
-#include <QTextStream>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QMouseEvent>
@@ -26,46 +23,40 @@
 #include "globalhotkey.h"
 #include "transcriptpreview.h"
 #include "settingsdialog.h"
+#include "launchonstartup.h"
+#include "edgedock.h"
+#include "textinjector.h"
+#include "theme.h"
 #include <QProgressDialog>
 #include <QKeySequence>
 #ifdef Q_OS_MAC
 #  include "macos_utils.h"
 #endif
 
-// ─────────────────────────────────────────────────────────────
-//  Palette constants
-// ─────────────────────────────────────────────────────────────
-static const QColor COL_BG       ("#2D2D2D");
-static const QColor COL_ACCENT   ("#FFA600");
-static const QColor COL_BG_BTN  ("#3A3A3A");
-static const QColor COL_TEXT     ("#FFFFFF");
-static const QColor COL_SUBTEXT  ("#AAAAAA");
-static const QColor COL_OVERLAY  (0, 0, 0, 128); // rgba(0,0,0,0.5)
-static const QColor COL_DANGER   ("#CC3333");
-
+// Colours are Theme tokens (theme.h), filled in by Theme::css().
 static const char* BASE_STYLE = R"(
 QWidget {
-    background: #2D2D2D;
-    color: #FFFFFF;
+    background: @background;
+    color: @text;
     font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     font-size: 11px;
 }
 QProgressBar {
-    border: 1px solid #FFA600;
+    border: 1px solid @accent;
     border-radius: 3px;
-    background: rgba(0,0,0,0.5);
+    background: @overlay;
     text-align: center;
-    color: #FFA600;
+    color: @accent;
     font-size: 9px;
 }
 QProgressBar::chunk {
-    background: #FFA600;
+    background: @accent;
     border-radius: 2px;
 }
 QToolTip {
-    background: #1A1A1A;
-    color: #FFA600;
-    border: 1px solid #FFA600;
+    background: @surface;
+    color: @accent;
+    border: 1px solid @accent;
     padding: 3px 6px;
 }
 )";
@@ -88,7 +79,7 @@ MainWindow::MainWindow(const AppSettings& settings, QTranslator* startupTranslat
 
     applyWindowFlags();
     setAttribute(Qt::WA_TranslucentBackground, false);
-    setStyleSheet(BASE_STYLE);
+    setStyleSheet(Theme::css(BASE_STYLE));
     setWindowTitle(tr("TrackType"));
     setWindowOpacity(m_settings.windowOpacity);
 
@@ -98,6 +89,7 @@ MainWindow::MainWindow(const AppSettings& settings, QTranslator* startupTranslat
     buildUi();
     buildTray();
     updateDictationUi();
+    m_edgeDock = new EdgeDock(this);
     loadWindowSettings();
     initAudio();
     initStt();
@@ -169,11 +161,11 @@ void MainWindow::buildUi()
     m_titleBar = new QWidget;
     m_titleBar->setObjectName("titleBar");
     m_titleBar->setFixedHeight(30);
-    m_titleBar->setStyleSheet(
-        "#titleBar { background: #1A1A1A; border-bottom: 2px solid #FFA600; }"
-        "QLabel    { color: #FFA600; font-weight: bold; font-size: 12px;"
+    m_titleBar->setStyleSheet(Theme::css(
+        "#titleBar { background: @surface; border-bottom: 2px solid @accent; }"
+        "QLabel    { color: @accent; font-weight: bold; font-size: 12px;"
         "            background: transparent; border: none; }"
-    );
+    ));
     auto* tbLayout = new QHBoxLayout(m_titleBar);
     tbLayout->setContentsMargins(8, 0, 4, 0);
     tbLayout->setSpacing(4);
@@ -200,12 +192,12 @@ void MainWindow::buildUi()
     m_dictateBtn->setIconSize(QSize(18, 18));
     m_dictateBtn->setFixedSize(28, 24);
     m_dictateBtn->setEnabled(false);   // enabled once the speech model is ready
-    m_dictateBtn->setStyleSheet(
-        "QPushButton { background:#3A3A3A; border:1px solid #FFA600; border-radius:3px; }"
-        "QPushButton:hover { background:#4A4A4A; }"
-        "QPushButton:checked { background:#4D3300; }"
-        "QPushButton:disabled { border:1px solid #555; }"
-    );
+    m_dictateBtn->setStyleSheet(Theme::css(
+        "QPushButton { background:@button; border:1px solid @accent; border-radius:3px; }"
+        "QPushButton:hover { background:@button-hover; }"
+        "QPushButton:checked { background:@accent-dim; }"
+        "QPushButton:disabled { border:1px solid @border; }"
+    ));
     connect(m_dictateBtn, &QPushButton::toggled, this, &MainWindow::onDictateToggled);
     tbLayout->addWidget(m_dictateBtn);
 
@@ -226,11 +218,11 @@ void MainWindow::buildUi()
     m_settingsBtn->setIconSize(QSize(16, 16));
     m_settingsBtn->setFixedSize(22, 22);
     m_settingsBtn->setToolTip(tr("Settings"));
-    m_settingsBtn->setStyleSheet(
-        "QPushButton { background:#3A3A3A; color:#CCC; border:1px solid #555; border-radius:3px; font-size:14px; }"
-        "QPushButton:hover { background:#4A4A4A; color:#FFA600; border:1px solid #FFA600; }"
-        "QPushButton:pressed { background:#2A2A2A; }"
-    );
+    m_settingsBtn->setStyleSheet(Theme::css(
+        "QPushButton { background:@button; color:@glyph; border:1px solid @border; border-radius:3px; font-size:14px; }"
+        "QPushButton:hover { background:@button-hover; color:@accent; border:1px solid @accent; }"
+        "QPushButton:pressed { background:@button-pressed; }"
+    ));
     connect(m_settingsBtn, &QPushButton::clicked, this, &MainWindow::onSettingsClicked);
     tbLayout->addWidget(m_settingsBtn);
 
@@ -240,11 +232,11 @@ void MainWindow::buildUi()
     m_exitBtn->setIconSize(QSize(14, 14));
     m_exitBtn->setFixedSize(22, 22);
     m_exitBtn->setToolTip(exitButtonToolTip());
-    m_exitBtn->setStyleSheet(
-        "QPushButton { background:#3A3A3A; color:#CCC; border:1px solid #555; border-radius:3px; font-size:12px; }"
-        "QPushButton:hover { background:#CC3333; color:#FFF; border:1px solid #CC3333; }"
-        "QPushButton:pressed { background:#991111; }"
-    );
+    m_exitBtn->setStyleSheet(Theme::css(
+        "QPushButton { background:@button; color:@glyph; border:1px solid @border; border-radius:3px; font-size:12px; }"
+        "QPushButton:hover { background:@danger; color:@text; border:1px solid @danger; }"
+        "QPushButton:pressed { background:@danger-pressed; }"
+    ));
     connect(m_exitBtn, &QPushButton::clicked, this, &MainWindow::onExitClicked);
     tbLayout->addWidget(m_exitBtn);
 
@@ -261,10 +253,10 @@ void MainWindow::buildTray()
     m_tray->setToolTip(tr("TrackType"));
 
     m_trayMenu = new QMenu(this);
-    m_trayMenu->setStyleSheet(
-        "QMenu { background:#2D2D2D; color:#FFF; border:1px solid #FFA600; }"
-        "QMenu::item:selected { background:#FFA600; color:#1A1A1A; }"
-    );
+    m_trayMenu->setStyleSheet(Theme::css(
+        "QMenu { background:@background; color:@text; border:1px solid @accent; }"
+        "QMenu::item:selected { background:@accent; color:@surface; }"
+    ));
     m_showAct = m_trayMenu->addAction(tr("Show / Hide"));
     m_trayMenu->addSeparator();
     m_dictateAct = m_trayMenu->addAction(QString());   // text/state: updateDictationUi()
@@ -326,8 +318,7 @@ void MainWindow::initStt()
     m_stt->setLanguage(m_settings.sttLanguage);
 
     // Feed the contiguous capture stream into the recognizer; its VAD segments
-    // utterances and decides when to finalize (the chunker's overlapping windows
-    // are unsuitable for accumulation).
+    // utterances and decides when to finalize.
     if (m_audio)
         connect(m_audio, &AudioCapture::bufferReady,
                 m_stt, &WhisperSttEngine::feedAudio);
@@ -380,11 +371,7 @@ void MainWindow::ensureModelThenStart()
     prog->setMinimumDuration(0);
     prog->setAutoClose(false);
     prog->setAutoReset(false);
-    prog->setStyleSheet(
-        "QPushButton { background:#FFA600; color:#1A1A1A; border:none; border-radius:4px;"
-        "              padding:6px 18px; font-weight:bold; }"
-        "QPushButton:hover   { background:#FFB833; }"
-        "QPushButton:pressed { background:#CC8400; }");
+    prog->setStyleSheet(Theme::primaryButtonCss());
 
     connect(dl, &ModelDownloader::progress, this, [prog](qint64 received, qint64 total){
         if (total > 0) {
@@ -418,18 +405,18 @@ void MainWindow::ensureModelThenStart()
 void MainWindow::setSttStatus(SttState state, const QString& text)
 {
     if (m_statusDot) {
-        QString color;
+        const char* color = Theme::StatusIdle;
         switch (state) {
-            case SttState::Idle:        color = "#888888"; break;  // grey
-            case SttState::Busy:        color = "#FFA600"; break;  // accent orange
-            case SttState::Listening:   color = "#3FB950"; break;  // green
-            case SttState::Transcribing:color = "#3B82F6"; break;  // blue
-            case SttState::Injecting:   color = "#FFA600"; break;  // accent orange
-            case SttState::Paused:      color = "#E3B341"; break;  // amber
-            case SttState::Error:       color = "#CC3333"; break;  // red
+            case SttState::Idle:         color = Theme::StatusIdle;         break;  // grey
+            case SttState::Busy:         color = Theme::Accent;             break;  // orange
+            case SttState::Listening:    color = Theme::StatusListening;    break;  // green
+            case SttState::Transcribing: color = Theme::StatusTranscribing; break;  // blue
+            case SttState::Injecting:    color = Theme::Accent;             break;  // orange
+            case SttState::Paused:       color = Theme::StatusPaused;       break;  // amber
+            case SttState::Error:        color = Theme::Danger;             break;  // red
         }
         m_statusDot->setStyleSheet(
-            QString("background:%1; border-radius:5px;").arg(color));
+            QStringLiteral("background:%1; border-radius:5px;").arg(QLatin1String(color)));
         m_statusDot->setToolTip(text);
     }
     if (m_tray) {
@@ -676,14 +663,7 @@ void MainWindow::mouseMoveEvent(QMouseEvent* ev)
     }
 
     if (m_dragging) {
-        QPoint newPos = ev->globalPosition().toPoint() - m_dragOffset;
-        if (m_settings.edgeLock != EdgeLock::None) {
-            QRect avail = QGuiApplication::primaryScreen()->availableGeometry();
-            newPos.setX(m_settings.edgeLock == EdgeLock::Left
-                ? avail.left()
-                : avail.right() - width() + 1);
-        }
-        move(newPos);
+        move(m_edgeDock->constrainDrag(ev->globalPosition().toPoint() - m_dragOffset));
         return;
     }
 
@@ -702,10 +682,8 @@ void MainWindow::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    // Dark background
-    p.fillRect(rect(), COL_BG);
-    // Orange border
-    p.setPen(QPen(COL_ACCENT, 2));
+    p.fillRect(rect(), QColor(Theme::Background));
+    p.setPen(QPen(QColor(Theme::Accent), 2));   // orange border
     p.drawRect(rect().adjusted(1,1,-1,-1));
 }
 
@@ -730,115 +708,9 @@ void MainWindow::changeEvent(QEvent* ev)
 void MainWindow::showEvent(QShowEvent* ev)
 {
     QWidget::showEvent(ev);
-    // When restored from tray (or any show), always snap to the visible edge position
-    // so the window never appears in its partially-hidden state.
-    if (m_settings.edgeLock != EdgeLock::None) {
-        if (m_edgeAnim) m_edgeAnim->stop();
-        QRect avail = QGuiApplication::primaryScreen()->availableGeometry();
-        int shownX = (m_settings.edgeLock == EdgeLock::Left)
-            ? avail.left()
-            : avail.right() - width() + 1;
-        if (x() != shownX)
-            move(shownX, y());
-        m_edgeShown       = true;
-        m_edgeHideCountMs = 0;
-    }
-}
-
-// ── Edge lock / slide-hide ────────────────────────────────────────────────────
-
-static constexpr int k_edgePeekPx      = 8;   // pixels visible when hidden
-static constexpr int k_edgeHideDelayMs = 800;  // idle time before sliding away
-static constexpr int k_edgePollMs      = 80;   // poll interval
-static constexpr int k_edgeAnimMs      = 180;  // slide animation duration
-
-void MainWindow::applyEdgeLock()
-{
-    if (m_edgePollTimer) m_edgePollTimer->stop();
-    if (m_edgeAnim)      m_edgeAnim->stop();
-
-    m_edgeShown       = true;
-    m_edgeHideCountMs = 0;
-
-    const EdgeLock lock = m_settings.edgeLock;
-    if (lock == EdgeLock::None) return;
-
-    QRect avail = QGuiApplication::primaryScreen()->availableGeometry();
-    int shownX  = (lock == EdgeLock::Left)
-        ? avail.left()
-        : avail.right() - width() + 1;
-    move(shownX, qBound(avail.top(), y(), avail.bottom() - height()));
-
-    if (m_settings.edgeHide) {
-        if (!m_edgePollTimer) {
-            m_edgePollTimer = new QTimer(this);
-            connect(m_edgePollTimer, &QTimer::timeout, this, &MainWindow::onEdgePoll);
-        }
-        m_edgePollTimer->start(k_edgePollMs);
-    }
-}
-
-void MainWindow::onEdgePoll()
-{
-    if (!isVisible()) {
-        m_edgeShown = true;
-        m_edgeHideCountMs = 0;
-        return;
-    }
-
-    const EdgeLock lock = m_settings.edgeLock;
-    if (lock == EdgeLock::None) return;
-
-    QRect  avail  = QGuiApplication::primaryScreen()->availableGeometry();
-    // Global cursor position for the slide-away/peek detection.
-    QPoint cursor = QCursor::pos();
-
-    const int shownX  = (lock == EdgeLock::Left)
-        ? avail.left()
-        : avail.right() - width() + 1;
-    const int hiddenX = (lock == EdgeLock::Left)
-        ? avail.left() - width() + k_edgePeekPx
-        : avail.right() - k_edgePeekPx + 1;
-
-    if (m_edgeShown) {
-        bool over = geometry().contains(cursor);
-        if (over) {
-            m_edgeHideCountMs = 0;
-        } else {
-            m_edgeHideCountMs += k_edgePollMs;
-            if (m_edgeHideCountMs >= k_edgeHideDelayMs) {
-                m_edgeShown       = false;
-                m_edgeHideCountMs = 0;
-                animateEdgeTo(QPoint(hiddenX, y()));
-            }
-        }
-    } else {
-        // Show when cursor enters the visible sliver at the screen edge
-        bool inPeek = (lock == EdgeLock::Left)
-            ? (cursor.x() <= avail.left() + k_edgePeekPx - 1
-               && cursor.y() >= y() && cursor.y() < y() + height())
-            : (cursor.x() >= avail.right() - k_edgePeekPx + 1
-               && cursor.y() >= y() && cursor.y() < y() + height());
-
-        if (inPeek) {
-            m_edgeShown       = true;
-            m_edgeHideCountMs = 0;
-            animateEdgeTo(QPoint(shownX, y()));
-        }
-    }
-}
-
-void MainWindow::animateEdgeTo(QPoint target)
-{
-    if (!m_edgeAnim) {
-        m_edgeAnim = new QPropertyAnimation(this, "pos", this);
-        m_edgeAnim->setEasingCurve(QEasingCurve::OutCubic);
-        m_edgeAnim->setDuration(k_edgeAnimMs);
-    }
-    m_edgeAnim->stop();
-    m_edgeAnim->setStartValue(pos());
-    m_edgeAnim->setEndValue(target);
-    m_edgeAnim->start();
+    // Restored from the tray (or any show): never appear half slid away.
+    if (m_edgeDock)
+        m_edgeDock->showFully();
 }
 
 // ─── Slots ────────────────────────────────────────────────────────────────
@@ -850,122 +722,12 @@ void MainWindow::onSettingsClicked()
     }
 }
 
-// ── Launch-on-startup helpers (platform-specific) ─────────────────────────
-
-#if defined(Q_OS_WIN)
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
-static void setLaunchOnStartup(bool enable)
-{
-    const wchar_t* runKey =
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-    const wchar_t* approvedKey =
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
-    const wchar_t* name = L"TrackType";
-
-    HKEY hKey;
-
-    if (enable) {
-        // Write quoted exe path as REG_SZ under the Run key
-        const std::wstring exe = QString("\"%1\"")
-            .arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()))
-            .toStdWString();
-
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, runKey, 0, nullptr,
-                            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE,
-                            nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
-            RegSetValueExW(hKey, name, 0, REG_SZ,
-                           reinterpret_cast<const BYTE*>(exe.c_str()),
-                           static_cast<DWORD>((exe.size() + 1) * sizeof(wchar_t)));
-            RegCloseKey(hKey);
-        }
-
-        // Remove any stale "disabled" entry from StartupApproved so Windows
-        // treats the Run key entry as approved (absent = enabled by default).
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, approvedKey, 0,
-                          KEY_SET_VALUE, &hKey) == ERROR_SUCCESS) {
-            RegDeleteValueW(hKey, name);
-            RegCloseKey(hKey);
-        }
-    } else {
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, runKey, 0,
-                          KEY_SET_VALUE, &hKey) == ERROR_SUCCESS) {
-            RegDeleteValueW(hKey, name);
-            RegCloseKey(hKey);
-        }
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, approvedKey, 0,
-                          KEY_SET_VALUE, &hKey) == ERROR_SUCCESS) {
-            RegDeleteValueW(hKey, name);
-            RegCloseKey(hKey);
-        }
-    }
-}
-
-#elif defined(Q_OS_MACOS)
-static void setLaunchOnStartup(bool enable)
-{
-    const QString plist =
-        QDir::homePath() + "/Library/LaunchAgents/com.optitrack.tracktype.plist";
-    if (enable) {
-        QDir().mkpath(QFileInfo(plist).absolutePath());
-        QFile f(plist);
-        if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            QTextStream out(&f);
-            out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                   "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\""
-                   " \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-                   "<plist version=\"1.0\">\n"
-                   "<dict>\n"
-                   "    <key>Label</key>\n"
-                   "    <string>com.optitrack.tracktype</string>\n"
-                   "    <key>ProgramArguments</key>\n"
-                   "    <array>\n"
-                   "        <string>" << QCoreApplication::applicationFilePath() << "</string>\n"
-                   "    </array>\n"
-                   "    <key>RunAtLoad</key>\n"
-                   "    <true/>\n"
-                   "</dict>\n"
-                   "</plist>\n";
-        }
-    } else {
-        QFile::remove(plist);
-    }
-}
-
-#elif defined(Q_OS_LINUX)
-static void setLaunchOnStartup(bool enable)
-{
-    const QString dir =
-        QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/autostart";
-    const QString path = dir + "/tracktype.desktop";
-    if (enable) {
-        QDir().mkpath(dir);
-        QFile f(path);
-        if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            QTextStream out(&f);
-            out << "[Desktop Entry]\n"
-                   "Type=Application\n"
-                   "Name=TrackType\n"
-                   "Exec=" << QCoreApplication::applicationFilePath() << "\n"
-                   "Hidden=false\n"
-                   "X-GNOME-Autostart-enabled=true\n";
-        }
-    } else {
-        QFile::remove(path);
-    }
-}
-
-#else
-static void setLaunchOnStartup(bool) {}
-#endif
-
 void MainWindow::syncLaunchOnStartup()
 {
     // Only re-assert when enabled; disabling is handled in applySettings so we
     // never touch the OS registration on launch for users who opted out.
     if (m_settings.launchOnStartup)
-        setLaunchOnStartup(true);
+        LaunchOnStartup::set(true);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -991,7 +753,7 @@ void MainWindow::applySettings(const AppSettings& s)
     // Reconcile unconditionally: the registry/autostart entry must match the
     // setting even when it is unchanged here but was lost externally, never
     // written by an older build, or points at a stale executable path.
-    setLaunchOnStartup(s.launchOnStartup);
+    LaunchOnStartup::set(s.launchOnStartup);
 
     // Switch to the chosen microphone.  If dictating, capture restarts on it;
     // otherwise it is used at the next start (the mic stays closed when idle).
@@ -1010,7 +772,7 @@ void MainWindow::applySettings(const AppSettings& s)
         if (s.sttModel != oldSttModel)
             ensureModelThenStart();   // m_settings already updated above
     }
-    applyEdgeLock();
+    m_edgeDock->setLock(s.edgeLock, s.edgeHide);
 }
 
 void MainWindow::onExitClicked()
@@ -1050,7 +812,7 @@ void MainWindow::loadWindowSettings()
         QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
         move(screen.right() - width() - 20, screen.top() + 40);
     }
-    applyEdgeLock();
+    m_edgeDock->setLock(m_settings.edgeLock, m_settings.edgeHide);
 }
 
 // ─── Translation ──────────────────────────────────────────────────────────────

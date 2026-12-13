@@ -37,6 +37,18 @@ void TextInjector::typeText(const QString& text)
     injectUnicode(text);
 }
 
+void TextInjector::sendBackspaces(int count)
+{
+    if (count > 0)
+        tapKey(Key::Backspace, count);
+}
+
+void TextInjector::moveCursorLeft(int count)
+{
+    if (count > 0)
+        tapKey(Key::LeftArrow, count);
+}
+
 // ─────────────────────────────────────────────────────────────
 //  WINDOWS — SendInput
 // ─────────────────────────────────────────────────────────────
@@ -70,16 +82,15 @@ void TextInjector::injectUnicode(const QString& text)
     SendInput(UINT(events.size()), events.data(), sizeof(INPUT));
 }
 
-void TextInjector::sendBackspaces(int count)
+void TextInjector::tapKey(Key key, int count)
 {
-    if (count <= 0)
-        return;
+    const WORD vk = (key == Key::Backspace) ? VK_BACK : VK_LEFT;
     std::vector<INPUT> events;
     events.reserve(size_t(count) * 2);
     for (int i = 0; i < count; ++i) {
         INPUT down{};
         down.type   = INPUT_KEYBOARD;
-        down.ki.wVk = VK_BACK;
+        down.ki.wVk = vk;
         events.push_back(down);
 
         INPUT up = down;
@@ -99,24 +110,6 @@ void TextInjector::sendPasteShortcut()
     SendInput(4, in, sizeof(INPUT));
 }
 
-void TextInjector::moveCursorLeft(int count)
-{
-    if (count <= 0)
-        return;
-    std::vector<INPUT> events;
-    events.reserve(size_t(count) * 2);
-    for (int i = 0; i < count; ++i) {
-        INPUT down{};
-        down.type   = INPUT_KEYBOARD;
-        down.ki.wVk = VK_LEFT;
-        events.push_back(down);
-        INPUT up = down;
-        up.ki.dwFlags = KEYEVENTF_KEYUP;
-        events.push_back(up);
-    }
-    SendInput(UINT(events.size()), events.data(), sizeof(INPUT));
-}
-
 // ─────────────────────────────────────────────────────────────
 //  macOS — CoreGraphics (implemented in macos_utils.mm)
 // ─────────────────────────────────────────────────────────────
@@ -125,9 +118,12 @@ void TextInjector::moveCursorLeft(int count)
 #include "macos_utils.h"
 
 void TextInjector::injectUnicode(const QString& text) { macTypeUnicode(text); }
-void TextInjector::sendBackspaces(int count)          { macSendBackspaces(count); }
-void TextInjector::moveCursorLeft(int count)          { macSendLeftArrows(count); }
 void TextInjector::sendPasteShortcut()                { macSendPasteShortcut(); }
+
+void TextInjector::tapKey(Key key, int count)
+{
+    macTapKey(key == Key::Backspace ? kMacKeyBackspace : kMacKeyLeftArrow, count);
+}
 
 // ─────────────────────────────────────────────────────────────
 //  Linux — X11 XTest, with a best-effort uinput fallback
@@ -325,17 +321,16 @@ void TextInjector::injectUnicode(const QString& text)
     kb.close();
 }
 
-void TextInjector::sendBackspaces(int count)
+void TextInjector::tapKey(Key key, int count)
 {
-    if (count <= 0)
-        return;
-    if (x11FakeChord(0, XK_BackSpace, count))
+    const bool backspace = (key == Key::Backspace);
+    if (x11FakeChord(0, backspace ? XK_BackSpace : XK_Left, count))
         return;
     Uinput kb;
     if (!kb.open())
         return;
     for (int i = 0; i < count; ++i)
-        kb.tap(KEY_BACKSPACE, false);
+        kb.tap(backspace ? KEY_BACKSPACE : KEY_LEFT, false);
     kb.close();
 }
 
@@ -350,28 +345,13 @@ void TextInjector::sendPasteShortcut()
     kb.close();
 }
 
-void TextInjector::moveCursorLeft(int count)
-{
-    if (count <= 0)
-        return;
-    if (x11FakeChord(0, XK_Left, count))
-        return;
-    Uinput kb;
-    if (!kb.open())
-        return;
-    for (int i = 0; i < count; ++i)
-        kb.tap(KEY_LEFT, false);
-    kb.close();
-}
-
 // ─────────────────────────────────────────────────────────────
 //  Fallback (unsupported platform)
 // ─────────────────────────────────────────────────────────────
 #else
 
 void TextInjector::injectUnicode(const QString&) {}
-void TextInjector::sendBackspaces(int)           {}
-void TextInjector::moveCursorLeft(int)           {}
 void TextInjector::sendPasteShortcut()           {}
+void TextInjector::tapKey(Key, int)              {}
 
 #endif

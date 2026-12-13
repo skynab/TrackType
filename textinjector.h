@@ -34,6 +34,11 @@ public:
     static void moveCursorLeft(int count);
 
 private:
+    // The keys sendBackspaces() and moveCursorLeft() press.
+    enum class Key { Backspace, LeftArrow };
+
+    // Per platform: the three primitives everything above is built on.
     static void injectUnicode(const QString& text);  // per-character (Type mode)
     static void sendPasteShortcut();                 // Ctrl/Cmd+V (paste mode)
+    static void tapKey(Key key, int count);          // press + release, `count` times (> 0)
 };

@@ -3,6 +3,8 @@
 #include <QLabel>
 #include <QVBoxLayout>
 
+#include "theme.h"
+
 TranscriptPreview::TranscriptPreview(QWidget* parent)
     : QWidget(parent,
               Qt::FramelessWindowHint | Qt::Tool | Qt::WindowStaysOnTopHint
@@ -23,10 +25,10 @@ TranscriptPreview::TranscriptPreview(QWidget* parent)
     layout->addWidget(m_label);
 
     // Reuse the app's dark/orange palette (matches the toolbar tooltip style).
-    setStyleSheet(
-        "QWidget { background: #1A1A1A; border: 1px solid #FFA600; border-radius: 4px; }"
-        "QLabel  { color: #FFA600; font-size: 12px; background: transparent; border: none; }"
-    );
+    setStyleSheet(Theme::css(
+        "QWidget { background: @surface; border: 1px solid @accent; border-radius: 4px; }"
+        "QLabel  { color: @accent; font-size: 12px; background: transparent; border: none; }"
+    ));
     setMaximumWidth(360);
 }
 

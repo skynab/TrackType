@@ -6,19 +6,9 @@
 #include <QMediaDevices>
 #include <cmath>
 
-namespace {
-// Bytes occupied by `ms` milliseconds of the STT capture format.
-int msToBytes(int ms)
-{
-    return AudioCapture::kSampleRate * AudioCapture::kChannelCount
-         * AudioCapture::kBytesPerSample * ms / 1000;
-}
-} // namespace
-
 AudioCapture::AudioCapture(QObject* parent)
     : QObject(parent)
 {
-    m_chunker.configure(msToBytes(kWindowMs), msToBytes(kOverlapMs));
 }
 
 AudioCapture::~AudioCapture()
@@ -73,8 +63,8 @@ bool AudioCapture::resolveFormatAndDevice()
     }
 
     m_format = QAudioFormat();
-    m_format.setSampleRate(kSampleRate);
-    m_format.setChannelCount(kChannelCount);
+    m_format.setSampleRate(PcmFormat::kSampleRate);
+    m_format.setChannelCount(PcmFormat::kChannelCount);
     m_format.setSampleFormat(QAudioFormat::Int16);
 
     // Most backends convert to the requested format themselves (WASAPI,
@@ -127,7 +117,6 @@ void AudioCapture::start()
         return;
     }
 
-    m_chunker.reset();
     m_source = new QAudioSource(m_device, m_format, this);
     m_io = m_source->start();   // pull mode: read from the returned QIODevice
     if (!m_io) {
@@ -164,7 +153,6 @@ void AudioCapture::teardown()
         delete m_source;
         m_source = nullptr;
     }
-    m_chunker.reset();
     m_converter.reset();
 }
 
@@ -179,17 +167,13 @@ void AudioCapture::onReadyRead()
 
 void AudioCapture::processPcm(const QByteArray& raw)
 {
-    // Everything downstream (STT, level meter, chunker) gets the STT format.
+    // Everything downstream (STT, level meter) gets the pipeline format.
     const QByteArray pcm = m_converter.convert(raw);
     if (pcm.isEmpty())
         return;   // e.g. only part of a frame, or filling the resampler
 
     emit bufferReady(pcm);
     emit levelChanged(computeLevel(pcm));
-
-    const QList<QByteArray> windows = m_chunker.append(pcm);
-    for (const QByteArray& w : windows)
-        emit chunkReady(w);
 }
 
 qreal AudioCapture::computeLevel(const QByteArray& pcm) const

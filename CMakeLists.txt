@@ -47,24 +47,50 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
+# ── Libraries shared by the app and the unit tests ────────────────────────────
+# Each file is compiled once, here, and every test links what it needs.
+
+# Pure logic on Qt Core only: no GUI, audio devices or whisper, so the fast unit
+# tests build quickly and run headless.
+add_library(tracktype_core STATIC
+    appsettings.cpp         appsettings.h
+    languagepolicy.cpp      languagepolicy.h
+    modelmanager.cpp        modelmanager.h
+    nonspeechfilter.cpp     nonspeechfilter.h
+    pcmconverter.cpp        pcmconverter.h
+                            pcmformat.h
+    speechdetector.cpp      speechdetector.h
+    textnormalizer.cpp      textnormalizer.h
+    theme.cpp               theme.h
+    transcriptprocessor.cpp transcriptprocessor.h
+)
+target_include_directories(tracktype_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(tracktype_core PUBLIC Qt6::Core)
+
+# Microphone capture (Qt Multimedia).
+add_library(tracktype_audio STATIC
+    audiocapture.cpp        audiocapture.h
+)
+target_link_libraries(tracktype_audio PUBLIC tracktype_core Qt6::Multimedia)
+
+# Speech recognition: whisper.cpp behind the SttEngine interface.
+add_library(tracktype_stt STATIC
+    sttengine.h   # Q_OBJECT but no .cpp: listed so AUTOMOC generates its moc
+    whisperengine.cpp       whisperengine.h
+)
+target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)
+
+# ── The app ───────────────────────────────────────────────────────────────────
 set(SOURCES
     main.cpp
     mainwindow.cpp
     textinjector.cpp
-    textnormalizer.cpp
-    transcriptprocessor.cpp
     globalhotkey.cpp
     transcriptpreview.cpp
     settingsdialog.cpp
-    appsettings.cpp
-    audiocapture.cpp
-    pcmconverter.cpp
-    speechdetector.cpp
-    nonspeechfilter.cpp
-    languagepolicy.cpp
+    launchonstartup.cpp
+    edgedock.cpp
     levelmeter.cpp
-    whisperengine.cpp
-    modelmanager.cpp
     modeldownloader.cpp
     translations/tsparser.cpp
     resources.qrc
@@ -73,21 +99,12 @@ set(SOURCES
 set(HEADERS
     mainwindow.h
     textinjector.h
-    textnormalizer.h
-    transcriptprocessor.h
     globalhotkey.h
     transcriptpreview.h
     settingsdialog.h
-    appsettings.h
-    audiocapture.h
-    pcmconverter.h
-    speechdetector.h
-    nonspeechfilter.h
-    languagepolicy.h
+    launchonstartup.h
+    edgedock.h
     levelmeter.h
-    sttengine.h
-    whisperengine.h
-    modelmanager.h
     modeldownloader.h
 )
 
@@ -115,14 +132,21 @@ else()
 endif()
 
 target_link_libraries(TrackType PRIVATE
+    tracktype_core
+    tracktype_audio
+    tracktype_stt
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
     Qt6::Svg
     Qt6::Network
-    Qt6::Multimedia   # audio capture and the start/stop cue
-    whisper
+    Qt6::Multimedia   # the start/stop cue (QSoundEffect)
 )
+
+# The app's version comes from project(VERSION) above: main() hands it to Qt
+# (QCoreApplication::applicationVersion), and app.rc and the macOS bundle use
+# PROJECT_VERSION too.  Only the WiX files (installer/*.wxs) still repeat it.
+target_compile_definitions(TrackType PRIVATE TRACKTYPE_VERSION="${PROJECT_VERSION}")
 
 if(DEFINED BUILD_NUMBER)
     target_compile_definitions(TrackType PRIVATE BUILD_NUMBER=${BUILD_NUMBER})
@@ -175,13 +199,20 @@ if(BUILD_TESTS)
 endif()
 
 # ── Translations ──────────────────────────────────────────────────────────────
+# Every translation in resources.qrc.
 set(TS_FILES
+    translations/tracktype_ar.ts
+    translations/tracktype_bn.ts
     translations/tracktype_cs.ts
-    translations/tracktype_fr.ts
     translations/tracktype_es.ts
-    translations/tracktype_zh_CN.ts
+    translations/tracktype_fr.ts
+    translations/tracktype_hi.ts
     translations/tracktype_ja.ts
     translations/tracktype_ko.ts
+    translations/tracktype_pt.ts
+    translations/tracktype_ru.ts
+    translations/tracktype_ur.ts
+    translations/tracktype_zh_CN.ts
 )
 
 # .ts files are embedded in resources.qrc and parsed at runtime by TsTranslator

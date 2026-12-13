@@ -52,6 +52,9 @@ Makefile
 install_manifest.txt
 compile_commands.json
 
+# macOS Finder metadata
+.DS_Store
+
 # Temporary files
 *.tmp
 *.log
