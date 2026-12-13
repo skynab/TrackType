@@ -10,7 +10,9 @@
 struct TestWav
 {
     QByteArray pcm;            // contents of the "data" chunk
-    int     formatTag     = 0; // 1 = PCM, 0xFFFE = WAVE_FORMAT_EXTENSIBLE
+    // 1 = integer PCM, 3 = IEEE float.  WAVE_FORMAT_EXTENSIBLE (0xFFFE) is
+    // resolved to its sub-format, so callers only see the real encoding.
+    int     formatTag     = 0;
     int     channels      = 0;
     int     sampleRate    = 0;
     int     bitsPerSample = 0;
@@ -20,8 +22,7 @@ struct TestWav
 
     bool isSttFormat() const
     {
-        return (formatTag == 1 || formatTag == 0xFFFE)
-            && channels == 1 && sampleRate == 16000 && bitsPerSample == 16;
+        return formatTag == 1 && channels == 1 && sampleRate == 16000 && bitsPerSample == 16;
     }
 
     QString describeFormat() const
@@ -64,6 +65,8 @@ struct TestWav
                 w.channels      = int(u16(pos + 2));
                 w.sampleRate    = int(u32(pos + 4));
                 w.bitsPerSample = int(u16(pos + 14));
+                if (w.formatTag == 0xFFFE && sz >= 26 && pos + 26 <= all.size())
+                    w.formatTag = int(u16(pos + 24));   // first field of the sub-format GUID
                 haveFmt = true;
             } else if (id == "data") {
                 w.pcm = all.mid(pos, int(qMin<qint64>(sz, all.size() - pos)));

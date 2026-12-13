@@ -21,6 +21,7 @@ add_test(NAME Placeholder COMMAND tst_placeholder)
 add_executable(tst_audiocapture
     tst_audiocapture.cpp
     ${CMAKE_SOURCE_DIR}/audiocapture.cpp
+    ${CMAKE_SOURCE_DIR}/pcmconverter.cpp
 )
 
 target_include_directories(tst_audiocapture PRIVATE ${CMAKE_SOURCE_DIR})
@@ -51,6 +52,15 @@ add_executable(tst_transcriptprocessor
 target_include_directories(tst_transcriptprocessor PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(tst_transcriptprocessor PRIVATE ${QT}::Core ${QT}::Test)
 add_test(NAME TranscriptProcessor COMMAND tst_transcriptprocessor)
+
+# PcmConverter — device format → 16 kHz mono 16-bit (headless, fast).
+add_executable(tst_pcmconverter
+    tst_pcmconverter.cpp
+    ${CMAKE_SOURCE_DIR}/pcmconverter.cpp
+)
+target_include_directories(tst_pcmconverter PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(tst_pcmconverter PRIVATE ${QT}::Core ${QT}::Test)
+add_test(NAME PcmConverter COMMAND tst_pcmconverter)
 
 # WER scorer used by the dictation eval (headless, fast).
 add_executable(tst_wer
@@ -95,6 +105,7 @@ add_test(NAME Whisper COMMAND tst_whisperengine)
 add_executable(tst_dictationeval
     tst_dictationeval.cpp
     wer.cpp
+    ${CMAKE_SOURCE_DIR}/pcmconverter.cpp
     ${CMAKE_SOURCE_DIR}/whisperengine.cpp
     ${CMAKE_SOURCE_DIR}/sttengine.h
 )

@@ -6,6 +6,8 @@
 #include <QList>
 #include <QString>
 
+#include "pcmconverter.h"
+
 // QAudioSource / QMediaDevices / QAudioDevice are Qt6-only.  The dictation
 // pipeline targets Qt6 (what CI builds), but the project still keeps a Qt5
 // fallback in CMake, so guard the real implementation and provide a compile-safe
@@ -142,11 +144,12 @@ private:
 
 #if TT_HAVE_AUDIO_CAPTURE
     void  onReadyRead();
-    void  resolveFormatAndDevice();
-    void  processPcm(const QByteArray& pcm);
+    bool  resolveFormatAndDevice();
+    void  processPcm(const QByteArray& raw);
     qreal computeLevel(const QByteArray& pcm) const;
 
-    QAudioFormat  m_format;
+    QAudioFormat  m_format;      // what the device delivers
+    PcmConverter  m_converter;   // m_format → STT format (pass-through if equal)
     QAudioDevice  m_device;
     QAudioSource* m_source = nullptr;
     QIODevice*    m_io     = nullptr;   // owned by m_source (pull-mode buffer)

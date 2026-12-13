@@ -6,6 +6,7 @@
 #include <QTextStream>
 #include <QThread>
 
+#include "pcmconverter.h"
 #include "whisperengine.h"
 #include "testwav.h"
 #include "wer.h"
@@ -151,13 +152,37 @@ void DictationEval::evaluateClips()
             problems << QStringLiteral("%1: %2").arg(name, wav.error);
             continue;
         }
+        // Clips in another format go through the same converter AudioCapture
+        // uses for devices that will not deliver 16 kHz mono 16-bit.
+        QByteArray pcm = wav.pcm;
         if (!wav.isSttFormat()) {
-            problems << QStringLiteral("%1: is %2, needs 16000 Hz mono 16-bit PCM "
-                                       "(ffmpeg -i in.wav -ar 16000 -ac 1 -c:a pcm_s16le out.wav)")
-                            .arg(name, wav.describeFormat());
-            continue;
+            PcmConverter::SampleFormat sf;
+            if (wav.formatTag == 1 && wav.bitsPerSample == 8)
+                sf = PcmConverter::SampleFormat::UInt8;
+            else if (wav.formatTag == 1 && wav.bitsPerSample == 16)
+                sf = PcmConverter::SampleFormat::Int16;
+            else if (wav.formatTag == 1 && wav.bitsPerSample == 32)
+                sf = PcmConverter::SampleFormat::Int32;
+            else if (wav.formatTag == 3 && wav.bitsPerSample == 32)
+                sf = PcmConverter::SampleFormat::Float;
+            else {
+                problems << QStringLiteral("%1: is %2; supported are 8/16/32-bit integer and "
+                                           "32-bit float PCM (ffmpeg -i in.wav -ar 16000 -ac 1 "
+                                           "-c:a pcm_s16le out.wav)")
+                                .arg(name, wav.describeFormat());
+                continue;
+            }
+            if (wav.sampleRate <= 0 || wav.channels <= 0) {
+                problems << QStringLiteral("%1: invalid format %2").arg(name, wav.describeFormat());
+                continue;
+            }
+            PcmConverter conv;
+            conv.configure(wav.sampleRate, wav.channels, sf);
+            pcm = conv.convert(wav.pcm);
+            qInfo().noquote() << QStringLiteral("[%1] converted from %2")
+                                     .arg(name, wav.describeFormat());
         }
-        clips.append({ name, QString::fromUtf8(txt.readAll()).trimmed(), wav.pcm });
+        clips.append({ name, QString::fromUtf8(txt.readAll()).trimmed(), pcm });
     }
     for (const QString& p : problems)
         qWarning().noquote() << "Skipped clip -" << p;

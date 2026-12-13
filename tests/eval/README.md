@@ -37,12 +37,13 @@ don't need to be exact.
 
 ### Audio format
 
-Clips must be **16 kHz, mono, 16-bit PCM WAV**, the format the engine receives
-from `AudioCapture`. Clips in any other format are listed as skipped and fail the
-run. Any of these works:
+Any **WAV** works: 8, 16 or 32-bit integer or 32-bit float, any sample rate, mono
+or stereo. Clips are converted to the engine's 16 kHz mono 16-bit format by the
+same converter `AudioCapture` uses, so 44.1 or 48 kHz recordings straight from a
+recorder app are fine. Other files (24-bit WAV, m4a, mp3) are listed as skipped
+and fail the run. Ways to get a WAV:
 
-- **Audacity**: set *Project Rate* to 16000, record, then
-  *File → Export → Export as WAV* with encoding *Signed 16-bit PCM* (mono track).
+- **Audacity**: record, then *File → Export → Export as WAV*.
 - **Convert an existing recording** with ffmpeg:
   ```sh
   ffmpeg -i recording.m4a -ar 16000 -ac 1 -c:a pcm_s16le clip-01.wav

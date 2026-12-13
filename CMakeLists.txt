@@ -68,6 +68,7 @@ set(SOURCES
     transcriptpreview.cpp
     settingsdialog.cpp
     audiocapture.cpp
+    pcmconverter.cpp
     levelmeter.cpp
     whisperengine.cpp
     modelmanager.cpp
@@ -85,6 +86,7 @@ set(HEADERS
     transcriptpreview.h
     settingsdialog.h
     audiocapture.h
+    pcmconverter.h
     levelmeter.h
     sttengine.h
     whisperengine.h

@@ -67,7 +67,8 @@ bool AudioCapture::isCapturing() const
     return m_source != nullptr;
 }
 
-void AudioCapture::resolveFormatAndDevice()
+// Returns false if the device's format cannot be converted for STT.
+bool AudioCapture::resolveFormatAndDevice()
 {
     const QAudioDevice def = QMediaDevices::defaultAudioInput();
     m_device = def;
@@ -83,18 +84,38 @@ void AudioCapture::resolveFormatAndDevice()
     m_format.setChannelCount(kChannelCount);
     m_format.setSampleFormat(QAudioFormat::Int16);
 
-    // QAudioSource does not resample.  If the backend cannot deliver our exact
-    // STT format, fall back to the device's preferred format so capture still
-    // works; converting that to 16 kHz mono for the STT engine is a later step.
+    // Most backends convert to the requested format themselves (WASAPI,
+    // PulseAudio, Core Audio).  If this device will not deliver the STT format,
+    // capture in its preferred format and convert here, so the recognizer never
+    // misreads e.g. 48 kHz stereo float as 16 kHz mono 16-bit.
     if (!m_device.isNull() && !m_device.isFormatSupported(m_format)) {
         const QAudioFormat pref = m_device.preferredFormat();
         qWarning("AudioCapture: '%s' does not support 16 kHz mono Int16; "
-                 "falling back to preferred format (%d Hz, %d ch). "
-                 "Resampling for STT is not yet implemented.",
+                 "capturing its preferred format (%d Hz, %d ch, sample format %d) "
+                 "and converting.",
                  qPrintable(m_device.description()),
-                 pref.sampleRate(), pref.channelCount());
+                 pref.sampleRate(), pref.channelCount(), int(pref.sampleFormat()));
         m_format = pref;
     }
+
+    PcmConverter::SampleFormat sf;
+    switch (m_format.sampleFormat()) {
+    case QAudioFormat::UInt8: sf = PcmConverter::SampleFormat::UInt8; break;
+    case QAudioFormat::Int16: sf = PcmConverter::SampleFormat::Int16; break;
+    case QAudioFormat::Int32: sf = PcmConverter::SampleFormat::Int32; break;
+    case QAudioFormat::Float: sf = PcmConverter::SampleFormat::Float; break;
+    default:
+        qWarning("AudioCapture: unsupported sample format %d.",
+                 int(m_format.sampleFormat()));
+        return false;
+    }
+    if (m_format.sampleRate() <= 0 || m_format.channelCount() <= 0) {
+        qWarning("AudioCapture: device reported an invalid format (%d Hz, %d ch).",
+                 m_format.sampleRate(), m_format.channelCount());
+        return false;
+    }
+    m_converter.configure(m_format.sampleRate(), m_format.channelCount(), sf);
+    return true;
 }
 
 void AudioCapture::start()
@@ -102,10 +123,14 @@ void AudioCapture::start()
     if (m_source)
         return;   // already capturing — start() is idempotent
 
-    resolveFormatAndDevice();
+    const bool convertible = resolveFormatAndDevice();
     if (m_device.isNull()) {
         qWarning("AudioCapture: no audio input device available.");
         emit captureError(tr("No microphone found."));
+        return;
+    }
+    if (!convertible) {
+        emit captureError(tr("Could not open the selected microphone."));
         return;
     }
 
@@ -147,6 +172,7 @@ void AudioCapture::teardown()
         m_source = nullptr;
     }
     m_chunker.reset();
+    m_converter.reset();
 }
 
 void AudioCapture::onReadyRead()
@@ -158,8 +184,13 @@ void AudioCapture::onReadyRead()
         processPcm(pcm);
 }
 
-void AudioCapture::processPcm(const QByteArray& pcm)
+void AudioCapture::processPcm(const QByteArray& raw)
 {
+    // Everything downstream (STT, level meter, chunker) gets the STT format.
+    const QByteArray pcm = m_converter.convert(raw);
+    if (pcm.isEmpty())
+        return;   // e.g. only part of a frame, or filling the resampler
+
     emit bufferReady(pcm);
     emit levelChanged(computeLevel(pcm));
 
@@ -170,32 +201,17 @@ void AudioCapture::processPcm(const QByteArray& pcm)
 
 qreal AudioCapture::computeLevel(const QByteArray& pcm) const
 {
-    // RMS amplitude, normalised to [0,1].  Handles the primary Int16 path and
-    // the Float fallback that some backends prefer.
-    switch (m_format.sampleFormat()) {
-    case QAudioFormat::Int16: {
-        const int n = int(pcm.size() / int(sizeof(qint16)));
-        if (n <= 0) return 0.0;
-        const auto* s = reinterpret_cast<const qint16*>(pcm.constData());
-        double sumsq = 0.0;
-        for (int i = 0; i < n; ++i) {
-            const double v = s[i] / 32768.0;
-            sumsq += v * v;
-        }
-        return qBound(0.0, std::sqrt(sumsq / n), 1.0);
-    }
-    case QAudioFormat::Float: {
-        const int n = int(pcm.size() / int(sizeof(float)));
-        if (n <= 0) return 0.0;
-        const auto* s = reinterpret_cast<const float*>(pcm.constData());
-        double sumsq = 0.0;
-        for (int i = 0; i < n; ++i)
-            sumsq += double(s[i]) * double(s[i]);
-        return qBound(0.0, std::sqrt(sumsq / n), 1.0);
-    }
-    default:
+    // RMS amplitude of converted (mono 16-bit) PCM, normalised to [0,1].
+    const int n = int(pcm.size() / int(sizeof(qint16)));
+    if (n <= 0)
         return 0.0;
+    const auto* s = reinterpret_cast<const qint16*>(pcm.constData());
+    double sumsq = 0.0;
+    for (int i = 0; i < n; ++i) {
+        const double v = s[i] / 32768.0;
+        sumsq += v * v;
     }
+    return qBound(0.0, std::sqrt(sumsq / n), 1.0);
 }
 
 #else  // ── Qt5 stub: no QAudioSource/QMediaDevices available ───────────────────
