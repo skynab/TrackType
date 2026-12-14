@@ -1,21 +1,6 @@
 #include "speechdetector.h"
 
-#include <QtEndian>
 #include <algorithm>
-#include <cmath>
-
-namespace {
-float frameRms(const char* p)
-{
-    constexpr int n = SpeechDetector::kFrameBytes / 2;
-    double sumsq = 0.0;
-    for (int i = 0; i < n; ++i) {
-        const double v = qFromLittleEndian<qint16>(p + 2 * i) / 32768.0;
-        sumsq += v * v;
-    }
-    return float(std::sqrt(sumsq / n));
-}
-} // namespace
 
 float SpeechDetector::threshold() const
 {
@@ -36,7 +21,7 @@ QList<SpeechDetector::Frame> SpeechDetector::push(const QByteArray& pcm)
     out.reserve(frames);
     for (int f = 0; f < frames; ++f) {
         const char* p = data.constData() + f * kFrameBytes;
-        const float rms = frameRms(p);
+        const float rms = float(PcmFormat::rms(p, kFrameBytes / PcmFormat::kBytesPerSample));
         // Classify against the history so far, then add this frame to it.
         out.append({ QByteArray(p, kFrameBytes), rms >= threshold(), rms });
         // Digital silence (a driver starting up, a muted mic) says nothing

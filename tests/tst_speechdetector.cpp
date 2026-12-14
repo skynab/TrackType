@@ -9,7 +9,7 @@
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr int kRate = 16000;
+constexpr int kRate = PcmFormat::kSampleRate;
 
 // Mono 16 kHz s16: optional tone (RMS `toneRms`) plus white noise (RMS `noiseRms`).
 QByteArray signal(double seconds, double toneRms, double noiseRms, unsigned seed = 1)
@@ -141,7 +141,7 @@ void SpeechDetectorTest::digitalSilenceDoesNotLowerTheFloor()
     SpeechDetector d;
     d.push(signal(3.0, 0.0, 0.022, 9));
     const float before = d.threshold();
-    d.push(QByteArray(kRate * 2 * 2, '\0'));   // 2 s of exact zeros (muted mic)
+    d.push(QByteArray(PcmFormat::bytesForMs(2000), '\0'));   // 2 s of exact zeros (muted mic)
     QCOMPARE(d.threshold(), before);
     QCOMPARE(countSpeech(d.push(signal(1.0, 0.0, 0.022, 11))), 0);
 }

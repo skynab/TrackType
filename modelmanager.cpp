@@ -43,12 +43,13 @@ QString ModelManager::defaultModelName()
 
 QList<ModelInfo> ModelManager::catalog()
 {
-    return makeCatalog();
+    static const QList<ModelInfo> all = makeCatalog();   // built once
+    return all;
 }
 
 ModelInfo ModelManager::modelInfo(const QString& name)
 {
-    const QList<ModelInfo> all = makeCatalog();
+    const QList<ModelInfo> all = catalog();
     for (const ModelInfo& m : all) {
         if (m.name == name)
             return m;

@@ -68,7 +68,6 @@ private:
     void  onReadyRead();
     bool  resolveFormatAndDevice();
     void  processPcm(const QByteArray& raw);
-    qreal computeLevel(const QByteArray& pcm) const;
 
     QString       m_requestedId;   // persisted id ("" → system default)
     QAudioFormat  m_format;      // what the device delivers

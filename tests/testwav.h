@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QString>
 
+#include "pcmformat.h"
+
 // Minimal RIFF/WAVE reader for test fixtures.  Reports the "fmt " chunk so a
 // caller can reject audio that is not the STT capture format (mono / 16 kHz /
 // signed 16-bit PCM) instead of feeding it to the recognizer as garbage.
@@ -22,7 +24,9 @@ struct TestWav
 
     bool isSttFormat() const
     {
-        return formatTag == 1 && channels == 1 && sampleRate == 16000 && bitsPerSample == 16;
+        return formatTag == 1 && channels == PcmFormat::kChannelCount
+            && sampleRate == PcmFormat::kSampleRate
+            && bitsPerSample == 8 * PcmFormat::kBytesPerSample;
     }
 
     QString describeFormat() const
@@ -33,7 +37,7 @@ struct TestWav
     }
 
     // Duration of `pcm`, assuming the STT format.
-    int durationMs() const { return int(qint64(pcm.size()) * 1000 / (16000 * 2)); }
+    int durationMs() const { return int(PcmFormat::msForBytes(pcm.size())); }
 
     static TestWav read(const QString& path)
     {

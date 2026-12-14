@@ -55,14 +55,6 @@ public slots:
     void stop() override;
     void feedAudio(const QByteArray& pcm) override;
 
-signals:
-    // Internal: marshalled to the worker thread via queued connections.
-    void requestLoadModel(const QString& modelPath);
-    void requestProcess(const QByteArray& pcm);
-    void requestSetLanguage(const QString& lang);
-    void requestFlush();
-    void requestSetDecodeOptions(int beamSize, bool useContext);
-
 private:
     // Most process() calls are cheap (VAD only), but a decode blocks the worker
     // for up to a second or more, and audio queues up meanwhile.  The backlog is

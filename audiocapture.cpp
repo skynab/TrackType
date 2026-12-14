@@ -4,7 +4,6 @@
 #include <QDebug>
 #include <QIODevice>
 #include <QMediaDevices>
-#include <cmath>
 
 AudioCapture::AudioCapture(QObject* parent)
     : QObject(parent)
@@ -173,20 +172,5 @@ void AudioCapture::processPcm(const QByteArray& raw)
         return;   // e.g. only part of a frame, or filling the resampler
 
     emit bufferReady(pcm);
-    emit levelChanged(computeLevel(pcm));
-}
-
-qreal AudioCapture::computeLevel(const QByteArray& pcm) const
-{
-    // RMS amplitude of converted (mono 16-bit) PCM, normalised to [0,1].
-    const int n = int(pcm.size() / int(sizeof(qint16)));
-    if (n <= 0)
-        return 0.0;
-    const auto* s = reinterpret_cast<const qint16*>(pcm.constData());
-    double sumsq = 0.0;
-    for (int i = 0; i < n; ++i) {
-        const double v = s[i] / 32768.0;
-        sumsq += v * v;
-    }
-    return qBound(0.0, std::sqrt(sumsq / n), 1.0);
+    emit levelChanged(PcmFormat::rms(pcm));
 }

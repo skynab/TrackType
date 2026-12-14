@@ -88,7 +88,7 @@ void WhisperEngineTest::recognizesSpeechFromWav()
     // then stop; every final (the clip's pauses may split it) precedes stopped().
     engine.feedAudio(m_pcm);
     QTest::qWait(50);
-    engine.feedAudio(QByteArray(2 * 16000 * 2, '\0'));   // 2 s of silence at 16 kHz s16
+    engine.feedAudio(QByteArray(PcmFormat::bytesForMs(2000), '\0'));   // 2 s of silence
     engine.stop();
 
     QVERIFY2(stopped.wait(120000), "engine did not report stopped() in time");
@@ -138,7 +138,7 @@ void WhisperEngineTest::stopFlushesOpenUtterance()
     // The next session starts clean: silence alone produces no text.
     events.clear();
     engine.start();
-    engine.feedAudio(QByteArray(16000 * 2, '\0'));
+    engine.feedAudio(QByteArray(PcmFormat::bytesForMs(1000), '\0'));
     engine.stop();
     QTRY_VERIFY_WITH_TIMEOUT(events.contains(QStringLiteral("stopped")), 120000);
     QCOMPARE(events, (QStringList{ QStringLiteral("stopped") }));
@@ -159,7 +159,7 @@ void WhisperEngineTest::burstOfSmallBuffersIsNotDropped()
 
     // 5 s of speech as 500 × 10 ms buffers, handed over without letting the
     // worker report progress in between (as during a long decode).
-    const int bytesPer10Ms = 16000 * 2 / 100;
+    const int bytesPer10Ms = int(PcmFormat::bytesForMs(10));
     const QByteArray speech = m_pcm.left(qMin<qsizetype>(m_pcm.size(), 500 * bytesPer10Ms));
     engine.start();
     for (int off = 0; off < speech.size(); off += bytesPer10Ms)

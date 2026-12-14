@@ -11,6 +11,7 @@
 #include <QString>
 #include <climits>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -18,6 +19,12 @@ namespace {
 int msIn(qint64 bytes)
 {
     return int(qMin<qint64>(PcmFormat::msForBytes(bytes), INT_MAX));
+}
+
+// CPU threads for one whisper call: all cores, up to 8 (more stops helping).
+int decodeThreads()
+{
+    return qBound(1, QThread::idealThreadCount(), 8);
 }
 } // namespace
 
@@ -264,7 +271,7 @@ private:
     // Whisper's most likely language for `samples`, or empty on failure.
     QString detectLanguage(const std::vector<float>& samples, float* probability)
     {
-        const int threads = qBound(1, QThread::idealThreadCount(), 8);
+        const int threads = decodeThreads();
         if (whisper_pcm_to_mel(m_ctx, samples.data(), int(samples.size()), threads) != 0)
             return {};
         std::vector<float> probs(size_t(whisper_lang_max_id()) + 1, 0.0f);
@@ -282,10 +289,9 @@ private:
             return {};
 
         // int16 LE → float32 in [-1, 1].
-        const auto* s = reinterpret_cast<const qint16*>(pcm.constData());
         std::vector<float> f(n);
         for (int i = 0; i < n; ++i)
-            f[i] = s[i] / 32768.0f;
+            f[i] = PcmFormat::sampleAt(pcm.constData(), i);
 
         // Beam search only for finals: partials are a throwaway preview, and
         // decoding them quickly is what keeps the worker from falling behind.
@@ -294,7 +300,7 @@ private:
             beam ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
         if (beam)
             p.beam_search.beam_size = m_beamSize;
-        p.n_threads        = qBound(1, QThread::idealThreadCount(), 8);
+        p.n_threads        = decodeThreads();
         p.print_progress   = false;
         p.print_realtime   = false;
         p.print_special    = false;
@@ -347,6 +353,16 @@ private:
 // ─────────────────────────────────────────────────────────────────────────────
 //  WhisperSttEngine
 // ─────────────────────────────────────────────────────────────────────────────
+namespace {
+// Run `call` on the worker's thread.  Calls queued this way run in the order
+// they were queued, so a flush always runs after the audio fed before it.
+template <typename Call>
+void onWorker(WhisperWorker* worker, Call&& call)
+{
+    QMetaObject::invokeMethod(worker, std::forward<Call>(call), Qt::QueuedConnection);
+}
+} // namespace
+
 WhisperSttEngine::WhisperSttEngine(QObject* parent)
     : SttEngine(parent)
     , m_thread(new QThread(this))
@@ -358,19 +374,7 @@ WhisperSttEngine::WhisperSttEngine(QObject* parent)
     // Worker is destroyed by the thread on shutdown (canonical QThread pattern).
     connect(m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
 
-    // Engine → worker (queued across threads, so delivered in emission order:
-    // a flush always runs after the audio fed before it).
-    connect(this, &WhisperSttEngine::requestLoadModel,
-            m_worker, &WhisperWorker::loadModel);
-    connect(this, &WhisperSttEngine::requestProcess,
-            m_worker, &WhisperWorker::process);
-    connect(this, &WhisperSttEngine::requestSetLanguage,
-            m_worker, &WhisperWorker::setLanguage);
-    connect(this, &WhisperSttEngine::requestFlush,
-            m_worker, &WhisperWorker::flush);
-    connect(this, &WhisperSttEngine::requestSetDecodeOptions,
-            m_worker, &WhisperWorker::setDecodeOptions);
-
+    // Engine → worker calls go through onWorker(), above.
     // Worker → engine: update state and re-emit on the owning thread.
     connect(m_worker, &WhisperWorker::modelLoaded, this, [this]{
         m_modelLoaded.store(true);
@@ -404,18 +408,20 @@ WhisperSttEngine::~WhisperSttEngine()
 void WhisperSttEngine::loadModel(const QString& modelPath)
 {
     m_modelLoaded.store(false);
-    emit requestLoadModel(modelPath);
+    onWorker(m_worker, [w = m_worker, modelPath] { w->loadModel(modelPath); });
 }
 
 void WhisperSttEngine::setLanguage(const QString& lang)
 {
-    emit requestSetLanguage(lang);
+    onWorker(m_worker, [w = m_worker, lang] { w->setLanguage(lang); });
 }
 
 void WhisperSttEngine::setDecodeOptions(const WhisperDecodeOptions& options)
 {
     m_decode = options;
-    emit requestSetDecodeOptions(options.beamSize, options.useContext);
+    onWorker(m_worker, [w = m_worker, options] {
+        w->setDecodeOptions(options.beamSize, options.useContext);
+    });
 }
 
 int WhisperSttEngine::queuedMs() const
@@ -446,7 +452,7 @@ void WhisperSttEngine::stop()
         return;
     // Audio already queued is still processed; the flush then finalizes any
     // open utterance and the worker answers with flushed() → stopped().
-    emit requestFlush();
+    onWorker(m_worker, [w = m_worker] { w->flush(); });
 }
 
 void WhisperSttEngine::feedAudio(const QByteArray& pcm)
@@ -469,7 +475,7 @@ void WhisperSttEngine::feedAudio(const QByteArray& pcm)
         return;
     }
     m_queuedBytes.fetch_add(pcm.size());
-    emit requestProcess(pcm);
+    onWorker(m_worker, [w = m_worker, pcm] { w->process(pcm); });
 }
 
 #include "whisperengine.moc"

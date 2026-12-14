@@ -40,7 +40,7 @@
 
 namespace {
 
-constexpr int kBytesPerMs = 16000 * 2 / 1000;   // mono / 16 kHz / s16
+constexpr int kBytesPerMs = PcmFormat::kBytesPerMs;
 
 constexpr int kDrainTimeoutMs = 10 * 60 * 1000;
 
