@@ -111,7 +111,7 @@ private:
     // ── Sub-objects ───────────────────────────────────────────
     AudioCapture*     m_audio      = nullptr;
     WhisperSttEngine* m_stt        = nullptr;
-    SystemTextSink    m_textSink;            // typed into the focused window
+    TextInjector      m_injector;            // types into the focused window
     DictationController* m_dictation = nullptr;  // the session: audio → STT → text
     GlobalHotkey*     m_hotkey     = nullptr;
     TranscriptPreview* m_preview   = nullptr;

@@ -312,7 +312,7 @@ void MainWindow::initStt()
     m_stt->setLanguage(m_settings.sttLanguage);
 
     // The session: microphone → recognizer → focused window.
-    m_dictation = new DictationController(m_audio, m_stt, &m_textSink, this);
+    m_dictation = new DictationController(m_audio, m_stt, &m_injector, this);
     connect(m_dictation, &DictationController::statusChanged,
             this, &MainWindow::onDictationStatus);
     connect(m_dictation, &DictationController::errorOccurred, this, [this](const QString& msg){
@@ -431,7 +431,7 @@ void MainWindow::onDictationStatus(DictationController::Status status)
 
 void MainWindow::applyInjectionSettings()
 {
-    TextInjector::setMode(
+    m_injector.setMode(
         m_settings.injectionMode == InjectionMode::ClipboardPaste
             ? TextInjector::Mode::ClipboardPaste
             : TextInjector::Mode::Type);

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 # Qt 6, as for the app (see the top-level CMakeLists.txt).
-find_package(Qt6 REQUIRED COMPONENTS Core Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Test)
 
 # tracktype_test(<ctest name> <source> [libraries...])
 # One QtTest executable, named after its source file, registered with ctest.
@@ -28,6 +28,9 @@ tracktype_test(TranscriptProcessor tst_transcriptprocessor.cpp tracktype_core)  
 # WER scorer used by the dictation eval.
 tracktype_test(Wer tst_wer.cpp)
 target_sources(tst_wer PRIVATE wer.cpp)
+
+# Clipboard paste mode: the user's clipboard comes back, once, in full.
+tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
 
 # AudioCapture: start/stop teardown, correct with or without a microphone.
 tracktype_test(AudioCapture tst_audiocapture.cpp tracktype_audio)

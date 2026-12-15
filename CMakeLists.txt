@@ -85,6 +85,13 @@ add_library(tracktype_stt STATIC
 )
 target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)
 
+# Text-injection pieces that need Qt Gui but no OS input APIs, so they are
+# tested on the offscreen platform.  (The keystroke backends stay in the app.)
+add_library(tracktype_inject STATIC
+    clipboardpaste.cpp      clipboardpaste.h
+)
+target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
+
 # ── The app ───────────────────────────────────────────────────────────────────
 set(SOURCES
     main.cpp
@@ -140,6 +147,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_core
     tracktype_audio
     tracktype_stt
+    tracktype_inject
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets

@@ -167,6 +167,8 @@ TrackType/
 ├── theme.h/cpp           — The colour palette and style-sheet colour tokens
 ├── textinjector.h/cpp    — Cross-platform Unicode text injector (types into the
 │                            focused window: Win SendInput / macOS CGEvent / X11 XTest)
+├── clipboardpaste.h/cpp  — Clipboard-paste mode: places the text, then restores the
+│                            user's clipboard
 ├── macos_utils.h/.mm     — macOS window-behaviour helper
 ├── settingsdialog.h/cpp  — Configuration dialog
 ├── appsettings.h/cpp     — AppSettings: every preference, its default, and its saved key

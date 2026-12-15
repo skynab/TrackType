@@ -4,7 +4,7 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  TextSink — where DictationController puts recognized text: the focused
-//  window, in the app (SystemTextSink in textinjector.h), or a recorder in tests.
+//  window, in the app (TextInjector), or a recorder in tests.
 // ─────────────────────────────────────────────────────────────────────────────
 class TextSink
 {
