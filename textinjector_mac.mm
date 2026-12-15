@@ -17,6 +17,10 @@ constexpr CGKeyCode kVkLeftArrow = 123;   // kVK_LeftArrow
 
 } // namespace
 
+// CoreGraphics needs nothing kept open.
+struct TextInjector::Backend {};
+void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete backend; }
+
 void TextInjector::injectUnicode(const QString& text)
 {
     if (text.isEmpty()) return;

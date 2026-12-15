@@ -1,10 +1,13 @@
 // TextInjector's primitives on Linux: X11 XTest, with a best-effort uinput
-// fallback when there is no X display.
+// fallback when there is no X display.  Both stay open between calls (the
+// injector's Backend): one X connection, and one virtual keyboard device that
+// is created only if there is no X display.
 //
 // textinjector.h (and with it the Qt headers) comes first: X11's macros
 // (None, Bool, ...) would otherwise clash with Qt.
 #include "textinjector.h"
 
+#include <QList>
 #include <QString>
 
 #include <X11/Xlib.h>
@@ -19,7 +22,7 @@
 
 namespace {
 
-// ── X11 helpers ──────────────────────────────────────────────
+// ── X11 ──────────────────────────────────────────────────────
 KeySym keysymForCodepoint(uint cp)
 {
     switch (cp) {
@@ -33,14 +36,60 @@ KeySym keysymForCodepoint(uint cp)
     return KeySym(0x01000000UL | cp);   // X11 Unicode keysym range
 }
 
-// Type via XTest by temporarily remapping a spare keycode to each keysym (so any
-// character can be produced at modifier level 0).  Returns false if no X display.
-bool x11Type(const QString& text)
+// Keystrokes through XTest on one X connection, opened at first use (and tried
+// again at each call until there is a display).
+class X11Keyboard
 {
-    Display* dpy = XOpenDisplay(nullptr);
+public:
+    X11Keyboard() = default;
+    X11Keyboard(const X11Keyboard&) = delete;
+    X11Keyboard& operator=(const X11Keyboard&) = delete;
+    ~X11Keyboard() { if (m_dpy) XCloseDisplay(m_dpy); }
+
+    // Type via XTest by temporarily remapping a spare keycode to each keysym (so
+    // any character can be produced at modifier level 0).  Returns false if
+    // there is no X display or no spare keycode.
+    bool type(const QString& text);
+
+    // Press `key` (with `mod` held, if non-zero) `repeat` times.  Returns false
+    // if there is no X display.
+    bool chord(KeySym mod, KeySym key, int repeat);
+
+private:
+    // The connection, with the events that queued since the last call read;
+    // nullptr when there is no X display.
+    Display* display();
+
+    Display* m_dpy = nullptr;
+};
+
+Display* X11Keyboard::display()
+{
+    if (!m_dpy)
+        m_dpy = XOpenDisplay(nullptr);
+    if (!m_dpy)
+        return nullptr;
+
+    // Every client receives MappingNotify when the keyboard mapping changes,
+    // selected or not; type() causes two per character.  Read them so they do
+    // not pile up in Xlib's queue, and so XKeysymToKeycode sees the current
+    // layout rather than the one at connection time.
+    while (XPending(m_dpy)) {
+        XEvent ev;
+        XNextEvent(m_dpy, &ev);
+        if (ev.type == MappingNotify)
+            XRefreshKeyboardMapping(&ev.xmapping);
+    }
+    return m_dpy;
+}
+
+bool X11Keyboard::type(const QString& text)
+{
+    Display* dpy = display();
     if (!dpy)
         return false;
 
+    // Look for a spare keycode each time: the layout may have changed.
     int minKc = 0, maxKc = 0;
     XDisplayKeycodes(dpy, &minKc, &maxKc);
     int per = 0;
@@ -57,7 +106,8 @@ bool x11Type(const QString& text)
     }
     if (map)
         XFree(map);
-    if (spare == 0) { XCloseDisplay(dpy); return false; }
+    if (spare == 0)
+        return false;
 
     const auto ucs4 = text.toUcs4();
     for (uint cp : ucs4) {
@@ -71,13 +121,12 @@ bool x11Type(const QString& text)
     KeySym none = NoSymbol;
     XChangeKeyboardMapping(dpy, spare, 1, &none, 1);
     XSync(dpy, False);
-    XCloseDisplay(dpy);
     return true;
 }
 
-bool x11FakeChord(KeySym mod, KeySym key, int repeat)
+bool X11Keyboard::chord(KeySym mod, KeySym key, int repeat)
 {
-    Display* dpy = XOpenDisplay(nullptr);
+    Display* dpy = display();
     if (!dpy)
         return false;
     const KeyCode modKc = mod ? XKeysymToKeycode(dpy, mod) : 0;
@@ -89,7 +138,6 @@ bool x11FakeChord(KeySym mod, KeySym key, int repeat)
         if (modKc) XTestFakeKeyEvent(dpy, modKc, False, CurrentTime);
     }
     XFlush(dpy);
-    XCloseDisplay(dpy);
     return true;
 }
 
@@ -120,44 +168,20 @@ bool asciiToKey(QChar qc, int& code, bool& shift)
     }
 }
 
-struct Uinput {
-    int fd = -1;
+// A virtual keyboard device, created at first use (and tried again at each call
+// until it can be: /dev/uinput usually needs a udev rule or group membership).
+// Kept for the injector's lifetime, so the device is announced once and the
+// compositor is not handed a new keyboard for every utterance.
+class UinputKeyboard
+{
+public:
+    UinputKeyboard() = default;
+    UinputKeyboard(const UinputKeyboard&) = delete;
+    UinputKeyboard& operator=(const UinputKeyboard&) = delete;
+    ~UinputKeyboard() { close(); }
 
-    bool open()
-    {
-        fd = ::open("/dev/uinput", O_WRONLY | O_NONBLOCK);
-        if (fd < 0)
-            return false;
-        ioctl(fd, UI_SET_EVBIT, EV_KEY);
-        ioctl(fd, UI_SET_EVBIT, EV_SYN);
-        for (int k = 1; k < 128; ++k)        // enable the whole low keycode range
-            ioctl(fd, UI_SET_KEYBIT, k);
-
-        struct uinput_setup us;
-        std::memset(&us, 0, sizeof(us));
-        us.id.bustype = BUS_USB;
-        us.id.vendor  = 0x1234;
-        us.id.product = 0x5678;
-        std::strncpy(us.name, "TrackType virtual keyboard", sizeof(us.name) - 1);
-        if (ioctl(fd, UI_DEV_SETUP, &us) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
-            ::close(fd);
-            fd = -1;
-            return false;
-        }
-        usleep(50000);   // give udev time to create the device node
-        return true;
-    }
-
-    // NB: not named emit() — that is a Qt keyword macro (expands to nothing).
-    void writeEvent(int type, int code, int val)
-    {
-        struct input_event ev;
-        std::memset(&ev, 0, sizeof(ev));
-        ev.type = type; ev.code = code; ev.value = val;
-        const ssize_t r = ::write(fd, &ev, sizeof(ev));
-        (void)r;
-    }
-    void syn() { writeEvent(EV_SYN, SYN_REPORT, 0); }
+    // Whether the device is open, opening it if it is not yet.
+    bool ready() { return m_fd >= 0 || open(); }
 
     void tap(int code, bool shift)
     {
@@ -173,51 +197,104 @@ struct Uinput {
         writeEvent(EV_KEY, code, 0); syn();
         writeEvent(EV_KEY, KEY_LEFTCTRL, 0); syn();
     }
+
+private:
+    bool open()
+    {
+        m_fd = ::open("/dev/uinput", O_WRONLY | O_NONBLOCK);
+        if (m_fd < 0)
+            return false;
+        ioctl(m_fd, UI_SET_EVBIT, EV_KEY);
+        ioctl(m_fd, UI_SET_EVBIT, EV_SYN);
+        for (int k = 1; k < 128; ++k)        // enable the whole low keycode range
+            ioctl(m_fd, UI_SET_KEYBIT, k);
+
+        struct uinput_setup us;
+        std::memset(&us, 0, sizeof(us));
+        us.id.bustype = BUS_USB;
+        us.id.vendor  = 0x1234;
+        us.id.product = 0x5678;
+        std::strncpy(us.name, "TrackType virtual keyboard", sizeof(us.name) - 1);
+        if (ioctl(m_fd, UI_DEV_SETUP, &us) < 0 || ioctl(m_fd, UI_DEV_CREATE) < 0) {
+            ::close(m_fd);
+            m_fd = -1;
+            return false;
+        }
+        usleep(50000);   // give udev time to create the device node
+        return true;
+    }
+
     void close()
     {
-        if (fd >= 0) { ioctl(fd, UI_DEV_DESTROY); ::close(fd); fd = -1; }
+        if (m_fd >= 0) { ioctl(m_fd, UI_DEV_DESTROY); ::close(m_fd); m_fd = -1; }
     }
+
+    // NB: not named emit() — that is a Qt keyword macro (expands to nothing).
+    void writeEvent(int type, int code, int val)
+    {
+        struct input_event ev;
+        std::memset(&ev, 0, sizeof(ev));
+        ev.type = type; ev.code = code; ev.value = val;
+        const ssize_t r = ::write(m_fd, &ev, sizeof(ev));
+        (void)r;
+    }
+    void syn() { writeEvent(EV_SYN, SYN_REPORT, 0); }
+
+    int m_fd = -1;
 };
 
 } // namespace
 
+struct TextInjector::Backend
+{
+    // The injector's backend, created at its first use.
+    static Backend& of(TextInjector& injector)
+    {
+        if (!injector.m_backend)
+            injector.m_backend.reset(new Backend);
+        return *injector.m_backend;
+    }
+
+    X11Keyboard    x11;
+    UinputKeyboard uinput;   // opened only when there is no X display
+};
+
+void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete backend; }
+
 void TextInjector::injectUnicode(const QString& text)
 {
-    if (x11Type(text))
+    Backend& b = Backend::of(*this);
+    if (b.x11.type(text))
         return;   // X11 / XWayland path (full Unicode)
 
     // Fallback: uinput can only synthesize the ASCII subset (layout-dependent).
-    Uinput kb;
-    if (!kb.open())
+    if (!b.uinput.ready())
         return;
     for (const QChar qc : text) {
         int code; bool shift;
         if (asciiToKey(qc, code, shift))
-            kb.tap(code, shift);
+            b.uinput.tap(code, shift);
     }
-    kb.close();
 }
 
 void TextInjector::tapKey(Key key, int count)
 {
+    Backend& b = Backend::of(*this);
     const bool backspace = (key == Key::Backspace);
-    if (x11FakeChord(0, backspace ? XK_BackSpace : XK_Left, count))
+    if (b.x11.chord(0, backspace ? XK_BackSpace : XK_Left, count))
         return;
-    Uinput kb;
-    if (!kb.open())
+    if (!b.uinput.ready())
         return;
     for (int i = 0; i < count; ++i)
-        kb.tap(backspace ? KEY_BACKSPACE : KEY_LEFT, false);
-    kb.close();
+        b.uinput.tap(backspace ? KEY_BACKSPACE : KEY_LEFT, false);
 }
 
 void TextInjector::sendPasteShortcut()
 {
-    if (x11FakeChord(XK_Control_L, XK_v, 1))
+    Backend& b = Backend::of(*this);
+    if (b.x11.chord(XK_Control_L, XK_v, 1))
         return;
-    Uinput kb;
-    if (!kb.open())
+    if (!b.uinput.ready())
         return;
-    kb.tapWithCtrl(KEY_V);
-    kb.close();
+    b.uinput.tapWithCtrl(KEY_V);
 }

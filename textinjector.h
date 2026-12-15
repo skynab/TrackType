@@ -48,12 +48,19 @@ private:
     // The keys sendBackspaces() and moveCursorLeft() press.
     enum class Key { Backspace, LeftArrow };
 
-    // Per platform: the three primitives everything above is built on.  They
-    // keep no state (each call opens what it needs).
-    static void injectUnicode(const QString& text);  // per-character (Type mode)
-    static void sendPasteShortcut();                 // Ctrl/Cmd+V (paste mode)
-    static void tapKey(Key key, int count);          // press + release, `count` times (> 0)
+    // Per platform (textinjector_<os>): the three primitives everything above
+    // is built on.
+    void injectUnicode(const QString& text);  // per-character (Type mode)
+    void sendPasteShortcut();                 // Ctrl/Cmd+V (paste mode)
+    void tapKey(Key key, int count);          // press + release, `count` times (> 0)
+
+    // Per platform: what the primitives keep open between calls (on Linux the
+    // X connection and the uinput device; nothing on Windows or macOS).  Defined
+    // per platform, and so is its deleter (Backend is incomplete here).
+    struct Backend;
+    struct BackendDeleter { void operator()(Backend* backend) const; };
 
     Mode m_mode = Mode::Type;
-    std::unique_ptr<ClipboardPaste> m_clipboard;     // created at the first paste
+    std::unique_ptr<Backend, BackendDeleter> m_backend;  // created at first use
+    std::unique_ptr<ClipboardPaste> m_clipboard;         // created at the first paste
 };

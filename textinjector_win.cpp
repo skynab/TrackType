@@ -5,6 +5,10 @@
 #include <windows.h>
 #include <vector>
 
+// SendInput needs nothing kept open.
+struct TextInjector::Backend {};
+void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete backend; }
+
 void TextInjector::injectUnicode(const QString& text)
 {
     const int n = text.size();
