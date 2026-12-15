@@ -85,6 +85,13 @@ add_library(tracktype_stt STATIC
 )
 target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)
 
+# Speech model files: find one on disk or download and verify it (Qt Network).
+add_library(tracktype_models STATIC
+    modeldownloader.cpp     modeldownloader.h
+    modelprovisioner.cpp    modelprovisioner.h
+)
+target_link_libraries(tracktype_models PUBLIC tracktype_core Qt6::Network)
+
 # Text-injection pieces that need Qt Gui but no OS input APIs, so they are
 # tested on the offscreen platform.  (The keystroke backends stay in the app.)
 add_library(tracktype_inject STATIC
@@ -103,7 +110,6 @@ set(SOURCES
     launchonstartup.cpp
     edgedock.cpp
     levelmeter.cpp
-    modeldownloader.cpp
     translations/tsparser.cpp
     resources.qrc
 )
@@ -117,7 +123,6 @@ set(HEADERS
     launchonstartup.h
     edgedock.h
     levelmeter.h
-    modeldownloader.h
 )
 
 if(WIN32)
@@ -148,6 +153,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_audio
     tracktype_stt
     tracktype_inject
+    tracktype_models
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets

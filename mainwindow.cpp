@@ -1,6 +1,5 @@
 #include "mainwindow.h"
 #include <QApplication>
-#include <QDir>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QMouseEvent>
@@ -19,7 +18,7 @@
 #include "levelmeter.h"
 #include "whisperengine.h"
 #include "modelmanager.h"
-#include "modeldownloader.h"
+#include "modelprovisioner.h"
 #include "globalhotkey.h"
 #include "transcriptpreview.h"
 #include "settingsdialog.h"
@@ -330,62 +329,82 @@ void MainWindow::initStt()
     applyInjectionSettings();
     setSttStatus(SttState::Busy, tr("Starting speech recognition…"));
 
+    initModels();
     // Defer the model check/download until the event loop is running so the main
     // window is visible before any modal download dialog appears.
     QTimer::singleShot(0, this, [this]{ ensureModelThenStart(); });
 }
 
+// Load the model chosen in Settings, downloading it first if needed.  Also
+// run when that setting changes: a download still running for the previous
+// choice is dropped.
 void MainWindow::ensureModelThenStart()
 {
-    const ModelInfo mi   = ModelManager::modelInfo(m_settings.sttModel);
-    const QString    path = ModelManager::modelFilePath(mi.name);
+    m_models->provision(ModelManager::modelInfo(m_settings.sttModel));
+}
 
-    if (ModelManager::isModelAvailable(mi.name)) {
+void MainWindow::initModels()
+{
+    m_models = new ModelProvisioner(ModelManager::modelsDir(), this);
+
+    connect(m_models, &ModelProvisioner::downloadStarted, this, [this]{
+        setSttStatus(SttState::Busy, tr("Downloading speech model…"));
+        showDownloadDialog();
+    });
+    connect(m_models, &ModelProvisioner::progress, this, [this](qint64 received, qint64 total){
+        if (!m_downloadDialog)
+            return;
+        if (total > 0) {
+            m_downloadDialog->setMaximum(100);
+            m_downloadDialog->setValue(int((received * 100) / total));
+        } else {
+            m_downloadDialog->setMaximum(0);   // unknown length → busy indicator
+        }
+    });
+    connect(m_models, &ModelProvisioner::ready, this, [this](const QString& path){
+        closeDownloadDialog();
         setSttStatus(SttState::Busy, tr("Loading speech model…"));
         m_dictation->loadModel(path);
-        return;
+    });
+    connect(m_models, &ModelProvisioner::failed, this, [this](const QString& error){
+        closeDownloadDialog();
+        setSttStatus(SttState::Error, tr("No speech model"));
+        QMessageBox::warning(this, tr("TrackType"),
+            tr("Could not download the speech recognition model:\n%1\n\n"
+               "Dictation will be unavailable until it is downloaded.")
+                .arg(error));
+    });
+}
+
+// The cancelable download progress dialog.  Reused (and reset) when a
+// download replaces another.
+void MainWindow::showDownloadDialog()
+{
+    if (!m_downloadDialog) {
+        m_downloadDialog = new QProgressDialog(
+            tr("Downloading speech recognition model…"), tr("Cancel"), 0, 100, this);
+        m_downloadDialog->setWindowTitle(tr("TrackType"));
+        m_downloadDialog->setWindowModality(Qt::WindowModal);
+        m_downloadDialog->setMinimumDuration(0);
+        m_downloadDialog->setAutoClose(false);
+        m_downloadDialog->setAutoReset(false);
+        m_downloadDialog->setStyleSheet(Theme::primaryButtonCss());
+        connect(m_downloadDialog, &QProgressDialog::canceled,
+                m_models, &ModelProvisioner::cancel);
     }
+    m_downloadDialog->setMaximum(100);
+    m_downloadDialog->setValue(0);
+}
 
-    // First run (or model switch): download with a cancelable progress dialog.
-    setSttStatus(SttState::Busy, tr("Downloading speech model…"));
-    QDir().mkpath(ModelManager::modelsDir());
-    auto* dl   = new ModelDownloader(this);
-    auto* prog = new QProgressDialog(
-        tr("Downloading speech recognition model…"), tr("Cancel"), 0, 100, this);
-    prog->setWindowTitle(tr("TrackType"));
-    prog->setWindowModality(Qt::WindowModal);
-    prog->setMinimumDuration(0);
-    prog->setAutoClose(false);
-    prog->setAutoReset(false);
-    prog->setStyleSheet(Theme::primaryButtonCss());
-
-    connect(dl, &ModelDownloader::progress, this, [prog](qint64 received, qint64 total){
-        if (total > 0) {
-            prog->setMaximum(100);
-            prog->setValue(int((received * 100) / total));
-        } else {
-            prog->setMaximum(0);   // unknown length → busy indicator
-        }
-    });
-    connect(prog, &QProgressDialog::canceled, dl, &ModelDownloader::cancel);
-    connect(dl, &ModelDownloader::finished, this,
-            [this, dl, prog, path](bool ok, const QString& error){
-        prog->close();
-        prog->deleteLater();
-        dl->deleteLater();
-        if (ok) {
-            setSttStatus(SttState::Busy, tr("Loading speech model…"));
-            m_dictation->loadModel(path);
-        } else {
-            setSttStatus(SttState::Error, tr("No speech model"));
-            QMessageBox::warning(this, tr("TrackType"),
-                tr("Could not download the speech recognition model:\n%1\n\n"
-                   "Dictation will be unavailable until it is downloaded.")
-                    .arg(error));
-        }
-    });
-
-    dl->start(mi.url, path, mi.sha256);
+void MainWindow::closeDownloadDialog()
+{
+    if (!m_downloadDialog)
+        return;
+    // QProgressDialog emits canceled() when closed; that is not the user's.
+    m_downloadDialog->disconnect(m_models);
+    m_downloadDialog->close();
+    m_downloadDialog->deleteLater();
+    m_downloadDialog = nullptr;
 }
 
 void MainWindow::setSttStatus(SttState state, const QString& text)

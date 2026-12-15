@@ -1,6 +1,5 @@
 #include "modelmanager.h"
 
-#include <QFileInfo>
 #include <QStandardPaths>
 
 namespace {
@@ -61,16 +60,4 @@ QString ModelManager::modelsDir()
 {
     return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
          + "/models";
-}
-
-QString ModelManager::modelFilePath(const QString& name)
-{
-    const QString n = name.isEmpty() ? defaultModelName() : name;
-    return modelsDir() + "/" + n;
-}
-
-bool ModelManager::isModelAvailable(const QString& name)
-{
-    const QFileInfo fi(modelFilePath(name));
-    return fi.exists() && fi.size() > 0;
 }

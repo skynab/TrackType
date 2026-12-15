@@ -29,6 +29,10 @@ tracktype_test(TranscriptProcessor tst_transcriptprocessor.cpp tracktype_core)  
 tracktype_test(Wer tst_wer.cpp)
 target_sources(tst_wer PRIVATE wer.cpp)
 
+# Model files: found on disk, or downloaded (from file:// URLs here), verified,
+# and a superseded download dropped.
+tracktype_test(ModelProvisioner tst_modelprovisioner.cpp tracktype_models)
+
 # Clipboard paste mode: the user's clipboard comes back, once, in full.
 tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
 

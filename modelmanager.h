@@ -29,13 +29,7 @@ QList<ModelInfo> catalog();
 // Catalog entry for `name`, or the default entry if `name` is unknown/empty.
 ModelInfo modelInfo(const QString& name);
 
-// <AppLocalDataLocation>/models
+// <AppLocalDataLocation>/models (ModelProvisioner finds and downloads files there)
 QString modelsDir();
-
-// Absolute path to a model file in modelsDir (defaultModelName() when empty).
-QString modelFilePath(const QString& name = QString());
-
-// True when the model file exists and is non-empty.
-bool isModelAvailable(const QString& name = QString());
 
 } // namespace ModelManager

@@ -28,6 +28,8 @@ public:
     void start(const QString& url, const QString& destPath,
                const QString& expectedSha256 = QString());
 
+    // Stop the download.  Before returning, the partial file is deleted and
+    // finished(false, …) is emitted.
     void cancel();
 
 signals:
@@ -51,5 +53,4 @@ private:
     QString                m_partPath;
     QString                m_expectedSha;
     QCryptographicHash     m_hash{QCryptographicHash::Sha256};
-    bool                   m_canceled = false;
 };

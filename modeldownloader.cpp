@@ -27,7 +27,6 @@ void ModelDownloader::start(const QString& url, const QString& destPath,
         return;
     }
 
-    m_canceled    = false;
     m_destPath    = destPath;
     m_partPath    = destPath + ".part";
     m_expectedSha = expectedSha256.toLower();
@@ -62,8 +61,11 @@ void ModelDownloader::cancel()
 {
     if (!m_reply)
         return;
-    m_canceled = true;
-    m_reply->abort();   // triggers onReplyFinished() with an OperationCanceledError
+    // Synchronous, whatever the network backend does with abort(): when this
+    // returns, the partial file is gone and finished(false, …) was emitted.
+    m_reply->disconnect(this);
+    m_reply->abort();
+    fail(tr("Download canceled."));
 }
 
 void ModelDownloader::onReadyRead()
@@ -93,10 +95,6 @@ void ModelDownloader::onReplyFinished()
     if (!m_reply)
         return;
 
-    if (m_canceled) {
-        fail(tr("Download canceled."));
-        return;
-    }
     if (m_reply->error() != QNetworkReply::NoError) {
         fail(m_reply->errorString());   // offline / DNS / refused / HTTP error
         return;

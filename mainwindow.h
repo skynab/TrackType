@@ -9,6 +9,8 @@
 #include <QSettings>
 #include <QSoundEffect>
 #include <QTranslator>
+#include <QPointer>
+#include <QProgressDialog>
 #include "appsettings.h"
 #include "dictationcontroller.h"
 #include "textinjector.h"
@@ -19,6 +21,7 @@ class WhisperSttEngine;
 class GlobalHotkey;
 class TranscriptPreview;
 class EdgeDock;
+class ModelProvisioner;
 
 class MainWindow : public QWidget
 {
@@ -56,7 +59,10 @@ private:
     QString exitButtonToolTip() const;   // depends on "Top X minimizes app"
     void initAudio();
     void initStt();
+    void initModels();
     void ensureModelThenStart();
+    void showDownloadDialog();
+    void closeDownloadDialog();
     void applyInjectionSettings();
 
     // Start or stop dictating (button, tray, hotkey), with the audio cue.
@@ -113,6 +119,8 @@ private:
     WhisperSttEngine* m_stt        = nullptr;
     TextInjector      m_injector;            // types into the focused window
     DictationController* m_dictation = nullptr;  // the session: audio → STT → text
+    ModelProvisioner* m_models     = nullptr;  // finds or downloads the model file
+    QPointer<QProgressDialog> m_downloadDialog;
     GlobalHotkey*     m_hotkey     = nullptr;
     TranscriptPreview* m_preview   = nullptr;
     QSystemTrayIcon*  m_tray       = nullptr;
