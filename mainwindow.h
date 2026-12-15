@@ -9,8 +9,9 @@
 #include <QSettings>
 #include <QSoundEffect>
 #include <QTranslator>
-#include "transcriptprocessor.h"
 #include "appsettings.h"
+#include "dictationcontroller.h"
+#include "textinjector.h"
 
 class AudioCapture;
 class LevelMeter;
@@ -40,7 +41,6 @@ protected:
     void showEvent(QShowEvent*)        override;
 
 private slots:
-    void onDictateToggled(bool on);   // primary toggle: run/stop the dictation pipeline
     void onSettingsClicked();
     void onExitClicked();
     void onTrayActivated(QSystemTrayIcon::ActivationReason);
@@ -50,28 +50,26 @@ private:
     void applyWindowFlags();     // frameless / always-on-top (+ macOS behaviour)
     void buildUi();
     void buildTray();
-    // Dictate tooltip + tray Start/Stop and Pause/Resume, from the current state.
+    // Dictate button (checked/enabled/tooltip) and the tray's Start/Stop and
+    // Pause/Resume, from the controller's state.
     void updateDictationUi();
     QString exitButtonToolTip() const;   // depends on "Top X minimizes app"
     void initAudio();
     void initStt();
     void ensureModelThenStart();
-
-    // Inject recognized text into the focused window (applies normalization and,
-    // in live-partial mode, retracts the previous partial first).
-    void onSttPartial(const QString& raw);
-    void onSttFinal(const QString& raw);
     void applyInjectionSettings();
+
+    // Start or stop dictating (button, tray, hotkey), with the audio cue.
+    void setDictating(bool on);
 
     // STT status surfaced in the toolbar (a coloured dot + tooltip) and tray.
     enum class SttState { Idle, Busy, Listening, Transcribing, Injecting, Paused, Error };
     void setSttStatus(SttState state, const QString& text);
+    void onDictationStatus(DictationController::Status status);
 
     void setupHotkey();          // (re)register the global dictation hotkey
     void onHotkeyPressed();
     void onHotkeyReleased();
-    void togglePause();          // stop injecting but keep the engine warm
-    void undoLastInjection();    // backspace the last committed text
     void playCue();              // optional start/stop audio cue
     void saveWindowSettings();
     void loadWindowSettings();
@@ -113,12 +111,10 @@ private:
     // ── Sub-objects ───────────────────────────────────────────
     AudioCapture*     m_audio      = nullptr;
     WhisperSttEngine* m_stt        = nullptr;
+    TextInjector      m_injector;            // types into the focused window
+    DictationController* m_dictation = nullptr;  // the session: audio → STT → text
     GlobalHotkey*     m_hotkey     = nullptr;
     TranscriptPreview* m_preview   = nullptr;
-    TranscriptProcessor m_processor;         // recognition → text-to-inject seam
-    int               m_pendingPartialLen = 0; // chars of the live partial on screen
-    int               m_lastInjectedLen   = 0; // chars of the last committed final
-    bool              m_paused            = false;
     QSystemTrayIcon*  m_tray       = nullptr;
     QMenu*            m_trayMenu   = nullptr;
     QAction*          m_showAct    = nullptr;

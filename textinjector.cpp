@@ -1,36 +1,28 @@
 #include "textinjector.h"
 
+#include "clipboardpaste.h"
+
 #include <QString>
 #include <QGuiApplication>
-#include <QClipboard>
-#include <QTimer>
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Common (platform-independent) — mode state + dispatch + clipboard paste.
+//  Common (platform-independent) — mode dispatch + clipboard paste.
 //  Kept ABOVE the per-platform blocks so the Qt headers are parsed before any
 //  X11 headers (whose macros — None/Bool/… — would otherwise clash with Qt).
 // ─────────────────────────────────────────────────────────────────────────────
-namespace {
-TextInjector::Mode g_mode = TextInjector::Mode::Type;
-}
-
-void TextInjector::setMode(Mode mode) { g_mode = mode; }
-TextInjector::Mode TextInjector::mode() { return g_mode; }
+TextInjector::TextInjector() = default;
+TextInjector::~TextInjector() = default;
 
 void TextInjector::typeText(const QString& text)
 {
     if (text.isEmpty())
         return;
 
-    if (g_mode == Mode::ClipboardPaste) {
-        QClipboard* cb = QGuiApplication::clipboard();
-        const QString previous = cb->text();
-        cb->setText(text);
+    if (m_mode == Mode::ClipboardPaste) {
+        if (!m_clipboard)
+            m_clipboard = std::make_unique<ClipboardPaste>(QGuiApplication::clipboard());
+        m_clipboard->setText(text);   // restores the user's clipboard afterwards
         sendPasteShortcut();
-        // Restore the user's previous clipboard shortly after the paste lands.
-        QTimer::singleShot(300, cb, [previous]() {
-            QGuiApplication::clipboard()->setText(previous);
-        });
         return;
     }
 

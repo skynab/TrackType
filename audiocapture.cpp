@@ -6,7 +6,7 @@
 #include <QMediaDevices>
 
 AudioCapture::AudioCapture(QObject* parent)
-    : QObject(parent)
+    : PcmSource(parent)
 {
 }
 
