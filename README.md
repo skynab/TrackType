@@ -172,6 +172,7 @@ TrackType/
 ├── macos_utils.h/.mm     — macOS window-behaviour helper
 ├── settingsdialog.h/cpp  — Configuration dialog
 ├── modelprovisioner.h/cpp — Finds the speech model file or downloads and verifies it
+├── utterancesegmenter.h/cpp — Splits the audio stream into utterances; paces previews
 ├── appsettings.h/cpp     — AppSettings: every preference, its default, and its saved key
 └── tests/                — Unit tests (ctest)
 ```

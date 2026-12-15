@@ -24,6 +24,7 @@ tracktype_test(SpeechDetector      tst_speechdetector.cpp      tracktype_core)  
 tracktype_test(TextNormalizer      tst_textnormalizer.cpp      tracktype_core)  # spacing/capitalization
 tracktype_test(Theme               tst_theme.cpp               tracktype_core)  # style-sheet colour tokens
 tracktype_test(TranscriptProcessor tst_transcriptprocessor.cpp tracktype_core)  # command map + dictation passthrough
+tracktype_test(UtteranceSegmenter  tst_utterancesegmenter.cpp  tracktype_core)  # utterances, lead-in, partial pacing, length cap
 
 # WER scorer used by the dictation eval.
 tracktype_test(Wer tst_wer.cpp)

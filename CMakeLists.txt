@@ -69,6 +69,7 @@ add_library(tracktype_core STATIC
     textnormalizer.cpp      textnormalizer.h
     theme.cpp               theme.h
     transcriptprocessor.cpp transcriptprocessor.h
+    utterancesegmenter.cpp  utterancesegmenter.h
 )
 target_include_directories(tracktype_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(tracktype_core PUBLIC Qt6::Core)

@@ -3,7 +3,7 @@
 #include "languagepolicy.h"
 #include "nonspeechfilter.h"
 #include "pcmformat.h"
-#include "speechdetector.h"
+#include "utterancesegmenter.h"
 #include "whisper.h"
 
 #include <QElapsedTimer>
@@ -32,26 +32,14 @@ int decodeThreads()
 //  WhisperWorker — lives on the worker QThread; owns the whisper_context and runs
 //  all blocking whisper.cpp calls.
 //
-//  Segmentation strategy (reduces whisper's chunked lag):
-//   * SpeechDetector marks 20 ms frames as speech against an adaptive noise
-//     floor, which splits the contiguous PCM stream into utterances.  The
-//     300 ms before speech is detected is kept as a lead-in, so a soft first
-//     sound below the threshold is not cut off.
-//   * While speech continues, the growing utterance is re-decoded periodically
-//     and emitted as partialTranscript (live, may change).
-//   * After a short run of silence the utterance is finalized: decoded once more
-//     and emitted as finalTranscript, then the buffer is reset.
-//   * stop() queues a flush() behind any pending audio, so an utterance still
-//     open when dictation stops is finalized rather than carried into the next
-//     session.
+//  UtteranceSegmenter decides what to decode and when (utterances, partial
+//  previews, finals); the worker decodes, picks the language, keeps the
+//  session's prompt context and reports the text.
 //
 //  Keeping up: a decode blocks the worker for a while (whisper always encodes a
-//  full 30 s window), and audio queues up meanwhile.  Partials are only a
-//  preview, so they are skipped while the worker is behind or the session is
-//  ending, and they are spaced by at least twice the last partial's decode
-//  time, so previews never take more than about half the CPU.  On a fast
-//  machine or a small model that is every 0.8 s of speech; with a larger model
-//  on a slower CPU, previews come less often instead of the final text lagging.
+//  full 30 s window), and audio queues up meanwhile.  The segmenter asks
+//  partialsAllowed() before each preview, which says no while the worker is
+//  behind or the session is ending: only the final text matters then.
 // ─────────────────────────────────────────────────────────────────────────────
 class WhisperWorker : public QObject
 {
@@ -59,7 +47,13 @@ class WhisperWorker : public QObject
 public:
     // `running` and `queuedBytes` belong to the engine, which outlives the worker.
     WhisperWorker(const std::atomic<bool>* running, const std::atomic<qint64>* queuedBytes)
-        : m_running(running), m_queuedBytes(queuedBytes)
+        : m_running(running)
+        , m_queuedBytes(queuedBytes)
+        , m_segmenter({
+              [this]{ return partialsAllowed(); },
+              [this](const QByteArray& pcm){ return decodePartial(pcm); },
+              [this](const QByteArray& pcm, int voicedMs){ decodeFinal(pcm, voicedMs); },
+          })
     {
     }
 
@@ -78,7 +72,7 @@ public slots:
             whisper_free(m_ctx);
             m_ctx = nullptr;
         }
-        resetUtterance();
+        m_segmenter.discardUtterance();
         m_context.clear();
 
         whisper_context_params cparams = whisper_context_default_params();
@@ -98,19 +92,21 @@ public slots:
         m_language.setSetting(lang);
     }
 
-    void setDecodeOptions(int beamSize, bool useContext)
+    void setDecodeOptions(const WhisperDecodeOptions& options)
     {
-        m_beamSize   = qBound(1, beamSize, 8);
-        m_useContext = useContext;
-        if (!m_useContext)
+        m_decode = options;
+        m_decode.beamSize = qBound(1, options.beamSize, 8);
+        if (!m_decode.useContext)
             m_context.clear();
     }
 
     // A buffer of contiguous mono / 16 kHz / 16-bit PCM from AudioCapture.
     void process(const QByteArray& pcm)
     {
-        if (m_ctx)
-            ingest(pcm);
+        if (m_ctx) {
+            m_currentBytes = int(pcm.size());
+            m_segmenter.push(pcm);
+        }
         // Always: keeps the engine's in-flight byte count honest.
         emit chunkDone(int(pcm.size()));
     }
@@ -120,12 +116,8 @@ public slots:
     // silence gap would have finalized it), then start clean.
     void flush()
     {
-        if (m_ctx && m_inSpeech)
-            finalizeUtterance();
-        resetUtterance();
-        m_preRoll.clear();               // audio from before this session ended
-        m_detector.discardPending();     // keeps the noise history: same room
-        m_context.clear();   // the next session may be in another document
+        m_segmenter.endSession();
+        m_context.clear();         // the next session may be in another document
         m_language.endSession();   // ...or in another language
         emit flushed();
     }
@@ -139,102 +131,37 @@ signals:
     void flushed();
 
 private:
-    // Segmentation tunables.
-    // Trailing silence that ends an utterance.  0.7 s split sentences at
-    // commas and breaths; 1.0 s had the fewest errors in the dictation eval
-    // (1.2 s was no better).  Stopping dictation flushes at once regardless.
-    static constexpr int   kFinalizeSilenceMs = 1000;
-    static constexpr int   kPreRollMs         = 300;    // lead-in kept before speech
-    static constexpr int   kMinVoicedMs       = 100;    // less speech than this: a click, not words
-    static constexpr int   kPartialIntervalMs = 800;    // min gap between partials
-    static constexpr int   kMaxPartialIntervalMs = 10000; // cap for slow models
-    static constexpr int   kMaxUtteranceMs    = 20000;  // force finalize past this
-    static constexpr int   kMinUtteranceMs    = 300;    // ignore sub-blips
-    static constexpr int   kMaxPartialLagMs   = 300;    // skip partials when further behind
-    static constexpr int   kMaxContextChars   = 300;    // ≈ 70 tokens of earlier text as prompt
+    static constexpr int kMaxPartialLagMs = 300;   // skip partials when further behind
+    static constexpr int kMaxContextChars = 300;   // ≈ 70 tokens of earlier text as prompt
 
-    // Whether to spend a decode on a partial now.  `currentBytes` is the buffer
+    // Whether to spend a decode on a partial now.  m_currentBytes is the buffer
     // being processed; anything queued beyond it is audio we are behind on.
-    bool partialsAllowed(int currentBytes) const
+    bool partialsAllowed() const
     {
         if (!m_running->load())
             return false;   // session ending: only the final matters
-        const qint64 behind = m_queuedBytes->load() - currentBytes;
+        const qint64 behind = m_queuedBytes->load() - m_currentBytes;
         return behind <= 0 || msIn(behind) <= kMaxPartialLagMs;
     }
 
-    void resetUtterance()
+    // Returns the decode time in ms, which spaces the segmenter's partials.
+    int decodePartial(const QByteArray& pcm)
     {
-        m_utter.clear();
-        m_inSpeech       = false;
-        m_silenceMs      = 0;
-        m_voicedMs       = 0;
-        m_msSincePartial = 0;
+        QElapsedTimer cost;
+        cost.start();
+        const QString t = transcribe(pcm, /*partial*/ true, 0);
+        if (!t.isEmpty())
+            emit partialTranscript(t);
+        return int(cost.elapsed());
     }
 
-    int utteranceMs() const { return msIn(m_utter.size()); }
-
-    void ingest(const QByteArray& pcm)
+    void decodeFinal(const QByteArray& pcm, int voicedMs)
     {
-        for (const SpeechDetector::Frame& frame : m_detector.push(pcm))
-            ingestFrame(frame, int(pcm.size()));
-    }
-
-    void ingestFrame(const SpeechDetector::Frame& frame, int bufferBytes)
-    {
-        constexpr int durMs = SpeechDetector::kFrameMs;
-
-        if (frame.speech) {
-            if (!m_inSpeech) {
-                m_utter = m_preRoll;   // start with the lead-in
-                m_preRoll.clear();
-            }
-            m_inSpeech  = true;
-            m_silenceMs = 0;
-            m_voicedMs += durMs;
-            m_utter.append(frame.pcm);
-            m_msSincePartial += durMs;
-
-            // A skipped partial stays due, so it runs as soon as we catch up.
-            if (m_msSincePartial >= m_partialIntervalMs && partialsAllowed(bufferBytes)) {
-                QElapsedTimer cost;
-                cost.start();
-                const QString t = transcribe(m_utter, /*singleSegment*/ true);
-                if (!t.isEmpty())
-                    emit partialTranscript(t);
-                m_msSincePartial = 0;
-                m_partialIntervalMs = qBound(kPartialIntervalMs, int(2 * cost.elapsed()),
-                                             kMaxPartialIntervalMs);
-            }
-            if (utteranceMs() >= kMaxUtteranceMs)
-                finalizeUtterance();
-        } else if (m_inSpeech) {
-            // Keep a little trailing silence — it helps whisper close the segment.
-            m_utter.append(frame.pcm);
-            m_silenceMs += durMs;
-            if (m_silenceMs >= kFinalizeSilenceMs)
-                finalizeUtterance();
-        } else {
-            // Idle: keep the most recent audio as the next utterance's lead-in.
-            m_preRoll.append(frame.pcm);
-            const int maxBytes = int(PcmFormat::bytesForMs(kPreRollMs));
-            if (m_preRoll.size() > maxBytes)
-                m_preRoll.remove(0, int(m_preRoll.size()) - maxBytes);
+        const QString t = transcribe(pcm, /*partial*/ false, voicedMs);
+        if (!t.isEmpty()) {
+            emit finalTranscript(t);
+            rememberContext(t);
         }
-    }
-
-    void finalizeUtterance()
-    {
-        // Skip blips (a click, a bump) that are not words: whisper would only
-        // invent text for them.
-        if (utteranceMs() >= kMinUtteranceMs && m_voicedMs >= kMinVoicedMs) {
-            const QString t = transcribe(m_utter, /*singleSegment*/ false);
-            if (!t.isEmpty()) {
-                emit finalTranscript(t);
-                rememberContext(t);
-            }
-        }
-        resetUtterance();
     }
 
     // Keep the session's most recent text, cut at a word boundary, to prompt
@@ -242,7 +169,7 @@ private:
     // style instead of starting each utterance cold.
     void rememberContext(const QString& text)
     {
-        if (!m_useContext)
+        if (!m_decode.useContext)
             return;
         m_context = m_context.isEmpty() ? text : m_context + QLatin1Char(' ') + text;
         if (m_context.size() > kMaxContextChars) {
@@ -254,7 +181,7 @@ private:
 
     // Language for this decode (see LanguagePolicy).  Returns a whisper code, or
     // "auto" to let whisper detect when nothing is known yet.
-    QString chooseLanguage(const std::vector<float>& samples, bool partial)
+    QString chooseLanguage(const std::vector<float>& samples, bool partial, int voicedMs)
     {
         if (!whisper_is_multilingual(m_ctx))
             return QStringLiteral("en");          // English-only model
@@ -264,7 +191,7 @@ private:
         }
         float probability = 0.0f;
         const QString detected = detectLanguage(samples, &probability);
-        const QString lang = m_language.chooseForFinal(detected, probability, m_voicedMs);
+        const QString lang = m_language.chooseForFinal(detected, probability, voicedMs);
         return lang.isEmpty() ? QStringLiteral("auto") : lang;
     }
 
@@ -282,7 +209,9 @@ private:
         return QString::fromLatin1(whisper_lang_str(id));
     }
 
-    QString transcribe(const QByteArray& pcm, bool singleSegment)
+    // `partial`: a quick single-segment preview; otherwise the final text, for
+    // an utterance with `voicedMs` of speech.
+    QString transcribe(const QByteArray& pcm, bool partial, int voicedMs)
     {
         const int n = int(pcm.size() / PcmFormat::kBytesPerSample);
         if (n <= 0 || !m_ctx)
@@ -295,26 +224,26 @@ private:
 
         // Beam search only for finals: partials are a throwaway preview, and
         // decoding them quickly is what keeps the worker from falling behind.
-        const bool beam = !singleSegment && m_beamSize > 1;
+        const bool beam = !partial && m_decode.beamSize > 1;
         whisper_full_params p = whisper_full_default_params(
             beam ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
         if (beam)
-            p.beam_search.beam_size = m_beamSize;
+            p.beam_search.beam_size = m_decode.beamSize;
         p.n_threads        = decodeThreads();
         p.print_progress   = false;
         p.print_realtime   = false;
         p.print_special    = false;
         p.print_timestamps = false;
         p.no_timestamps    = true;
-        p.single_segment   = singleSegment;
+        p.single_segment   = partial;
         p.no_context       = true;     // context comes only from the prompt below
         p.translate        = false;
         p.suppress_blank   = true;
 
         // Keep the language bytes alive for the duration of the call.
-        const QByteArray lang = chooseLanguage(f, singleSegment).toUtf8();
+        const QByteArray lang = chooseLanguage(f, partial, voicedMs).toUtf8();
         p.language = lang.constData();
-        const QByteArray prompt = m_useContext ? m_context.toUtf8() : QByteArray();
+        const QByteArray prompt = m_decode.useContext ? m_context.toUtf8() : QByteArray();
         if (!prompt.isEmpty())
             p.initial_prompt = prompt.constData();
 
@@ -334,20 +263,12 @@ private:
     const std::atomic<bool>*   m_running;       // engine's session flag
     const std::atomic<qint64>* m_queuedBytes;   // engine's in-flight audio
 
-    whisper_context* m_ctx = nullptr;
-    LanguagePolicy   m_language;     // fixed setting, or per-session detection
-    int              m_beamSize   = WhisperDecodeOptions().beamSize;
-    bool             m_useContext = WhisperDecodeOptions().useContext;
-    QString          m_context;      // this session's recent final text
-
-    SpeechDetector m_detector;
-    QByteArray m_preRoll;          // recent idle audio, the next lead-in
-    QByteArray m_utter;            // current utterance PCM (contiguous)
-    bool       m_inSpeech       = false;
-    int        m_silenceMs      = 0;
-    int        m_voicedMs       = 0;   // speech frames in the current utterance
-    int        m_msSincePartial = 0;
-    int        m_partialIntervalMs = kPartialIntervalMs;   // adapts to decode cost
+    whisper_context*     m_ctx = nullptr;
+    LanguagePolicy       m_language;      // fixed setting, or per-session detection
+    WhisperDecodeOptions m_decode;
+    QString              m_context;       // this session's recent final text
+    int                  m_currentBytes = 0;   // size of the buffer being processed
+    UtteranceSegmenter   m_segmenter;     // after the members its handlers use
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -419,9 +340,7 @@ void WhisperSttEngine::setLanguage(const QString& lang)
 void WhisperSttEngine::setDecodeOptions(const WhisperDecodeOptions& options)
 {
     m_decode = options;
-    onWorker(m_worker, [w = m_worker, options] {
-        w->setDecodeOptions(options.beamSize, options.useContext);
-    });
+    onWorker(m_worker, [w = m_worker, options] { w->setDecodeOptions(options); });
 }
 
 int WhisperSttEngine::queuedMs() const

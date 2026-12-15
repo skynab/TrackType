@@ -65,7 +65,7 @@ jobs:
           tst_audiocapture tst_textnormalizer tst_transcriptprocessor
           tst_pcmconverter tst_speechdetector tst_nonspeechfilter tst_languagepolicy tst_wer
           tst_appsettings tst_theme tst_dictationcontroller tst_clipboardpaste
-          tst_modelprovisioner
+          tst_modelprovisioner tst_utterancesegmenter
 
       - name: Run tests
         env:
