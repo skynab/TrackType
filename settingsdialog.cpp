@@ -23,7 +23,7 @@
 #include <QProgressDialog>
 #include <QStandardPaths>
 #include <QSysInfo>
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 #  include <QDesktopServices>
 #  include <QUrl>
 #endif
@@ -242,7 +242,7 @@ void SettingsDialog::retranslateUi()
 {
     setWindowTitle(tr("TrackType — Settings"));
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     m_lblPermissions->setText(tr("Permissions:"));
     m_btnAccessibility->setText(tr("Open Accessibility Settings…"));
 #endif
@@ -510,7 +510,7 @@ void SettingsDialog::buildUi()
     dfl->addRow(m_lblHotkey,    m_hotkeyEdit);
     dfl->addRow(m_chkPushToTalk);
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     // macOS needs Accessibility permission for TrackType to type into other apps.
     m_lblPermissions   = new QLabel(tr("Permissions:"));
     m_btnAccessibility = new QPushButton(tr("Open Accessibility Settings…"));
@@ -533,7 +533,7 @@ void SettingsDialog::buildUi()
         const QString osk = (sysRoot.isEmpty() ? QString("C:\\Windows") : sysRoot)
                             + "\\System32\\osk.exe";
         QProcess::startDetached(osk, {});
-#elif defined(Q_OS_MAC)
+#elif defined(Q_OS_MACOS)
         // The macOS Accessibility Keyboard is a system service, not a standalone app.
         // Navigate to Accessibility > Keyboard in System Settings so the user can
         // enable it — once enabled it appears as a persistent floating keyboard.

@@ -28,7 +28,7 @@
 #include "theme.h"
 #include <QProgressDialog>
 #include <QKeySequence>
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 #  include "macos_utils.h"
 #endif
 
@@ -111,7 +111,7 @@ void MainWindow::applyWindowFlags()
     // active (hidesOnDeactivation = true by default).  This attribute disables
     // that behaviour so the toolbar stays visible regardless of focus.
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     // Keep the window visible during Mission Control / Exposé and on all Spaces.
     // Must be called after setWindowFlags (which can recreate the native handle).
     applyMacOSWindowBehavior(winId());

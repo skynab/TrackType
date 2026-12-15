@@ -63,7 +63,7 @@ private:
     // ── Form-row labels (need retranslation) ──────────────────
     QLabel* m_lblOpacity  = nullptr;
     QLabel* m_lblLanguage = nullptr;
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     QLabel*      m_lblPermissions   = nullptr;
     QPushButton* m_btnAccessibility = nullptr;
 #endif

@@ -108,7 +108,6 @@ set(SOURCES
     globalhotkey.cpp
     transcriptpreview.cpp
     settingsdialog.cpp
-    launchonstartup.cpp
     edgedock.cpp
     levelmeter.cpp
     translations/tsparser.cpp
@@ -125,6 +124,25 @@ set(HEADERS
     edgedock.h
     levelmeter.h
 )
+
+# ── Per-platform backends ─────────────────────────────────────────────────────
+# Text injection, the global hotkey and launch-at-login have one file per OS
+# (<name>_win.cpp, <name>_mac.mm, <name>_linux.cpp) behind a shared header; only
+# the target platform's files are compiled, so the code needs no per-OS #if.
+if(WIN32)
+    list(APPEND SOURCES
+        textinjector_win.cpp    globalhotkey_win.cpp    launchonstartup_win.cpp)
+elseif(APPLE)
+    list(APPEND SOURCES
+        textinjector_mac.mm     globalhotkey_mac.mm     launchonstartup_mac.cpp
+        macos_utils.mm)
+    list(APPEND HEADERS macos_utils.h)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND SOURCES
+        textinjector_linux.cpp  globalhotkey_linux.cpp  launchonstartup_linux.cpp)
+else()
+    message(FATAL_ERROR "TrackType supports Windows, macOS and Linux, not ${CMAKE_SYSTEM_NAME}.")
+endif()
 
 if(WIN32)
     if(NOT DEFINED BUILD_NUMBER)
@@ -174,21 +192,17 @@ endif()
 
 if(WIN32)
     target_link_libraries(TrackType PRIVATE user32)
-    target_compile_definitions(TrackType PRIVATE PLATFORM_WINDOWS)
 elseif(APPLE)
     find_library(APP_SERVICES ApplicationServices REQUIRED)
     find_library(APPKIT AppKit REQUIRED)
     find_library(CARBON Carbon REQUIRED)   # RegisterEventHotKey (global hotkey)
-    target_sources(TrackType PRIVATE macos_utils.mm)
     target_link_libraries(TrackType PRIVATE ${APP_SERVICES} ${APPKIT} ${CARBON})
-    target_compile_definitions(TrackType PRIVATE PLATFORM_MACOS)
-elseif(UNIX)
+else()   # Linux (anything else stopped at the per-platform sources above)
     find_package(X11 REQUIRED)
     if(NOT X11_Xtst_FOUND)
         message(FATAL_ERROR "libXtst not found. Install libxtst-dev (Debian/Ubuntu) or libXtst-devel (Fedora).")
     endif()
     target_link_libraries(TrackType PRIVATE X11::X11 X11::Xtst)
-    target_compile_definitions(TrackType PRIVATE PLATFORM_LINUX)
 endif()
 
 install(TARGETS TrackType DESTINATION bin)

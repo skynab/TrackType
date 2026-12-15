@@ -1,0 +1,58 @@
+// TextInjector's primitives on Windows: SendInput (KEYEVENTF_UNICODE for text).
+#include "textinjector.h"
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <vector>
+
+void TextInjector::injectUnicode(const QString& text)
+{
+    const int n = text.size();
+    if (n <= 0)
+        return;
+
+    // One key-down + key-up per UTF-16 code unit; surrogate pairs are sent as
+    // two consecutive KEYEVENTF_UNICODE events, which Windows recombines.
+    std::vector<INPUT> events;
+    events.reserve(size_t(n) * 2);
+    for (int i = 0; i < n; ++i) {
+        INPUT down{};
+        down.type       = INPUT_KEYBOARD;
+        down.ki.wScan   = WORD(text.at(i).unicode());
+        down.ki.dwFlags = KEYEVENTF_UNICODE;
+        events.push_back(down);
+
+        INPUT up = down;
+        up.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+        events.push_back(up);
+    }
+    SendInput(UINT(events.size()), events.data(), sizeof(INPUT));
+}
+
+void TextInjector::tapKey(Key key, int count)
+{
+    const WORD vk = (key == Key::Backspace) ? VK_BACK : VK_LEFT;
+    std::vector<INPUT> events;
+    events.reserve(size_t(count) * 2);
+    for (int i = 0; i < count; ++i) {
+        INPUT down{};
+        down.type   = INPUT_KEYBOARD;
+        down.ki.wVk = vk;
+        events.push_back(down);
+
+        INPUT up = down;
+        up.ki.dwFlags = KEYEVENTF_KEYUP;
+        events.push_back(up);
+    }
+    SendInput(UINT(events.size()), events.data(), sizeof(INPUT));
+}
+
+void TextInjector::sendPasteShortcut()
+{
+    INPUT in[4] = {};
+    in[0].type = INPUT_KEYBOARD; in[0].ki.wVk = VK_CONTROL;
+    in[1].type = INPUT_KEYBOARD; in[1].ki.wVk = 'V';
+    in[2].type = INPUT_KEYBOARD; in[2].ki.wVk = 'V';        in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+    in[3].type = INPUT_KEYBOARD; in[3].ki.wVk = VK_CONTROL; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(4, in, sizeof(INPUT));
+}

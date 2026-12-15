@@ -2,10 +2,7 @@
 
 #include <QObject>
 #include <QKeySequence>
-#include <QAbstractNativeEventFilter>
-#include <QtGlobal>
-
-class X11HotkeyThread;   // Linux backend (defined in globalhotkey.cpp)
+#include <memory>
 
 // System-wide hotkey: emits pressed()/released() for a key combination no matter
 // which window has focus.
@@ -14,7 +11,11 @@ class X11HotkeyThread;   // Linux backend (defined in globalhotkey.cpp)
 //   macOS   — Carbon RegisterEventHotKey (true press + release).
 //   Linux   — X11 XGrabKey on a dedicated connection/thread (press + release;
 //             X11 / XWayland only — pure Wayland has no global-hotkey API).
-class GlobalHotkey : public QObject, public QAbstractNativeEventFilter
+//
+// globalhotkey.cpp holds the shared part; each platform's registration is in
+// globalhotkey_win.cpp / globalhotkey_mac.mm / globalhotkey_linux.cpp, and CMake
+// compiles the one for the target platform.
+class GlobalHotkey : public QObject
 {
     Q_OBJECT
 public:
@@ -26,29 +27,23 @@ public:
     bool setShortcut(const QKeySequence& seq);
     QKeySequence shortcut() const { return m_seq; }
 
-    bool nativeEventFilter(const QByteArray& type, void* message, qintptr* result) override;
-
 signals:
     void pressed();
     void released();
 
-private slots:
-    // Invoked (queued) from the Linux X11 grab thread to re-emit on this thread.
-    void emitPressed()  { emit pressed(); }
-    void emitReleased() { emit released(); }
-
 private:
-    bool registerNative(int qtKey, int qtModifiers);
-    void unregisterNative();
+    // One registered hotkey, per platform.  It registers in its constructor and
+    // unregisters in its destructor; it emits pressed()/released() on the owner,
+    // on the owner's thread.  Defined per platform, and so is its deleter
+    // (Native is incomplete here).
+    struct Native;
+    struct NativeDeleter { void operator()(Native* native) const; };
+    using NativePtr = std::unique_ptr<Native, NativeDeleter>;
+
+    // Per platform: the registration for `qtKey` + `qtModifiers`, or nullptr if
+    // the key cannot be mapped or the OS refuses it.
+    NativePtr registerNative(int qtKey, int qtModifiers);
 
     QKeySequence m_seq;
-
-#if defined(PLATFORM_WINDOWS)
-    int m_id = 1;
-    bool m_registered = false;
-#elif defined(PLATFORM_LINUX)
-    X11HotkeyThread* m_thread = nullptr;
-#elif defined(PLATFORM_MACOS)
-    void* m_handle = nullptr;
-#endif
+    NativePtr    m_native;
 };
