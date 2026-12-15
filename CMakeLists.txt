@@ -51,15 +51,21 @@ set(CMAKE_AUTORCC ON)
 # Each file is compiled once, here, and every test links what it needs.
 
 # Pure logic on Qt Core only: no GUI, audio devices or whisper, so the fast unit
-# tests build quickly and run headless.
+# tests build quickly and run headless.  Includes the dictation session and the
+# interfaces it drives (microphone, recognizer, text output), so it is tested
+# with fakes.
 add_library(tracktype_core STATIC
     appsettings.cpp         appsettings.h
+    dictationcontroller.cpp dictationcontroller.h
     languagepolicy.cpp      languagepolicy.h
     modelmanager.cpp        modelmanager.h
     nonspeechfilter.cpp     nonspeechfilter.h
     pcmconverter.cpp        pcmconverter.h
                             pcmformat.h
+                            pcmsource.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
     speechdetector.cpp      speechdetector.h
+                            sttengine.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
+                            textsink.h
     textnormalizer.cpp      textnormalizer.h
     theme.cpp               theme.h
     transcriptprocessor.cpp transcriptprocessor.h
@@ -73,9 +79,8 @@ add_library(tracktype_audio STATIC
 )
 target_link_libraries(tracktype_audio PUBLIC tracktype_core Qt6::Multimedia)
 
-# Speech recognition: whisper.cpp behind the SttEngine interface.
+# Speech recognition: whisper.cpp behind the SttEngine interface (in core).
 add_library(tracktype_stt STATIC
-    sttengine.h   # Q_OBJECT but no .cpp: listed so AUTOMOC generates its moc
     whisperengine.cpp       whisperengine.h
 )
 target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QtGlobal>
-#include <QObject>
 #include <QAudioDevice>
 #include <QAudioFormat>
 #include <QByteArray>
@@ -10,6 +9,7 @@
 
 #include "pcmconverter.h"
 #include "pcmformat.h"
+#include "pcmsource.h"
 
 QT_BEGIN_NAMESPACE
 class QAudioSource;
@@ -27,9 +27,10 @@ struct AudioInputDevice
 // ─────────────────────────────────────────────────────────────────────────────
 //  AudioCapture — captures PCM in the pipeline's format (pcmformat.h: mono /
 //  16 kHz / 16-bit little-endian) from a chosen input device and publishes it
-//  via Qt signals: the contiguous stream, and a live input level.
+//  via Qt signals: the contiguous stream (PcmSource::bufferReady), and a live
+//  input level.
 // ─────────────────────────────────────────────────────────────────────────────
-class AudioCapture : public QObject
+class AudioCapture : public PcmSource
 {
     Q_OBJECT
 public:
@@ -45,23 +46,20 @@ public:
     void    setInputDevice(const QString& id);
     QString inputDeviceId() const { return m_requestedId; }
 
-    bool isCapturing() const;
+    bool isCapturing() const override;
 
 public slots:
-    void start();
-    void stop();
+    void start() override;
+    void stop() override;
 
 signals:
-    // Each buffer of captured audio, converted to the pipeline format, in order.
-    void bufferReady(const QByteArray& pcm);
     // Normalised input level in [0,1] (RMS per buffer) for a live meter.
     void levelChanged(qreal level);
     // State-change notifications.
     void captureStarted();
     void captureStopped();
-    // Capture could not run: no input device, or the device/format could not be
-    // opened.  `message` is human-readable for the UI.
-    void captureError(const QString& message);
+    // bufferReady() and captureError() (no input device, or the device/format
+    // could not be opened) come from PcmSource.
 
 private:
     void  teardown();

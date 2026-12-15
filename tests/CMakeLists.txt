@@ -16,6 +16,7 @@ endfunction()
 
 # ── Fast, headless tests (Qt Core only; no whisper) ───────────────────────────
 tracktype_test(AppSettings         tst_appsettings.cpp         tracktype_core)  # QSettings keys, defaults, round trip
+tracktype_test(DictationController tst_dictationcontroller.cpp tracktype_core)  # the session: typing, retracting, undo, pause
 tracktype_test(LanguagePolicy      tst_languagepolicy.cpp      tracktype_core)  # per-session language lock for auto-detect
 tracktype_test(NonSpeechFilter     tst_nonspeechfilter.cpp     tracktype_core)  # drops whisper's captions for non-speech sounds
 tracktype_test(PcmConverter        tst_pcmconverter.cpp        tracktype_core)  # device format → 16 kHz mono 16-bit

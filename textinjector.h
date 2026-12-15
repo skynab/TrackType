@@ -2,6 +2,8 @@
 
 #include <QString>
 
+#include "textsink.h"
+
 // Cross-platform Unicode text injector.  Types text into whatever window
 // currently holds keyboard focus — the output stage of the dictation pipeline
 // (SttEngine transcripts → TextInjector::typeText).
@@ -41,4 +43,14 @@ private:
     static void injectUnicode(const QString& text);  // per-character (Type mode)
     static void sendPasteShortcut();                 // Ctrl/Cmd+V (paste mode)
     static void tapKey(Key key, int count);          // press + release, `count` times (> 0)
+};
+
+// The focused window, as DictationController's output: TextInjector in its
+// current mode.
+class SystemTextSink final : public TextSink
+{
+public:
+    void typeText(const QString& text) override   { TextInjector::typeText(text); }
+    void sendBackspaces(int count) override       { TextInjector::sendBackspaces(count); }
+    void moveCursorLeft(int count) override       { TextInjector::moveCursorLeft(count); }
 };

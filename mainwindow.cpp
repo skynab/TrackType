@@ -119,28 +119,35 @@ void MainWindow::applyWindowFlags()
 #endif
 }
 
-// The texts and enabled states that follow the dictation session: the Dictate
-// button's tooltip and the tray's Start/Stop and Pause/Resume items.  Called
-// whenever the session, the pause state, model readiness or the language
-// changes, so they can never disagree.
+// The controls that follow the dictation session: the Dictate button and the
+// tray's Start/Stop, Pause/Resume and Undo items.  All read DictationController,
+// and this runs whenever its state or the language changes, so they can never
+// disagree with it or with each other.
 void MainWindow::updateDictationUi()
 {
-    const bool ready     = m_dictateBtn && m_dictateBtn->isEnabled();
-    const bool dictating = m_dictateBtn && m_dictateBtn->isChecked();
+    const bool ready     = m_dictation && m_dictation->isReady();
+    const bool dictating = m_dictation && m_dictation->isDictating();
+    const bool paused    = m_dictation && m_dictation->isPaused();
 
-    if (m_dictateBtn)
+    if (m_dictateBtn) {
+        m_dictateBtn->setEnabled(ready);
+        // Safe: the button drives dictation through clicked(), which
+        // setChecked() does not emit.
+        m_dictateBtn->setChecked(dictating);
         m_dictateBtn->setToolTip(!ready     ? tr("Loading speech model…")
                                  : dictating ? tr("Stop dictation")
                                              : tr("Start dictation"));
+    }
     if (m_dictateAct) {
         m_dictateAct->setEnabled(ready);
         m_dictateAct->setText(dictating ? tr("Stop Dictation") : tr("Start Dictation"));
     }
     if (m_pauseAct) {
         m_pauseAct->setEnabled(dictating);   // only meaningful while dictating
-        m_pauseAct->setText(dictating && m_paused ? tr("Resume Injecting")
-                                                  : tr("Pause Injecting"));
+        m_pauseAct->setText(paused ? tr("Resume Injecting") : tr("Pause Injecting"));
     }
+    if (m_undoAct)
+        m_undoAct->setEnabled(m_dictation && m_dictation->canUndo());
 }
 
 QString MainWindow::exitButtonToolTip() const
@@ -198,7 +205,9 @@ void MainWindow::buildUi()
         "QPushButton:checked { background:@accent-dim; }"
         "QPushButton:disabled { border:1px solid @border; }"
     ));
-    connect(m_dictateBtn, &QPushButton::toggled, this, &MainWindow::onDictateToggled);
+    // clicked() carries the state the user asked for; updateDictationUi()
+    // then shows the state the session actually reached.
+    connect(m_dictateBtn, &QPushButton::clicked, this, &MainWindow::setDictating);
     tbLayout->addWidget(m_dictateBtn);
 
     // STT status indicator — a small coloured dot with a tooltip carrying the
@@ -262,7 +271,6 @@ void MainWindow::buildTray()
     m_dictateAct = m_trayMenu->addAction(QString());   // text/state: updateDictationUi()
     m_pauseAct = m_trayMenu->addAction(QString());
     m_undoAct = m_trayMenu->addAction(tr("Undo Last Injection"));
-    m_undoAct->setEnabled(false);
     m_trayMenu->addSeparator();
     m_settingsAct = m_trayMenu->addAction(tr("Settings…"));
     m_quitAct = m_trayMenu->addAction(tr("Quit TrackType"));
@@ -271,14 +279,12 @@ void MainWindow::buildTray()
         setVisible(!isVisible());
         if (isVisible()) raise();
     });
-    // Mirror the toolbar toggle: triggering the tray action flips the button,
-    // which drives the whole pipeline through onDictateToggled().
+    // m_dictation is created after the tray (initStt), before any event runs.
     connect(m_dictateAct, &QAction::triggered, this, [this](){
-        if (m_dictateBtn && m_dictateBtn->isEnabled())
-            m_dictateBtn->toggle();
+        setDictating(!m_dictation->isDictating());
     });
-    connect(m_pauseAct,    &QAction::triggered, this, &MainWindow::togglePause);
-    connect(m_undoAct,     &QAction::triggered, this, &MainWindow::undoLastInjection);
+    connect(m_pauseAct, &QAction::triggered, this, [this](){ m_dictation->togglePause(); });
+    connect(m_undoAct,  &QAction::triggered, this, [this](){ m_dictation->undoLastInjection(); });
     connect(m_settingsAct, &QAction::triggered, this, &MainWindow::onSettingsClicked);
     connect(m_quitAct, &QAction::triggered, qApp, &QApplication::quit);
     connect(m_tray, &QSystemTrayIcon::activated, this, &MainWindow::onTrayActivated);
@@ -295,19 +301,7 @@ void MainWindow::initAudio()
     if (m_levelMeter)
         connect(m_audio, &AudioCapture::levelChanged,
                 m_levelMeter, &LevelMeter::setLevel);
-    // Surface microphone problems in the toolbar/tray and drop out of dictation.
-    connect(m_audio, &AudioCapture::captureError, this, [this](const QString& msg){
-        qWarning("TrackType audio error: %s", qUtf8Printable(msg));
-        if (m_dictateBtn && m_dictateBtn->isChecked()) {
-            // Blocked so onDictateToggled() does not replace the error status
-            // with "Ready to dictate".
-            QSignalBlocker block(m_dictateBtn);
-            m_dictateBtn->setChecked(false);
-        }
-        if (m_stt) m_stt->stop();
-        updateDictationUi();
-        setSttStatus(SttState::Error, msg);
-    });
+    // Microphone errors reach the UI through DictationController.
 }
 
 void MainWindow::initStt()
@@ -317,29 +311,21 @@ void MainWindow::initStt()
     m_stt = new WhisperSttEngine(this);
     m_stt->setLanguage(m_settings.sttLanguage);
 
-    // Feed the contiguous capture stream into the recognizer; its VAD segments
-    // utterances and decides when to finalize.
-    if (m_audio)
-        connect(m_audio, &AudioCapture::bufferReady,
-                m_stt, &WhisperSttEngine::feedAudio);
-
-    // Model ready → enable the Dictate toggle (recognition starts on demand).
-    connect(m_stt, &SttEngine::modelLoaded, this, [this]{
-        qInfo("TrackType STT: model loaded — ready to dictate.");
-        if (m_dictateBtn)
-            m_dictateBtn->setEnabled(true);
-        updateDictationUi();
-        if (!m_dictateBtn || !m_dictateBtn->isChecked())
-            setSttStatus(SttState::Idle, tr("Ready to dictate"));
-    });
-
-    // Recognized text → typed into the focused window (and echoed to the log).
-    connect(m_stt, &SttEngine::partialTranscript, this, &MainWindow::onSttPartial);
-    connect(m_stt, &SttEngine::finalTranscript,   this, &MainWindow::onSttFinal);
-    connect(m_stt, &SttEngine::errorOccurred, this, [this](const QString& msg){
-        qWarning("TrackType STT error: %s", qUtf8Printable(msg));
+    // The session: microphone → recognizer → focused window.
+    m_dictation = new DictationController(m_audio, m_stt, &m_textSink, this);
+    connect(m_dictation, &DictationController::statusChanged,
+            this, &MainWindow::onDictationStatus);
+    connect(m_dictation, &DictationController::errorOccurred, this, [this](const QString& msg){
         setSttStatus(SttState::Error, msg);
     });
+    connect(m_dictation, &DictationController::previewChanged, this, [this](const QString& text){
+        if (text.isEmpty())
+            m_preview->hide();
+        else
+            m_preview->showText(text, frameGeometry());   // near the toolbar
+    });
+    connect(m_dictation, &DictationController::undoAvailableChanged,
+            this, &MainWindow::updateDictationUi);
 
     applyInjectionSettings();
     setSttStatus(SttState::Busy, tr("Starting speech recognition…"));
@@ -356,7 +342,7 @@ void MainWindow::ensureModelThenStart()
 
     if (ModelManager::isModelAvailable(mi.name)) {
         setSttStatus(SttState::Busy, tr("Loading speech model…"));
-        m_stt->loadModel(path);
+        m_dictation->loadModel(path);
         return;
     }
 
@@ -389,7 +375,7 @@ void MainWindow::ensureModelThenStart()
         dl->deleteLater();
         if (ok) {
             setSttStatus(SttState::Busy, tr("Loading speech model…"));
-            m_stt->loadModel(path);
+            m_dictation->loadModel(path);
         } else {
             setSttStatus(SttState::Error, tr("No speech model"));
             QMessageBox::warning(this, tr("TrackType"),
@@ -427,113 +413,47 @@ void MainWindow::setSttStatus(SttState state, const QString& text)
     }
 }
 
+// Map the dictation session's status onto the status dot and the controls.
+void MainWindow::onDictationStatus(DictationController::Status status)
+{
+    using Status = DictationController::Status;
+    switch (status) {
+    case Status::Unavailable:
+        break;   // ensureModelThenStart() shows the loading/downloading status
+    case Status::Ready:        setSttStatus(SttState::Idle,         tr("Ready to dictate"));     break;
+    case Status::Listening:    setSttStatus(SttState::Listening,    tr("Listening"));            break;
+    case Status::Transcribing: setSttStatus(SttState::Transcribing, tr("Transcribing…"));        break;
+    case Status::Injecting:    setSttStatus(SttState::Injecting,    tr("Injecting…"));           break;
+    case Status::Paused:       setSttStatus(SttState::Paused,       tr("Paused (engine warm)")); break;
+    }
+    updateDictationUi();
+}
+
 void MainWindow::applyInjectionSettings()
 {
     TextInjector::setMode(
         m_settings.injectionMode == InjectionMode::ClipboardPaste
             ? TextInjector::Mode::ClipboardPaste
             : TextInjector::Mode::Type);
-    m_processor.setAutoFormat(m_settings.autoFormat);
-    m_processor.setCommands(m_settings.commands);
+    // A live partial is retracted with Backspace, so typing partials needs
+    // keystroke mode.
+    m_dictation->setInjectPartials(m_settings.injectPartials
+                                   && m_settings.injectionMode == InjectionMode::Type);
+    m_dictation->setAutoFormat(m_settings.autoFormat);
+    m_dictation->setCommands(m_settings.commands);
 }
 
-void MainWindow::onSttPartial(const QString& raw)
+void MainWindow::setDictating(bool on)
 {
-    qInfo("TrackType STT (partial) > %s", qUtf8Printable(raw));
-
-    // Always preview the would-be-typed text near the toolbar.
-    const QString shown = m_processor.previewPartial(raw);
-    if (m_preview)
-        m_preview->showText(shown, frameGeometry());
-    if (!m_paused)
-        setSttStatus(SttState::Transcribing, tr("Transcribing…"));
-
-    // Live keystroke injection of partials is opt-in, Type-mode only, not paused.
-    if (m_paused
-        || !m_settings.injectPartials
-        || m_settings.injectionMode != InjectionMode::Type)
-        return;
-
-    if (m_pendingPartialLen > 0)
-        TextInjector::sendBackspaces(m_pendingPartialLen);
-    TextInjector::typeText(shown);
-    m_pendingPartialLen = int(shown.size());
-}
-
-void MainWindow::onSttFinal(const QString& raw)
-{
-    qInfo("TrackType STT > %s", qUtf8Printable(raw));
-
-    if (m_preview)
-        m_preview->hide();   // committed → drop the preview
-
-    // Retract any live partial before committing the finalized text.
-    if (m_pendingPartialLen > 0) {
-        TextInjector::sendBackspaces(m_pendingPartialLen);
-        m_pendingPartialLen = 0;
+    if (on != m_dictation->isDictating()) {
+        if (on)
+            m_dictation->start();
+        else
+            m_dictation->stop();
+        if (m_dictation->isDictating() == on)
+            playCue();   // not when the microphone failed to open
     }
-
-    const TranscriptProcessor::Result r = m_processor.processFinal(raw);
-
-    if (m_paused) {
-        // Engine stays warm but nothing is typed while paused.
-        return;
-    }
-    if (!r.text.isEmpty()) {
-        TextInjector::typeText(r.text);
-        if (r.cursorBack > 0)
-            TextInjector::moveCursorLeft(r.cursorBack);
-        // Undo removes the inserted text; skip it for caret-repositioned commands
-        // (e.g. brackets) where a plain backspace count would be wrong.
-        m_lastInjectedLen = (r.cursorBack == 0) ? int(r.text.size()) : 0;
-        if (m_undoAct) m_undoAct->setEnabled(m_lastInjectedLen > 0);
-        // The last utterance of a session arrives just after the user stopped
-        // (the engine flushes it on stop); leave the idle/error status alone then.
-        if (m_dictateBtn && m_dictateBtn->isChecked()) {
-            setSttStatus(SttState::Injecting, tr("Injecting…"));
-            // Fall back to the listening state shortly after.
-            QTimer::singleShot(150, this, [this]{
-                if (m_dictateBtn && m_dictateBtn->isChecked() && !m_paused)
-                    setSttStatus(SttState::Listening, tr("Listening"));
-            });
-        }
-    }
-}
-
-void MainWindow::onDictateToggled(bool on)
-{
-    if (on) {
-        if (!m_stt || !m_stt->isModelLoaded()) {
-            QSignalBlocker block(m_dictateBtn);   // button is normally disabled here
-            m_dictateBtn->setChecked(false);
-            return;
-        }
-        // Fresh session: reset formatting + partial/undo bookkeeping + pause.
-        m_processor.reset();
-        m_pendingPartialLen = 0;
-        m_paused = false;
-
-        m_audio->start();                 // open the mic
-        if (!m_audio->isCapturing())      // captureError already reverted the toggle
-            return;
-        m_stt->start();                   // begin recognizing → inject finals/partials
-
-        playCue();
-        updateDictationUi();
-        setSttStatus(SttState::Listening, tr("Listening"));
-    } else {
-        if (m_stt)   m_stt->stop();
-        if (m_audio) m_audio->stop();
-        // m_pendingPartialLen and m_paused are deliberately kept until the next
-        // session starts: the engine flushes the utterance that was still open,
-        // and that final must retract the live partial it replaces and must not
-        // be typed if injecting was paused.
-        if (m_preview) m_preview->hide();
-
-        playCue();
-        updateDictationUi();
-        setSttStatus(SttState::Idle, tr("Ready to dictate"));
-    }
+    updateDictationUi();   // e.g. un-check the button after a failed start
 }
 
 void MainWindow::setupHotkey()
@@ -548,42 +468,20 @@ void MainWindow::setupHotkey()
 
 void MainWindow::onHotkeyPressed()
 {
-    if (!m_dictateBtn || !m_dictateBtn->isEnabled())
+    if (!m_dictation->isReady())
         return;
-    if (m_settings.hotkeyPushToTalk) {
-        if (!m_dictateBtn->isChecked())
-            m_dictateBtn->setChecked(true);   // start while held
-    } else {
-        m_dictateBtn->toggle();               // press toggles
-    }
+    if (m_settings.hotkeyPushToTalk)
+        setDictating(true);                          // start while held
+    else
+        setDictating(!m_dictation->isDictating());   // press toggles
 }
 
 void MainWindow::onHotkeyReleased()
 {
     // Only push-to-talk reacts to release (toggle ignores it; on Windows the
     // release fires immediately, so PTT there behaves like toggle).
-    if (m_settings.hotkeyPushToTalk && m_dictateBtn && m_dictateBtn->isChecked())
-        m_dictateBtn->setChecked(false);
-}
-
-void MainWindow::togglePause()
-{
-    if (!m_dictateBtn || !m_dictateBtn->isChecked())
-        return;   // pause only matters during an active session
-    m_paused = !m_paused;
-    if (m_preview && m_paused) m_preview->hide();
-    updateDictationUi();
-    setSttStatus(m_paused ? SttState::Paused : SttState::Listening,
-                 m_paused ? tr("Paused (engine warm)") : tr("Listening"));
-}
-
-void MainWindow::undoLastInjection()
-{
-    if (m_lastInjectedLen <= 0)
-        return;
-    TextInjector::sendBackspaces(m_lastInjectedLen);
-    m_lastInjectedLen = 0;
-    if (m_undoAct) m_undoAct->setEnabled(false);
+    if (m_settings.hotkeyPushToTalk)
+        setDictating(false);
 }
 
 void MainWindow::playCue()
