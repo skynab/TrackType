@@ -30,7 +30,7 @@ chat window, or anywhere else you can type.
 
 | Platform | Requirement |
 |---|---|
-| All | Qt 6.2+, CMake 3.16+, C++17 compiler |
+| All | Qt 6.2+ with LinguistTools (for the translations), CMake 3.16+, C++17 compiler |
 | Windows | MSVC 2019+ or MinGW-w64 |
 | macOS | Xcode 13+; grant **Accessibility** permission so TrackType can type into other apps (and **Microphone** permission for dictation) |
 | Linux | `libx11-dev` + `libxtst-dev` (Debian/Ubuntu) or `libX11-devel` + `libXtst-devel` (Fedora/RHEL); X11/XWayland required |
@@ -113,22 +113,15 @@ ctest --test-dir build-tests --output-on-failure
 
 ## Translations
 
-All translation `.ts` files in `translations/` are embedded directly in the binary
-(CMake finds them; see `CMakeLists.txt`) and parsed at runtime — **no external tools are required** for any
-language to work. If Qt LinguistTools (`lrelease`) happen to be installed, CMake
-also compiles the `.ts` files to binary `.qm` format, which loads slightly faster.
+The UI translations are the `.ts` files in `translations/`. CMake compiles each
+to a `.qm` file with `lrelease` and embeds it in the binary, so building needs
+Qt's LinguistTools (Homebrew `qttools`; Debian/Ubuntu `qt6-tools-dev` and
+`qt6-l10n-tools`).
 
-Translation files are searched in this order at startup and on every language
-switch (first match wins):
-
-| Priority | Location | Notes |
-|---|---|---|
-| 1 | `<user-data>/translations/` | Drop a file here to override the bundled copy |
-| 2 | `<binary>/translations/` | Shipped alongside the executable |
-| 3 | `<binary>/../translations/` | macOS app bundle |
-| 4 | Embedded in binary | Built-in fallback, always present |
-
-**User-data paths by platform:**
+To try a translation without rebuilding, compile it (`lrelease
+tracktype_<code>.ts`) and put the resulting `tracktype_<code>.qm` in the
+user-data folder below; it takes precedence over the built-in one the next
+time that language is selected.
 
 | Platform | Path |
 |---|---|
@@ -136,16 +129,10 @@ switch (first match wins):
 | Windows | `%LOCALAPPDATA%\TrackType\TrackType\translations\` |
 | Linux | `~/.local/share/TrackType/translations/` |
 
-Place a file named `tracktype_<code>.ts` (e.g. `tracktype_fr.ts`) in that
-directory; the app picks it up the next time that language is selected — no
-restart or rebuild needed. A compiled `.qm` file of the same stem also works and
-loads slightly faster.
-
 ### Adding a new language
 
 1. Create `translations/tracktype_<code>.ts` following the format of an existing file.
-   CMake picks it up: it is embedded in the binary and, when LinguistTools are
-   available, compiled to a `.qm` file.
+   CMake picks it up, compiles it and embeds it in the binary.
 2. Add the code and the language's own name for itself to `Languages::ui()` in
    `languages.cpp`; that list fills the language picker in Settings.
 
@@ -160,7 +147,7 @@ TrackType/
 ├── resources.qrc         — Embedded icons and sounds (translations: CMakeLists.txt)
 ├── icons/                — SVG toolbar icons
 ├── sounds/               — Audio cues
-├── translations/         — Qt Linguist .ts sources + runtime .ts parser
+├── translations/         — Qt Linguist .ts sources (compiled and embedded by CMake)
 ├── installer/            — Windows (WiX), Linux (.desktop, deb) packaging
 ├── main.cpp              — Entry point
 ├── mainwindow.h/cpp      — Floating toolbar UI
@@ -181,6 +168,7 @@ TrackType/
 ├── utterancesegmenter.h/cpp — Splits the audio stream into utterances; paces previews
 ├── appsettings.h/cpp     — AppSettings: every preference, its default, and its saved key
 ├── languages.h/cpp       — The UI and speech languages the settings offer
+├── uitranslator.h/cpp    — Loads the UI translation (.qm) for a language
 └── tests/                — Unit tests (ctest)
 ```
 

@@ -5,7 +5,7 @@
 #include <QSystemTrayIcon>
 #include "appsettings.h"
 #include "mainwindow.h"
-#include "translations/tsparser.h"
+#include "uitranslator.h"
 
 int main(int argc, char* argv[])
 {
@@ -35,7 +35,7 @@ int main(int argc, char* argv[])
     // Install translator for the saved language before any UI is created.
     // The pointer is passed to MainWindow so it can remove it when the user
     // switches languages (e.g. back to English); MainWindow takes ownership.
-    QTranslator* startupTranslator = loadBestTranslator(settings.language, &app);
+    QTranslator* startupTranslator = loadUiTranslator(settings.language, &app);
     if (startupTranslator)
         app.installTranslator(startupTranslator);
 

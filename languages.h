@@ -18,8 +18,8 @@ namespace Languages {
 inline constexpr char kSourceUiLanguage[] = "en";
 
 // Languages the UI can be shown in: English, then one for each
-// translations/tracktype_<code>.ts.  CMake embeds every .ts file in that
-// folder; tst_languages checks that this list and the files match.
+// translations/tracktype_<code>.ts.  CMake compiles and embeds every .ts file
+// in that folder; tst_languages checks that this list and the files match.
 const QList<Language>& ui();
 
 // Languages speech recognition can be fixed to (whisper codes).  The settings

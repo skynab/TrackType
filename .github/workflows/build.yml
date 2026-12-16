@@ -28,6 +28,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y \
             qt6-base-dev \
+            qt6-tools-dev \
+            qt6-l10n-tools \
             qt6-qpa-plugins \
             libqt6svg6-dev \
             qt6-multimedia-dev \
@@ -132,6 +134,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y \
             qt6-base-dev \
+            qt6-tools-dev \
+            qt6-l10n-tools \
             libqt6svg6-dev \
             qt6-multimedia-dev \
             libgl1-mesa-dev \

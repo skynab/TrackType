@@ -3,7 +3,7 @@
 #include "languages.h"
 #include "modelmanager.h"
 #include "theme.h"
-#include "translations/tsparser.h"
+#include "uitranslator.h"
 #include <QApplication>
 #include <QEvent>
 #include <QFrame>
@@ -196,7 +196,7 @@ void SettingsDialog::applyLanguagePreview(const QString& lang)
     }
 
     if (lang != Languages::kSourceUiLanguage) {
-        m_previewTranslator = loadBestTranslator(lang, this);
+        m_previewTranslator = loadUiTranslator(lang, this);
         if (m_previewTranslator)
             qApp->installTranslator(m_previewTranslator);
     }
@@ -271,6 +271,9 @@ void SettingsDialog::retranslateUi()
     m_lblSttModel->setText(tr("Speech model:"));
     m_lblSttLanguage->setText(tr("Speech language:"));
     m_cmbSttLanguage->setItemText(0, tr("Auto-detect"));
+    for (int i = 0; i < m_cmbSttModel->count(); ++i)
+        m_cmbSttModel->setItemText(i, ModelManager::displayLabel(
+            ModelManager::modelInfo(m_cmbSttModel->itemData(i).toString())));
     m_lblInjectMode->setText(tr("Type text by:"));
     m_cmbInjectMode->setItemText(0, tr("Simulated keystrokes"));
     m_cmbInjectMode->setItemText(1, tr("Clipboard paste"));
@@ -410,7 +413,7 @@ void SettingsDialog::buildUi()
     m_cmbSttModel->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_cmbSttModel->setMinimumWidth(130);
     for (const ModelInfo& mi : ModelManager::catalog())
-        m_cmbSttModel->addItem(mi.label, mi.name);
+        m_cmbSttModel->addItem(ModelManager::displayLabel(mi), mi.name);
 
     // Speech recognition language.  Only meaningful for multilingual models, so
     // it is disabled (forced to English) when an English-only model is selected.

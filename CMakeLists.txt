@@ -9,8 +9,8 @@ set(CMAKE_AUTOUIC ON)
 
 # ── Qt ────────────────────────────────────────────────────────────────────────
 # Qt 6 only: audio capture needs QAudioSource / QMediaDevices (Qt 6.2+).
-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg Multimedia Network)
-find_package(Qt6 OPTIONAL_COMPONENTS LinguistTools QUIET)
+# LinguistTools: lrelease compiles the UI translations (see Translations below).
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg Multimedia Network LinguistTools)
 message(STATUS "TrackType: building with Qt6 ${Qt6_VERSION}")
 
 # ── whisper.cpp (vendored, third_party/whisper) ───────────────────────────────
@@ -111,7 +111,7 @@ set(SOURCES
     settingsdialog.cpp
     edgedock.cpp
     levelmeter.cpp
-    translations/tsparser.cpp
+    uitranslator.cpp
     resources.qrc
 )
 
@@ -119,6 +119,7 @@ set(HEADERS
     mainwindow.h
     textinjector.h
     globalhotkey.h
+    uitranslator.h
     transcriptpreview.h
     settingsdialog.h
     launchonstartup.h
@@ -240,34 +241,13 @@ endif()
 file(GLOB TS_FILES CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" translations/tracktype_*.ts)
 
-# Embedded as :/translations/tracktype_<code>.ts and parsed at runtime by
-# TsTranslator — no lrelease required for the build.
-qt_add_resources(TrackType "translations"
-    PREFIX "/translations"
-    BASE   "translations"
-    FILES  ${TS_FILES}
+# Compiled by lrelease and embedded as :/translations/tracktype_<code>.qm
+# (loadUiTranslator, uitranslator.cpp).
+qt_add_translations(TrackType
+    TS_FILES         ${TS_FILES}
+    RESOURCE_PREFIX  "/translations"
+    LRELEASE_OPTIONS -silent
 )
-# If LinguistTools ARE available, also compile .qm files for faster startup.
-if(Qt6LinguistTools_FOUND)
-    qt_add_lrelease(TrackType
-        TS_FILES ${TS_FILES}
-        QM_FILES_OUTPUT_VARIABLE QM_FILES
-    )
-
-    add_custom_command(TARGET TrackType POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:TrackType>/translations"
-        VERBATIM
-    )
-    foreach(QM_FILE IN LISTS QM_FILES)
-        add_custom_command(TARGET TrackType POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${QM_FILE}" "$<TARGET_FILE_DIR:TrackType>/translations/"
-            VERBATIM
-        )
-    endforeach()
-    install(FILES ${QM_FILES} DESTINATION bin/translations)
-endif()
 
 # ── Packaging: Debian/Ubuntu .deb ─────────────────────────────────────────────
 # The .deb installs to /usr and pulls in the on-screen keyboard via Recommends.
