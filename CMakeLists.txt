@@ -84,6 +84,7 @@ set(CMAKE_AUTORCC ON)
 add_library(tracktype_core STATIC
     src/core/appsettings.cpp         src/core/appsettings.h
     src/core/dictationcontroller.cpp src/core/dictationcontroller.h
+    src/core/keystrokes.cpp          src/core/keystrokes.h
     src/core/languagepolicy.cpp      src/core/languagepolicy.h
     src/core/languages.cpp           src/core/languages.h
     src/core/modelmanager.cpp        src/core/modelmanager.h

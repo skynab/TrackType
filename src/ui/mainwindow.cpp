@@ -133,7 +133,10 @@ void MainWindow::updateDictationUi()
         // Safe: the button drives dictation through clicked(), which
         // setChecked() does not emit.
         m_dictateBtn->setChecked(dictating);
-        m_dictateBtn->setToolTip(!ready     ? tr("Loading speech model…")
+        const bool noModel = m_modelDownloadFailed
+            || (m_dictation && m_dictation->status() == DictationController::Status::NoModel);
+        m_dictateBtn->setToolTip(!ready     ? (noModel ? tr("No speech model")
+                                                       : tr("Loading speech model…"))
                                  : dictating ? tr("Stop dictation")
                                              : tr("Start dictation"));
     }
@@ -340,6 +343,8 @@ void MainWindow::initStt()
 // choice is dropped.
 void MainWindow::ensureModelThenStart()
 {
+    m_modelDownloadFailed = false;
+    updateDictationUi();
     m_models->provision(ModelManager::modelInfo(m_settings.sttModel));
 }
 
@@ -368,6 +373,8 @@ void MainWindow::initModels()
     });
     connect(m_models, &ModelProvisioner::failed, this, [this](const QString& error){
         closeDownloadDialog();
+        m_modelDownloadFailed = true;
+        updateDictationUi();
         setSttStatus(SttState::Error, tr("No speech model"));
         QMessageBox::warning(this, tr("TrackType"),
             tr("Could not download the speech recognition model:\n%1\n\n"
@@ -439,6 +446,8 @@ void MainWindow::onDictationStatus(DictationController::Status status)
     switch (status) {
     case Status::Unavailable:
         break;   // ensureModelThenStart() shows the loading/downloading status
+    case Status::NoModel:
+        break;   // errorOccurred(), right after this, shows why
     case Status::Ready:        setSttStatus(SttState::Idle,         tr("Ready to dictate"));     break;
     case Status::Listening:    setSttStatus(SttState::Listening,    tr("Listening"));            break;
     case Status::Transcribing: setSttStatus(SttState::Transcribing, tr("Transcribing…"));        break;

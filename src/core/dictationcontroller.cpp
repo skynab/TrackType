@@ -1,10 +1,16 @@
 #include "dictationcontroller.h"
 
+#include "keystrokes.h"
 #include "pcmsource.h"
 #include "sttengine.h"
 #include "textsink.h"
 
+#include <QLoggingCategory>
 #include <QTimer>
+
+// What the user dictated is private: it is logged only when asked for, e.g.
+// QT_LOGGING_RULES="tracktype.transcript.info=true".
+Q_LOGGING_CATEGORY(lcTranscript, "tracktype.transcript", QtWarningMsg)
 
 DictationController::DictationController(PcmSource* source, SttEngine* engine,
                                          TextSink* sink, QObject* parent)
@@ -21,6 +27,7 @@ DictationController::DictationController(PcmSource* source, SttEngine* engine,
     connect(m_source, &PcmSource::captureError, this, &DictationController::onCaptureError);
 
     connect(m_engine, &SttEngine::modelLoaded,       this, &DictationController::onModelLoaded);
+    connect(m_engine, &SttEngine::modelLoadFailed,   this, &DictationController::onModelLoadFailed);
     connect(m_engine, &SttEngine::partialTranscript, this, &DictationController::onPartial);
     connect(m_engine, &SttEngine::finalTranscript,   this, &DictationController::onFinal);
     connect(m_engine, &SttEngine::errorOccurred, this, [this](const QString& msg){
@@ -109,6 +116,17 @@ void DictationController::onModelLoaded()
         setStatus(Status::Ready);
 }
 
+void DictationController::onModelLoadFailed(const QString& message)
+{
+    qWarning("TrackType STT: %s", qUtf8Printable(message));
+    if (m_dictating)
+        endSession();
+    m_modelReady = false;
+    setStatus(Status::NoModel);
+    // After the status, so the error is what the user is left looking at.
+    emit errorOccurred(message);
+}
+
 void DictationController::onCaptureError(const QString& message)
 {
     qWarning("TrackType audio error: %s", qUtf8Printable(message));
@@ -122,7 +140,7 @@ void DictationController::onCaptureError(const QString& message)
 
 void DictationController::onPartial(const QString& raw)
 {
-    qInfo("TrackType STT (partial) > %s", qUtf8Printable(raw));
+    qCInfo(lcTranscript, "partial > %s", qUtf8Printable(raw));
     if (!m_dictating)
         return;   // one already on its way when the session ended
 
@@ -139,12 +157,12 @@ void DictationController::onPartial(const QString& raw)
     if (m_pendingPartialLen > 0)
         m_sink->sendBackspaces(m_pendingPartialLen);
     m_sink->typeText(shown);
-    m_pendingPartialLen = int(shown.size());
+    m_pendingPartialLen = Keystrokes::count(shown);
 }
 
 void DictationController::onFinal(const QString& raw)
 {
-    qInfo("TrackType STT > %s", qUtf8Printable(raw));
+    qCInfo(lcTranscript, "final > %s", qUtf8Printable(raw));
     emit previewChanged(QString());   // committed → drop the preview
 
     // Retract any live partial before committing the finalized text.
@@ -164,7 +182,7 @@ void DictationController::onFinal(const QString& raw)
         m_sink->moveCursorLeft(r.cursorBack);
     // Undo removes the inserted text; skip it for caret-repositioned commands
     // (e.g. brackets) where a plain backspace count would be wrong.
-    setLastInjected(r.cursorBack == 0 ? int(r.text.size()) : 0);
+    setLastInjected(r.cursorBack == 0 ? Keystrokes::count(r.text) : 0);
 
     // The last utterance of a session arrives just after the user stopped
     // (the engine flushes it on stop); leave the Ready/error status alone then.

@@ -11,6 +11,7 @@ private slots:
     void builtinCommands();
     void commandIsCaseAndPunctuationInsensitive();
     void bracketsPlaceCursor();
+    void cursorBackCountsUserVisibleCharacters();
     void dictationPassesThrough();
     void customCommandsOverride();
 };
@@ -36,6 +37,17 @@ void TranscriptProcessorTest::bracketsPlaceCursor()
     const TranscriptProcessor::Result r = p.processFinal("brackets");
     QCOMPARE(r.text, QStringLiteral("[]"));
     QCOMPARE(r.cursorBack, 1);   // caret moves left once → between the brackets
+}
+
+void TranscriptProcessorTest::cursorBackCountsUserVisibleCharacters()
+{
+    // An emoji after the caret marker is one Left-arrow press, not two.
+    TranscriptProcessor p;
+    QMap<QString, QString> cmds;
+    cmds.insert("wrap", QStringLiteral("(") + TranscriptProcessor::CursorMark
+                        + QStringLiteral(")") + QString::fromUtf8("\xF0\x9F\x98\x80"));
+    p.setCommands(cmds);
+    QCOMPARE(p.processFinal("wrap").cursorBack, 2);
 }
 
 void TranscriptProcessorTest::dictationPassesThrough()

@@ -13,8 +13,9 @@ public:
 
     // Insert `text` at the caret.
     virtual void typeText(const QString& text) = 0;
-    // Delete the `count` characters before the caret (Backspace).
+    // Press Backspace `count` times: deletes that many user-visible
+    // characters before the caret (see Keystrokes::count).
     virtual void sendBackspaces(int count) = 0;
-    // Move the caret `count` characters left.
+    // Press Left-arrow `count` times.
     virtual void moveCursorLeft(int count) = 0;
 };

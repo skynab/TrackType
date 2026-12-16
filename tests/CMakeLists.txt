@@ -17,6 +17,7 @@ endfunction()
 # ── Fast, headless tests (Qt Core only; no whisper) ───────────────────────────
 tracktype_test(AppSettings         tst_appsettings.cpp         tracktype_core)  # QSettings keys, defaults, round trip
 tracktype_test(DictationController tst_dictationcontroller.cpp tracktype_core)  # the session: typing, retracting, undo, pause
+tracktype_test(Keystrokes          tst_keystrokes.cpp          tracktype_core)  # Backspace counts and key-event chunks by grapheme
 tracktype_test(LanguagePolicy      tst_languagepolicy.cpp      tracktype_core)  # per-session language lock for auto-detect
 tracktype_test(Languages           tst_languages.cpp           tracktype_core)  # language tables; UI list = translation files
 tracktype_test(NonSpeechFilter     tst_nonspeechfilter.cpp     tracktype_core)  # drops whisper's captions for non-speech sounds

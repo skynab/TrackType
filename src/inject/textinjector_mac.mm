@@ -3,6 +3,8 @@
 // Privacy & Security → Accessibility).
 #include "textinjector.h"
 
+#include "keystrokes.h"
+
 #include <QString>
 
 #import <CoreGraphics/CoreGraphics.h>
@@ -15,6 +17,9 @@ constexpr CGKeyCode kVkV         = 9;     // kVK_ANSI_V
 constexpr CGKeyCode kVkBackspace = 51;    // kVK_Delete
 constexpr CGKeyCode kVkLeftArrow = 123;   // kVK_LeftArrow
 
+// The most UTF-16 units of a key event's Unicode string that receivers take.
+constexpr int kMaxUnitsPerEvent = 20;
+
 } // namespace
 
 // CoreGraphics needs nothing kept open.
@@ -23,24 +28,26 @@ void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete b
 
 void TextInjector::injectUnicode(const QString& text)
 {
-    if (text.isEmpty()) return;
+    // A key event carrying a Unicode string inserts the whole string,
+    // independent of the keyboard layout.  But receivers read at most 20 UTF-16
+    // units from one event and drop the rest, so longer text goes out as
+    // several events, cut only between characters.
+    for (const QString& piece : Keystrokes::chunks(text, kMaxUnitsPerEvent)) {
+        const std::u16string s = piece.toStdU16String();
+        const UniChar* chars   = reinterpret_cast<const UniChar*>(s.data());
+        const UniCharCount len = static_cast<UniCharCount>(s.size());
 
-    const std::u16string s = text.toStdU16String();
-    const UniChar* chars   = reinterpret_cast<const UniChar*>(s.data());
-    const UniCharCount len = static_cast<UniCharCount>(s.size());
-
-    // A key event carrying the Unicode string inserts the whole string,
-    // independent of the keyboard layout.
-    CGEventRef down = CGEventCreateKeyboardEvent(nullptr, 0, true);
-    CGEventRef up   = CGEventCreateKeyboardEvent(nullptr, 0, false);
-    if (down && up) {
-        CGEventKeyboardSetUnicodeString(down, len, chars);
-        CGEventKeyboardSetUnicodeString(up,   len, chars);
-        CGEventPost(kCGHIDEventTap, down);
-        CGEventPost(kCGHIDEventTap, up);
+        CGEventRef down = CGEventCreateKeyboardEvent(nullptr, 0, true);
+        CGEventRef up   = CGEventCreateKeyboardEvent(nullptr, 0, false);
+        if (down && up) {
+            CGEventKeyboardSetUnicodeString(down, len, chars);
+            CGEventKeyboardSetUnicodeString(up,   len, chars);
+            CGEventPost(kCGHIDEventTap, down);
+            CGEventPost(kCGHIDEventTap, up);
+        }
+        if (down) CFRelease(down);
+        if (up)   CFRelease(up);
     }
-    if (down) CFRelease(down);
-    if (up)   CFRelease(up);
 }
 
 void TextInjector::tapKey(Key key, int count)

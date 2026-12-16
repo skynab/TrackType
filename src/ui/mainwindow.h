@@ -121,6 +121,7 @@ private:
     DictationController* m_dictation = nullptr;  // the session: audio → STT → text
     ModelProvisioner* m_models     = nullptr;  // finds or downloads the model file
     QPointer<QProgressDialog> m_downloadDialog;
+    bool              m_modelDownloadFailed = false;   // the last download failed
     GlobalHotkey*     m_hotkey     = nullptr;
     TranscriptPreview* m_preview   = nullptr;
     QSystemTrayIcon*  m_tray       = nullptr;

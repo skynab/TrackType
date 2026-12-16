@@ -66,7 +66,9 @@ public:
     }
 
 public slots:
-    void loadModel(const QString& modelPath)
+    // `generation` identifies the request; it comes back with the outcome so
+    // the engine can ignore a load that a newer one superseded.
+    void loadModel(const QString& modelPath, int generation)
     {
         if (m_ctx) {
             whisper_free(m_ctx);
@@ -82,9 +84,10 @@ public slots:
             modelPath.toUtf8().constData(), cparams);
 
         if (m_ctx)
-            emit modelLoaded();
+            emit modelLoaded(generation);
         else
-            emit errorOccurred(tr("Failed to load speech model: %1").arg(modelPath));
+            emit modelLoadFailed(generation,
+                                 tr("Failed to load speech model: %1").arg(modelPath));
     }
 
     void setLanguage(const QString& lang)
@@ -123,7 +126,8 @@ public slots:
     }
 
 signals:
-    void modelLoaded();
+    void modelLoaded(int generation);
+    void modelLoadFailed(int generation, const QString& message);
     void errorOccurred(const QString& message);
     void partialTranscript(const QString& text);
     void finalTranscript(const QString& text);
@@ -297,9 +301,20 @@ WhisperSttEngine::WhisperSttEngine(QObject* parent)
 
     // Engine → worker calls go through onWorker(), above.
     // Worker → engine: update state and re-emit on the owning thread.
-    connect(m_worker, &WhisperWorker::modelLoaded, this, [this]{
+    // A load's outcome counts only if no newer loadModel() came after it: the
+    // worker answers every request in turn, so an older model can report in
+    // after a newer one was asked for.
+    connect(m_worker, &WhisperWorker::modelLoaded, this, [this](int generation){
+        if (generation != m_loadGeneration)
+            return;
         m_modelLoaded.store(true);
         emit modelLoaded();
+    });
+    connect(m_worker, &WhisperWorker::modelLoadFailed,
+            this, [this](int generation, const QString& message){
+        if (generation != m_loadGeneration)
+            return;
+        emit modelLoadFailed(message);
     });
     connect(m_worker, &WhisperWorker::errorOccurred,
             this, &WhisperSttEngine::errorOccurred);
@@ -329,7 +344,10 @@ WhisperSttEngine::~WhisperSttEngine()
 void WhisperSttEngine::loadModel(const QString& modelPath)
 {
     m_modelLoaded.store(false);
-    onWorker(m_worker, [w = m_worker, modelPath] { w->loadModel(modelPath); });
+    const int generation = ++m_loadGeneration;
+    onWorker(m_worker, [w = m_worker, modelPath, generation] {
+        w->loadModel(modelPath, generation);
+    });
 }
 
 void WhisperSttEngine::setLanguage(const QString& lang)

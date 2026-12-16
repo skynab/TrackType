@@ -68,10 +68,16 @@ public:
         ops << QStringLiteral("type:") + t;
         text += t;
     }
+    // Like a real editor, Backspace deletes a whole user-visible character
+    // (grapheme cluster), not one UTF-16 code unit.
     void sendBackspaces(int n) override
     {
         ops << QStringLiteral("bs:%1").arg(n);
-        text.chop(n);
+        QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
+        finder.toEnd();
+        for (int i = 0; i < n && finder.position() > 0; ++i)
+            finder.toPreviousBoundary();
+        text.truncate(qMax<qsizetype>(finder.position(), 0));
     }
     void moveCursorLeft(int n) override { ops << QStringLiteral("left:%1").arg(n); }
 };
@@ -103,7 +109,10 @@ private slots:
     void finalFlushedAfterPausedStopIsNotTyped();
     void latePartialAfterStopIsIgnored();
     void injectingFallsBackToListening();
+    void undoCountsUserVisibleCharacters();
+    void livePartialRetractedByUserVisibleCharacters();
     void loadModelEndsSession();
+    void modelLoadFailureIsReported();
     void engineErrorIsForwarded();
 
 private:
@@ -374,6 +383,33 @@ void DictationControllerTest::injectingFallsBackToListening()
     QTRY_COMPARE(m_ctl->status(), Status::Listening);
 }
 
+// An emoji is two QChars but one Backspace: undo must not eat the text before it.
+void DictationControllerTest::undoCountsUserVisibleCharacters()
+{
+    const QString grin = QString::fromUtf8("\xF0\x9F\x98\x80");   // U+1F600
+    makeReady();
+    m_ctl->start();
+    emit m_engine->finalTranscript(QStringLiteral("keep"));
+    emit m_engine->finalTranscript(QStringLiteral("ok ") + grin);
+    QCOMPARE(m_sink->text, QStringLiteral("Keep ok ") + grin);
+
+    m_ctl->undoLastInjection();
+    QCOMPARE(m_sink->ops.last(), QStringLiteral("bs:5"));   // " ok " + emoji
+    QCOMPARE(m_sink->text, QStringLiteral("Keep"));
+}
+
+void DictationControllerTest::livePartialRetractedByUserVisibleCharacters()
+{
+    const QString grin = QString::fromUtf8("\xF0\x9F\x98\x80");
+    makeReady();
+    m_ctl->setInjectPartials(true);
+    m_ctl->start();
+    emit m_engine->partialTranscript(grin + grin);
+    emit m_engine->finalTranscript(QStringLiteral("done"));
+    QVERIFY(m_sink->ops.contains(QStringLiteral("bs:2")));
+    QCOMPARE(m_sink->text, QStringLiteral("Done"));
+}
+
 void DictationControllerTest::loadModelEndsSession()
 {
     makeReady();
@@ -394,12 +430,39 @@ void DictationControllerTest::loadModelEndsSession()
     QCOMPARE(m_ctl->status(), Status::Ready);
 }
 
+void DictationControllerTest::modelLoadFailureIsReported()
+{
+    QList<QString> order;   // status changes and errors, in the order emitted
+    connect(m_ctl, &DictationController::statusChanged, m_ctl,
+            [&](Status s){ order << QString::fromLatin1(QMetaEnum::fromType<Status>().valueToKey(int(s))); });
+    connect(m_ctl, &DictationController::errorOccurred, m_ctl,
+            [&](const QString& msg){ order << msg; });
+
+    m_ctl->loadModel(QStringLiteral("broken.bin"));
+    emit m_engine->modelLoadFailed(QStringLiteral("Failed to load speech model: broken.bin"));
+    QCOMPARE(m_ctl->status(), Status::NoModel);
+    QVERIFY(!m_ctl->isReady());
+    // The error comes last, so it is what the user is left looking at.
+    QCOMPARE(order, (QList<QString>{QStringLiteral("Unavailable"), QStringLiteral("NoModel"),
+                                   QStringLiteral("Failed to load speech model: broken.bin")}));
+
+    m_ctl->start();
+    QVERIFY(!m_ctl->isDictating());
+
+    // Another model can still be loaded afterwards.
+    m_ctl->loadModel(QStringLiteral("model.bin"));
+    QCOMPARE(m_ctl->status(), Status::Unavailable);
+    m_engine->finishLoading();
+    QCOMPARE(m_ctl->status(), Status::Ready);
+}
+
 void DictationControllerTest::engineErrorIsForwarded()
 {
+    makeReady();
     QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
-    emit m_engine->errorOccurred(QStringLiteral("Failed to load speech model: x"));
+    emit m_engine->errorOccurred(QStringLiteral("Speech recognition failed."));
     QCOMPARE(errors.count(), 1);
-    QCOMPARE(m_ctl->status(), Status::Unavailable);
+    QCOMPARE(m_ctl->status(), Status::Ready);   // recognition errors keep the model
 }
 
 QTEST_GUILESS_MAIN(DictationControllerTest)

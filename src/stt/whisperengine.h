@@ -70,5 +70,6 @@ private:
     std::atomic<qint64>  m_queuedBytes{0};    // read by the worker too
     std::atomic<qint64>  m_droppedBytes{0};
     bool                 m_warnedDropThisSession = false;
+    int                  m_loadGeneration = 0;   // the latest loadModel() request
     WhisperDecodeOptions m_decode;
 };

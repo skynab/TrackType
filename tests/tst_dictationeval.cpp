@@ -202,6 +202,8 @@ void DictationEval::evaluateClips()
             [&](const QString& t){ finals << t; });
     connect(&engine, &SttEngine::errorOccurred, &engine,
             [&](const QString& m){ errors << m; });
+    connect(&engine, &SttEngine::modelLoadFailed, &engine,
+            [&](const QString& m){ errors << m; });
 
     engine.setLanguage(lang);
     WhisperDecodeOptions decode = engine.decodeOptions();

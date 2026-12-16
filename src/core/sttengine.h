@@ -33,8 +33,10 @@ public:
     // ── Model lifecycle ───────────────────────────────────────
     // Begin loading the recognition model from `modelPath` (a file or directory;
     // interpretation is backend-specific).  Loading may be asynchronous: the
-    // outcome is reported via modelLoaded() on success or errorOccurred() on
-    // failure.  Calling start() before the model is ready is an error.
+    // outcome is reported via modelLoaded() on success or modelLoadFailed() on
+    // failure.  A later loadModel() supersedes an earlier one still loading,
+    // whose outcome is then never reported: only the latest request is
+    // answered.  Calling start() before the model is ready is an error.
     virtual void loadModel(const QString& modelPath) = 0;
 
     // True once a model is loaded and the engine is ready to recognize.
@@ -72,11 +74,14 @@ signals:
     // loadModel() completed successfully; the engine is now ready.
     void modelLoaded();
 
+    // loadModel() failed; no model is loaded.  `message` is human-readable.
+    void modelLoadFailed(const QString& message);
+
     // Recognition-session state transitions.
     void started();
     void stopped();
 
-    // A recoverable or fatal problem.  `message` is human-readable so the UI can
-    // surface it directly (e.g. model file missing, backend init failed).
+    // A problem while recognizing.  `message` is human-readable so the UI can
+    // surface it directly.  (Model loading reports through modelLoadFailed().)
     void errorOccurred(const QString& message);
 };

@@ -32,6 +32,7 @@ public:
     // What the session is doing, for the toolbar's status dot and the tray.
     enum class Status {
         Unavailable,    // no speech model loaded (yet): cannot start
+        NoModel,        // the model failed to load: cannot start until one does
         Ready,          // model loaded, not dictating
         Listening,      // dictating, waiting for speech
         Transcribing,   // dictating, an utterance is being recognized
@@ -57,7 +58,7 @@ public:
 
     // Load (or switch to) the speech model at `path`.  A running session is
     // stopped first; status() is Unavailable until the engine reports the model
-    // loaded.
+    // loaded, or NoModel (with errorOccurred()) if it could not be.
     void loadModel(const QString& path);
 
 public slots:
@@ -84,6 +85,7 @@ signals:
 
 private:
     void onModelLoaded();
+    void onModelLoadFailed(const QString& message);
     void onCaptureError(const QString& message);
     void onPartial(const QString& raw);
     void onFinal(const QString& raw);
@@ -103,7 +105,8 @@ private:
     bool   m_dictating      = false;
     bool   m_paused         = false;
     bool   m_injectPartials = false;
-    int    m_pendingPartialLen = 0;    // chars of the live partial on screen
-    int    m_lastInjectedLen   = 0;    // chars of the last committed final
+    // In Backspace presses (Keystrokes::count), not QChars.
+    int    m_pendingPartialLen = 0;    // the live partial on screen
+    int    m_lastInjectedLen   = 0;    // the last committed final
     Status m_status = Status::Unavailable;
 };

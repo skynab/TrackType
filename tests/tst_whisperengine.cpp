@@ -17,13 +17,15 @@
 //   TRACKTYPE_TEST_MODEL — path to a ggml model (e.g. ggml-tiny.en.bin)
 //   TRACKTYPE_TEST_WAV   — path to a 16 kHz mono 16-bit PCM WAV (falls back to
 //                          <fixtures>/jfk.wav if that file is present)
-// When neither is available (typical local dev) the tests are skipped.
+// When neither is available (typical local dev) those tests are skipped; the
+// ones that need no model still run.
 class WhisperEngineTest : public QObject
 {
     Q_OBJECT
 
 private slots:
     void initTestCase();
+    void supersededLoadIsNotReported();
     void recognizesSpeechFromWav();
     void stopFlushesOpenUtterance();
     void burstOfSmallBuffersIsNotDropped();
@@ -33,20 +35,29 @@ private:
     bool loadModel(WhisperSttEngine& engine);
 
     QString    m_model;
-    QByteArray m_pcm;   // the fixture's speech, mono / 16 kHz / s16
+    QByteArray m_pcm;        // the fixture's speech, mono / 16 kHz / s16
+    QString    m_skipReason; // why the model tests skip; empty when they run
 };
+
+// At the top of each test that needs the model and the WAV.
+#define REQUIRE_MODEL() \
+    do { if (!m_skipReason.isEmpty()) QSKIP(qPrintable(m_skipReason)); } while (0)
 
 void WhisperEngineTest::initTestCase()
 {
     m_model = qEnvironmentVariable("TRACKTYPE_TEST_MODEL");
-    if (m_model.isEmpty() || !QFile::exists(m_model))
-        QSKIP("TRACKTYPE_TEST_MODEL not set/found — skipping whisper integration test.");
+    if (m_model.isEmpty() || !QFile::exists(m_model)) {
+        m_skipReason = QStringLiteral("TRACKTYPE_TEST_MODEL not set/found — skipping whisper integration test.");
+        return;
+    }
 
     QString wav = qEnvironmentVariable("TRACKTYPE_TEST_WAV");
     if (wav.isEmpty())
         wav = QStringLiteral(TT_FIXTURE_DIR "/jfk.wav");
-    if (wav.isEmpty() || !QFile::exists(wav))
-        QSKIP("No speech WAV available — skipping whisper integration test.");
+    if (wav.isEmpty() || !QFile::exists(wav)) {
+        m_skipReason = QStringLiteral("No speech WAV available — skipping whisper integration test.");
+        return;
+    }
 
     const TestWav fixture = TestWav::read(wav);
     QVERIFY2(fixture.ok(), qPrintable(QStringLiteral("could not read WAV fixture: %1")
@@ -58,11 +69,29 @@ void WhisperEngineTest::initTestCase()
     QVERIFY2(!m_pcm.isEmpty(), "WAV fixture has no audio");
 }
 
+// Two loads in a row: only the second is answered, even though the worker
+// finishes the first one too.  Missing files fail fast, so no model is needed.
+void WhisperEngineTest::supersededLoadIsNotReported()
+{
+    WhisperSttEngine engine;
+    QSignalSpy failed(&engine, &SttEngine::modelLoadFailed);
+    QSignalSpy loaded(&engine, &SttEngine::modelLoaded);
+    engine.loadModel(QStringLiteral("/nonexistent/first.bin"));
+    engine.loadModel(QStringLiteral("/nonexistent/second.bin"));
+
+    QVERIFY(failed.wait(10000));
+    QTest::qWait(200);   // give a stale answer time to arrive, if it were sent
+    QCOMPARE(failed.count(), 1);
+    QVERIFY(failed.at(0).at(0).toString().contains(QStringLiteral("second.bin")));
+    QCOMPARE(loaded.count(), 0);
+    QVERIFY(!engine.isModelLoaded());
+}
+
 bool WhisperEngineTest::loadModel(WhisperSttEngine& engine)
 {
     engine.setLanguage("en");
     QSignalSpy loaded(&engine, &SttEngine::modelLoaded);
-    QSignalSpy errors(&engine, &SttEngine::errorOccurred);
+    QSignalSpy errors(&engine, &SttEngine::modelLoadFailed);
     engine.loadModel(m_model);
     [&]{
         QVERIFY2(loaded.wait(60000) || !errors.isEmpty(), "model did not load");
@@ -74,6 +103,7 @@ bool WhisperEngineTest::loadModel(WhisperSttEngine& engine)
 
 void WhisperEngineTest::recognizesSpeechFromWav()
 {
+    REQUIRE_MODEL();
     WhisperSttEngine engine;
     if (!loadModel(engine))
         return;
@@ -110,6 +140,7 @@ void WhisperEngineTest::recognizesSpeechFromWav()
 // into the next session.
 void WhisperEngineTest::stopFlushesOpenUtterance()
 {
+    REQUIRE_MODEL();
     WhisperSttEngine engine;
     if (!loadModel(engine))
         return;
@@ -148,6 +179,7 @@ void WhisperEngineTest::stopFlushesOpenUtterance()
 // small the backend's buffers are: the backlog limit is a duration.
 void WhisperEngineTest::burstOfSmallBuffersIsNotDropped()
 {
+    REQUIRE_MODEL();
     WhisperSttEngine engine;
     if (!loadModel(engine))
         return;
