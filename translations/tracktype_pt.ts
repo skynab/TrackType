@@ -8,8 +8,6 @@
     <message><source>Settings</source><translation>Configurações</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>Ocultar na bandeja (clique com botão direito no ícone para sair)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>Mouse Virtual TrackType</translation></message>
-    <message><source>Show / Hide</source><translation>Mostrar / Ocultar</translation></message>
-    <message><source>Quit TrackType</source><translation>Sair do TrackType</translation></message>
     <message><source>L Click</source><translation>Clic E</translation></message>
     <message><source>L Dbl</source><translation>Dbl E</translation></message>
     <message><source>L Drag</source><translation>Arr E</translation></message>
@@ -49,14 +47,8 @@
     <message><source>Dwell Active</source><translation>Permanência ativa</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>Ativar clique por permanência (igual ao botão Auto)</translation></message>
     <message><source>Close application</source><translation>Fechar aplicação</translation></message>
-    <message><source>Start Dictation</source><translation>Iniciar ditado</translation></message>
-    <message><source>Stop Dictation</source><translation>Parar ditado</translation></message>
     <message><source>Start dictation</source><translation>Iniciar ditado</translation></message>
     <message><source>Stop dictation</source><translation>Parar ditado</translation></message>
-    <message><source>Pause Injecting</source><translation>Pausar inserção</translation></message>
-    <message><source>Resume Injecting</source><translation>Retomar inserção</translation></message>
-    <message><source>Undo Last Injection</source><translation>Desfazer última inserção</translation></message>
-    <message><source>Settings…</source><translation>Configurações…</translation></message>
     <message><source>Ready to dictate</source><translation>Pronto para ditar</translation></message>
     <message><source>Starting speech recognition…</source><translation>Iniciando reconhecimento de fala…</translation></message>
     <message><source>Loading speech model…</source><translation>Carregando modelo de fala…</translation></message>
@@ -67,6 +59,18 @@
     <message><source>Injecting…</source><translation>Inserindo…</translation></message>
     <message><source>Listening</source><translation>Ouvindo</translation></message>
     <message><source>Paused (engine warm)</source><translation>Pausado (motor pronto)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>Mostrar / Ocultar</translation></message>
+    <message><source>Start Dictation</source><translation>Iniciar ditado</translation></message>
+    <message><source>Stop Dictation</source><translation>Parar ditado</translation></message>
+    <message><source>Pause Injecting</source><translation>Pausar inserção</translation></message>
+    <message><source>Resume Injecting</source><translation>Retomar inserção</translation></message>
+    <message><source>Undo Last Injection</source><translation>Desfazer última inserção</translation></message>
+    <message><source>Settings…</source><translation>Configurações…</translation></message>
+    <message><source>Quit TrackType</source><translation>Sair do TrackType</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

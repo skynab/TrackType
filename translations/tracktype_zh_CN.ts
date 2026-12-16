@@ -6,8 +6,6 @@
     <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>最小化到托盘（右键单击托盘图标退出）</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType 虚拟鼠标</translation></message>
-    <message><source>Show / Hide</source><translation>显示 / 隐藏</translation></message>
-    <message><source>Quit TrackType</source><translation>退出 TrackType</translation></message>
     <message><source>L Click</source><translation>点击左键</translation></message>
     <message><source>L Dbl</source><translation>双击左键</translation></message>
     <message><source>L Drag</source><translation>拖拽左键</translation></message>
@@ -44,14 +42,8 @@
     <message><source>No action</source><translation>无操作</translation></message>
     <message><source>Dwell Active</source><translation>悬停激活</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>启用悬停点击（与自动按钮相同）</translation></message>
-    <message><source>Start Dictation</source><translation>开始听写</translation></message>
-    <message><source>Stop Dictation</source><translation>停止听写</translation></message>
     <message><source>Start dictation</source><translation>开始听写</translation></message>
     <message><source>Stop dictation</source><translation>停止听写</translation></message>
-    <message><source>Pause Injecting</source><translation>暂停输入</translation></message>
-    <message><source>Resume Injecting</source><translation>继续输入</translation></message>
-    <message><source>Undo Last Injection</source><translation>撤销上次输入</translation></message>
-    <message><source>Settings…</source><translation>设置…</translation></message>
     <message><source>Settings</source><translation>设置</translation></message>
     <message><source>Ready to dictate</source><translation>准备听写</translation></message>
     <message><source>Starting speech recognition…</source><translation>正在启动语音识别…</translation></message>
@@ -63,6 +55,18 @@
     <message><source>Injecting…</source><translation>正在输入…</translation></message>
     <message><source>Listening</source><translation>正在聆听</translation></message>
     <message><source>Paused (engine warm)</source><translation>已暂停（引擎就绪）</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>显示 / 隐藏</translation></message>
+    <message><source>Start Dictation</source><translation>开始听写</translation></message>
+    <message><source>Stop Dictation</source><translation>停止听写</translation></message>
+    <message><source>Pause Injecting</source><translation>暂停输入</translation></message>
+    <message><source>Resume Injecting</source><translation>继续输入</translation></message>
+    <message><source>Undo Last Injection</source><translation>撤销上次输入</translation></message>
+    <message><source>Settings…</source><translation>设置…</translation></message>
+    <message><source>Quit TrackType</source><translation>退出 TrackType</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

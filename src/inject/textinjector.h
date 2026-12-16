@@ -25,13 +25,11 @@ class ClipboardPaste;
 class TextInjector final : public TextSink
 {
 public:
-    enum class Mode { Type, ClipboardPaste };
-
     TextInjector();
     ~TextInjector() override;   // gives back the clipboard if a paste just happened
 
-    void setMode(Mode mode) { m_mode = mode; }
-    Mode mode() const       { return m_mode; }
+    void setInjectionMode(InjectionMode mode) override { m_mode = mode; }
+    InjectionMode injectionMode() const                { return m_mode; }
 
     // Inject `text` into the focused window using the current mode.  Accepts
     // arbitrary Unicode (including non-BMP).  No-op on unsupported platforms.
@@ -60,7 +58,7 @@ private:
     struct Backend;
     struct BackendDeleter { void operator()(Backend* backend) const; };
 
-    Mode m_mode = Mode::Type;
+    InjectionMode m_mode = InjectionMode::Type;
     std::unique_ptr<Backend, BackendDeleter> m_backend;  // created at first use
     std::unique_ptr<ClipboardPaste> m_clipboard;         // created at the first paste
 };

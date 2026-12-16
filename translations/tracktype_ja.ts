@@ -6,8 +6,6 @@
     <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>トレイに隠す（右クリックで終了）</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType 仮想マウス</translation></message>
-    <message><source>Show / Hide</source><translation>表示 / 非表示</translation></message>
-    <message><source>Quit TrackType</source><translation>TrackType を終了</translation></message>
     <message><source>L Click</source><translation>左クリック</translation></message>
     <message><source>L Dbl</source><translation>左ダブル</translation></message>
     <message><source>L Drag</source><translation>左ドラッグ</translation></message>
@@ -44,14 +42,8 @@
     <message><source>No action</source><translation>何もしない</translation></message>
     <message><source>Dwell Active</source><translation>ドウェル有効</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>滞留クリックを有効にする（Autoボタンと同じ）</translation></message>
-    <message><source>Start Dictation</source><translation>ディクテーション開始</translation></message>
-    <message><source>Stop Dictation</source><translation>ディクテーション停止</translation></message>
     <message><source>Start dictation</source><translation>ディクテーション開始</translation></message>
     <message><source>Stop dictation</source><translation>ディクテーション停止</translation></message>
-    <message><source>Pause Injecting</source><translation>入力を一時停止</translation></message>
-    <message><source>Resume Injecting</source><translation>入力を再開</translation></message>
-    <message><source>Undo Last Injection</source><translation>直前の入力を取り消す</translation></message>
-    <message><source>Settings…</source><translation>設定…</translation></message>
     <message><source>Settings</source><translation>設定</translation></message>
     <message><source>Ready to dictate</source><translation>ディクテーション準備完了</translation></message>
     <message><source>Starting speech recognition…</source><translation>音声認識を開始しています…</translation></message>
@@ -63,6 +55,18 @@
     <message><source>Injecting…</source><translation>入力中…</translation></message>
     <message><source>Listening</source><translation>聞き取り中</translation></message>
     <message><source>Paused (engine warm)</source><translation>一時停止中（エンジン待機）</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>表示 / 非表示</translation></message>
+    <message><source>Start Dictation</source><translation>ディクテーション開始</translation></message>
+    <message><source>Stop Dictation</source><translation>ディクテーション停止</translation></message>
+    <message><source>Pause Injecting</source><translation>入力を一時停止</translation></message>
+    <message><source>Resume Injecting</source><translation>入力を再開</translation></message>
+    <message><source>Undo Last Injection</source><translation>直前の入力を取り消す</translation></message>
+    <message><source>Settings…</source><translation>設定…</translation></message>
+    <message><source>Quit TrackType</source><translation>TrackType を終了</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

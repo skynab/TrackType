@@ -23,6 +23,12 @@ private slots:
     void windowPositionRoundTripsAndClears();
     void windowStateLeavesPreferencesAlone();
     void storeIsTheFileExistingInstallsUse();
+    void normalizedDefaultsAreUnchanged();
+    void normalizedClampsOpacity();
+    void normalizedFixesUnknownModelAndLanguages();
+    void normalizedEnglishOnlyModelDecodesEnglish();
+    void normalizedPartialsOnlyWhenTyping();
+    void normalizedEdgeHideOnlyWhenLocked();
 
 private:
     QString storePath() const { return m_path; }
@@ -239,6 +245,69 @@ void AppSettingsTest::storeIsTheFileExistingInstallsUse()
     QVERIFY2(store->fileName().endsWith(QLatin1String("/com.tracktype.TrackType.plist")),
              qPrintable(store->fileName()));
 #endif
+}
+
+void AppSettingsTest::normalizedDefaultsAreUnchanged()
+{
+    const AppSettings defaults;
+    compareAll(defaults.normalized(), defaults);
+    QCOMPARE(defaults.normalized().language, defaults.language);
+}
+
+void AppSettingsTest::normalizedClampsOpacity()
+{
+    AppSettings s;
+    s.windowOpacity = 0.0;   // e.g. a hand-edited file
+    QCOMPARE(s.normalized().windowOpacity, AppSettings::kMinOpacity);
+    s.windowOpacity = 3.0;
+    QCOMPARE(s.normalized().windowOpacity, 1.0);
+    s.windowOpacity = 0.5;
+    QCOMPARE(s.normalized().windowOpacity, 0.5);
+}
+
+void AppSettingsTest::normalizedFixesUnknownModelAndLanguages()
+{
+    AppSettings s;
+    s.sttModel = "ggml-gone.bin";
+    s.language = "xx";
+    QCOMPARE(s.normalized().sttModel, ModelManager::defaultModelName());
+    QCOMPARE(s.normalized().language, QStringLiteral("en"));
+
+    s.sttModel    = "ggml-base.bin";   // multilingual
+    s.sttLanguage = "not-a-language";
+    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("en"));
+    s.sttLanguage = "auto";
+    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("auto"));
+    s.sttLanguage = "fr";
+    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("fr"));
+    s.language = "fr";
+    QCOMPARE(s.normalized().language, QStringLiteral("fr"));
+}
+
+void AppSettingsTest::normalizedEnglishOnlyModelDecodesEnglish()
+{
+    AppSettings s;
+    s.sttModel    = "ggml-small.en.bin";
+    s.sttLanguage = "fr";
+    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("en"));
+}
+
+void AppSettingsTest::normalizedPartialsOnlyWhenTyping()
+{
+    AppSettings s;
+    s.injectPartials = true;
+    QCOMPARE(s.normalized().injectPartials, true);
+    s.injectionMode = InjectionMode::ClipboardPaste;
+    QCOMPARE(s.normalized().injectPartials, false);
+}
+
+void AppSettingsTest::normalizedEdgeHideOnlyWhenLocked()
+{
+    AppSettings s;
+    s.edgeHide = true;
+    QCOMPARE(s.normalized().edgeHide, false);
+    s.edgeLock = EdgeLock::Right;
+    QCOMPARE(s.normalized().edgeHide, true);
 }
 
 QTEST_MAIN(AppSettingsTest)

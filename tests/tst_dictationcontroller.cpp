@@ -1,86 +1,13 @@
 #include <QtTest>
 
 #include "dictationcontroller.h"
-#include "pcmsource.h"
-#include "sttengine.h"
-#include "textsink.h"
+#include "fakes.h"
 
 // DictationController with fakes for the microphone, the recognizer and the
 // focused window: the session's rules (what is typed, retracted and undone,
 // and when) without audio hardware or a speech model.
 
 namespace {
-
-class FakeSource : public PcmSource
-{
-public:
-    bool failToOpen = false;
-    int  starts = 0;
-
-    bool isCapturing() const override { return m_capturing; }
-    void start() override
-    {
-        ++starts;
-        if (failToOpen) {
-            emit captureError(QStringLiteral("No microphone found."));
-            return;
-        }
-        m_capturing = true;
-    }
-    void stop() override { m_capturing = false; }
-
-private:
-    bool m_capturing = false;
-};
-
-class FakeEngine : public SttEngine
-{
-public:
-    QString           loadedPath;
-    QList<QByteArray> fed;
-    int               stops = 0;
-
-    void loadModel(const QString& path) override { m_loaded = false; loadedPath = path; }
-    bool isModelLoaded() const override { return m_loaded; }
-    bool isRunning() const override     { return m_running; }
-
-    void start() override { m_running = m_loaded; }
-    void stop() override  { m_running = false; ++stops; }
-    void feedAudio(const QByteArray& pcm) override { if (m_running) fed << pcm; }
-
-    // What the real engine does when loading finishes.
-    void finishLoading() { m_loaded = true; emit modelLoaded(); }
-
-private:
-    bool m_loaded  = false;
-    bool m_running = false;
-};
-
-// Records what reached the focused window, and the text it now holds.
-class FakeSink : public TextSink
-{
-public:
-    QStringList ops;
-    QString     text;
-
-    void typeText(const QString& t) override
-    {
-        ops << QStringLiteral("type:") + t;
-        text += t;
-    }
-    // Like a real editor, Backspace deletes a whole user-visible character
-    // (grapheme cluster), not one UTF-16 code unit.
-    void sendBackspaces(int n) override
-    {
-        ops << QStringLiteral("bs:%1").arg(n);
-        QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
-        finder.toEnd();
-        for (int i = 0; i < n && finder.position() > 0; ++i)
-            finder.toPreviousBoundary();
-        text.truncate(qMax<qsizetype>(finder.position(), 0));
-    }
-    void moveCursorLeft(int n) override { ops << QStringLiteral("left:%1").arg(n); }
-};
 
 using Status = DictationController::Status;
 

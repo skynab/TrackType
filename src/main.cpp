@@ -26,7 +26,7 @@ int main(int argc, char* argv[])
     app.setDesktopFileName("TrackType");
 #endif
 
-    const AppSettings settings = AppSettings::load(*AppSettings::openStore());
+    const AppSettings settings = AppSettings::load(*AppSettings::openStore()).normalized();
 
     // Install translator for the saved language before any UI is created.
     // The pointer is passed to MainWindow so it can remove it when the user

@@ -8,8 +8,6 @@
     <message><source>Settings</source><translation>সেটিংস</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>ট্রেতে লুকান (প্রস্থান করতে ট্রে আইকনে ডান-ক্লিক করুন)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType ভার্চুয়াল মাউস</translation></message>
-    <message><source>Show / Hide</source><translation>দেখান / লুকান</translation></message>
-    <message><source>Quit TrackType</source><translation>TrackType ছেড়ে দিন</translation></message>
     <message><source>L Click</source><translation>বাম</translation></message>
     <message><source>L Dbl</source><translation>বা.দ্বি</translation></message>
     <message><source>L Drag</source><translation>বা.টান</translation></message>
@@ -49,14 +47,8 @@
     <message><source>Dwell Active</source><translation>ড্ওয়েল সক্রিয়</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>ড্ওয়েল-ক্লিকিং সক্ষম করুন (Auto বোতামের মতো)</translation></message>
     <message><source>Close application</source><translation>অ্যাপ্লিকেশন বন্ধ করুন</translation></message>
-    <message><source>Start Dictation</source><translation>শ্রুতিলিখন শুরু করুন</translation></message>
-    <message><source>Stop Dictation</source><translation>শ্রুতিলিখন বন্ধ করুন</translation></message>
     <message><source>Start dictation</source><translation>শ্রুতিলিখন শুরু করুন</translation></message>
     <message><source>Stop dictation</source><translation>শ্রুতিলিখন বন্ধ করুন</translation></message>
-    <message><source>Pause Injecting</source><translation>ইনপুট থামান</translation></message>
-    <message><source>Resume Injecting</source><translation>ইনপুট পুনরায় শুরু করুন</translation></message>
-    <message><source>Undo Last Injection</source><translation>শেষ ইনপুট পূর্বাবস্থায় ফেরান</translation></message>
-    <message><source>Settings…</source><translation>সেটিংস…</translation></message>
     <message><source>Ready to dictate</source><translation>শ্রুতিলিখনের জন্য প্রস্তুত</translation></message>
     <message><source>Starting speech recognition…</source><translation>ভয়েস শনাক্তকরণ শুরু হচ্ছে…</translation></message>
     <message><source>Loading speech model…</source><translation>ভয়েস মডেল লোড হচ্ছে…</translation></message>
@@ -67,6 +59,18 @@
     <message><source>Injecting…</source><translation>ইনপুট করা হচ্ছে…</translation></message>
     <message><source>Listening</source><translation>শোনা হচ্ছে</translation></message>
     <message><source>Paused (engine warm)</source><translation>বিরতি (ইঞ্জিন প্রস্তুত)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>দেখান / লুকান</translation></message>
+    <message><source>Start Dictation</source><translation>শ্রুতিলিখন শুরু করুন</translation></message>
+    <message><source>Stop Dictation</source><translation>শ্রুতিলিখন বন্ধ করুন</translation></message>
+    <message><source>Pause Injecting</source><translation>ইনপুট থামান</translation></message>
+    <message><source>Resume Injecting</source><translation>ইনপুট পুনরায় শুরু করুন</translation></message>
+    <message><source>Undo Last Injection</source><translation>শেষ ইনপুট পূর্বাবস্থায় ফেরান</translation></message>
+    <message><source>Settings…</source><translation>সেটিংস…</translation></message>
+    <message><source>Quit TrackType</source><translation>TrackType ছেড়ে দিন</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

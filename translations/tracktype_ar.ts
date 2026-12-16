@@ -8,8 +8,6 @@
     <message><source>Settings</source><translation>الإعدادات</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>إخفاء إلى الحاوية (انقر بزر الفأرة الأيمن على أيقونة الحاوية للإنهاء)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>فأرة TrackType الافتراضية</translation></message>
-    <message><source>Show / Hide</source><translation>إظهار / إخفاء</translation></message>
-    <message><source>Quit TrackType</source><translation>إنهاء TrackType</translation></message>
     <message><source>L Click</source><translation>يسار</translation></message>
     <message><source>L Dbl</source><translation>ي×٢</translation></message>
     <message><source>L Drag</source><translation>سحب ي</translation></message>
@@ -49,14 +47,8 @@
     <message><source>Dwell Active</source><translation>التحوم نشط</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>تمكين النقر بالتحوم (مثل زر Auto)</translation></message>
     <message><source>Close application</source><translation>إغلاق التطبيق</translation></message>
-    <message><source>Start Dictation</source><translation>بدء الإملاء</translation></message>
-    <message><source>Stop Dictation</source><translation>إيقاف الإملاء</translation></message>
     <message><source>Start dictation</source><translation>بدء الإملاء</translation></message>
     <message><source>Stop dictation</source><translation>إيقاف الإملاء</translation></message>
-    <message><source>Pause Injecting</source><translation>إيقاف الإدخال مؤقتًا</translation></message>
-    <message><source>Resume Injecting</source><translation>استئناف الإدخال</translation></message>
-    <message><source>Undo Last Injection</source><translation>التراجع عن آخر إدخال</translation></message>
-    <message><source>Settings…</source><translation>الإعدادات…</translation></message>
     <message><source>Ready to dictate</source><translation>جاهز للإملاء</translation></message>
     <message><source>Starting speech recognition…</source><translation>جارٍ بدء التعرف على الكلام…</translation></message>
     <message><source>Loading speech model…</source><translation>جارٍ تحميل نموذج الكلام…</translation></message>
@@ -67,6 +59,18 @@
     <message><source>Injecting…</source><translation>جارٍ الإدخال…</translation></message>
     <message><source>Listening</source><translation>جارٍ الاستماع</translation></message>
     <message><source>Paused (engine warm)</source><translation>متوقف مؤقتًا (المحرك جاهز)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>إظهار / إخفاء</translation></message>
+    <message><source>Start Dictation</source><translation>بدء الإملاء</translation></message>
+    <message><source>Stop Dictation</source><translation>إيقاف الإملاء</translation></message>
+    <message><source>Pause Injecting</source><translation>إيقاف الإدخال مؤقتًا</translation></message>
+    <message><source>Resume Injecting</source><translation>استئناف الإدخال</translation></message>
+    <message><source>Undo Last Injection</source><translation>التراجع عن آخر إدخال</translation></message>
+    <message><source>Settings…</source><translation>الإعدادات…</translation></message>
+    <message><source>Quit TrackType</source><translation>إنهاء TrackType</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

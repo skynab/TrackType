@@ -1,5 +1,7 @@
 #include "appsettings.h"
 
+#include "languages.h"
+
 #include <QSettings>
 #include <QVariantMap>
 
@@ -43,6 +45,45 @@ E readEnum(const QSettings& store, const char* key, E fallback, E last)
     return (ok && v >= 0 && v <= int(last)) ? E(v) : fallback;
 }
 } // namespace
+
+namespace {
+bool hasCode(const QList<Language>& languages, const QString& code)
+{
+    for (const Language& l : languages) {
+        if (l.code == code)
+            return true;
+    }
+    return false;
+}
+} // namespace
+
+AppSettings AppSettings::normalized() const
+{
+    AppSettings s = *this;
+    const AppSettings defaults;
+
+    s.windowOpacity = qBound(kMinOpacity, s.windowOpacity, 1.0);
+
+    // modelInfo() falls back to the default model for an unknown name.
+    const ModelInfo model = ModelManager::modelInfo(s.sttModel);
+    s.sttModel = model.name;
+    if (!model.multilingual)
+        s.sttLanguage = QStringLiteral("en");
+    else if (s.sttLanguage != QLatin1String("auto") && !hasCode(Languages::speech(), s.sttLanguage))
+        s.sttLanguage = defaults.sttLanguage;
+
+    if (s.language != QLatin1String(Languages::kSourceUiLanguage)
+        && !hasCode(Languages::ui(), s.language))
+        s.language = QString::fromLatin1(Languages::kSourceUiLanguage);
+
+    if (s.injectionMode != InjectionMode::Type)
+        s.injectPartials = false;
+
+    if (s.edgeLock == EdgeLock::None)
+        s.edgeHide = false;
+
+    return s;
+}
 
 AppSettings AppSettings::load(const QSettings& store)
 {

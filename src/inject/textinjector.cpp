@@ -16,7 +16,7 @@ void TextInjector::typeText(const QString& text)
     if (text.isEmpty())
         return;
 
-    if (m_mode == Mode::ClipboardPaste) {
+    if (m_mode == InjectionMode::ClipboardPaste) {
         if (!m_clipboard)
             m_clipboard = std::make_unique<ClipboardPaste>(QGuiApplication::clipboard());
         m_clipboard->setText(text);   // restores the user's clipboard afterwards

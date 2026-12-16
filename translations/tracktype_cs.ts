@@ -8,8 +8,6 @@
     <message><source>Settings</source><translation>Nastavení</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>Skrýt do lišty (pravý klik pro ukončení)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType Virtuální myš</translation></message>
-    <message><source>Show / Hide</source><translation>Zobrazit / Skrýt</translation></message>
-    <message><source>Quit TrackType</source><translation>Ukončit TrackType</translation></message>
     <message><source>L Click</source><translation>L Klik</translation></message>
     <message><source>L Dbl</source><translation>L Dbl</translation></message>
     <message><source>L Drag</source><translation>L Tah</translation></message>
@@ -46,14 +44,8 @@
     <message><source>No action</source><translation>Žádná akce</translation></message>
     <message><source>Dwell Active</source><translation>Najetí aktivní</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>Povolit klikání při najetí (stejné jako tlačítko Auto)</translation></message>
-    <message><source>Start Dictation</source><translation>Spustit diktování</translation></message>
-    <message><source>Stop Dictation</source><translation>Zastavit diktování</translation></message>
     <message><source>Start dictation</source><translation>Spustit diktování</translation></message>
     <message><source>Stop dictation</source><translation>Zastavit diktování</translation></message>
-    <message><source>Pause Injecting</source><translation>Pozastavit vkládání</translation></message>
-    <message><source>Resume Injecting</source><translation>Obnovit vkládání</translation></message>
-    <message><source>Undo Last Injection</source><translation>Vrátit poslední vložení</translation></message>
-    <message><source>Settings…</source><translation>Nastavení…</translation></message>
     <message><source>Ready to dictate</source><translation>Připraveno k diktování</translation></message>
     <message><source>Starting speech recognition…</source><translation>Spouštění rozpoznávání řeči…</translation></message>
     <message><source>Loading speech model…</source><translation>Načítání modelu řeči…</translation></message>
@@ -64,6 +56,18 @@
     <message><source>Injecting…</source><translation>Vkládání…</translation></message>
     <message><source>Listening</source><translation>Poslouchání</translation></message>
     <message><source>Paused (engine warm)</source><translation>Pozastaveno (jádro připraveno)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>Zobrazit / Skrýt</translation></message>
+    <message><source>Start Dictation</source><translation>Spustit diktování</translation></message>
+    <message><source>Stop Dictation</source><translation>Zastavit diktování</translation></message>
+    <message><source>Pause Injecting</source><translation>Pozastavit vkládání</translation></message>
+    <message><source>Resume Injecting</source><translation>Obnovit vkládání</translation></message>
+    <message><source>Undo Last Injection</source><translation>Vrátit poslední vložení</translation></message>
+    <message><source>Settings…</source><translation>Nastavení…</translation></message>
+    <message><source>Quit TrackType</source><translation>Ukončit TrackType</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

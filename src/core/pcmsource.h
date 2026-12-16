@@ -20,6 +20,11 @@ public:
 
     virtual bool isCapturing() const = 0;
 
+    // Capture from the input with this persisted id ("" = the system default).
+    // While capturing, capture moves to it at once; otherwise the next start()
+    // uses it.
+    virtual void setInputDevice(const QString& id) = 0;
+
 public slots:
     // Open the input.  On failure captureError() is emitted (before start()
     // returns) and isCapturing() stays false.  Idempotent.

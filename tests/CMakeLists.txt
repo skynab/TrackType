@@ -39,6 +39,11 @@ target_sources(tst_wer PRIVATE wer.cpp)
 # and a superseded download dropped.
 tracktype_test(ModelProvisioner tst_modelprovisioner.cpp tracktype_models)
 
+# The app without its windows: settings reach the pipeline only when they
+# change, the model is provisioned and loaded, hotkey toggle / push-to-talk,
+# the start/stop cue.
+tracktype_test(AppController tst_appcontroller.cpp tracktype_app)
+
 # Clipboard paste mode: the user's clipboard comes back, once, in full.
 tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
 

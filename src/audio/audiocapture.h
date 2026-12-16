@@ -43,7 +43,7 @@ public:
     // Select the device by its persisted id.  An empty or unknown id falls back
     // to the system default.  If capture is running it is restarted on the new
     // device; otherwise the choice takes effect at the next start().
-    void    setInputDevice(const QString& id);
+    void    setInputDevice(const QString& id) override;
     QString inputDeviceId() const { return m_requestedId; }
 
     bool isCapturing() const override;

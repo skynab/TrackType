@@ -134,6 +134,16 @@ add_library(tracktype_inject STATIC
 target_include_directories(tracktype_inject PUBLIC src/inject)
 target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
 
+# The app without its windows: settings applied to the pipeline, the model to
+# provision and load, what the controls do.  Talks to the microphone,
+# recognizer and focused window through core's interfaces, so it is tested
+# with the same fakes as the dictation session.
+add_library(tracktype_app STATIC
+    src/app/appcontroller.cpp        src/app/appcontroller.h
+)
+target_include_directories(tracktype_app PUBLIC src/app)
+target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models)
+
 # Settings widgets with logic worth testing, run on the offscreen platform.
 add_library(tracktype_ui STATIC
     src/ui/commandseditor.cpp        src/ui/commandseditor.h
@@ -151,7 +161,9 @@ set(SOURCES
     src/ui/mainwindow.cpp
     src/ui/settingsdialog.cpp
     src/ui/transcriptpreview.cpp
+    src/ui/traymenu.cpp
     src/ui/uitranslator.cpp
+    src/ui/windowdragresize.cpp
     resources.qrc
 )
 
@@ -164,7 +176,9 @@ set(HEADERS
     src/ui/mainwindow.h
     src/ui/settingsdialog.h
     src/ui/transcriptpreview.h
+    src/ui/traymenu.h
     src/ui/uitranslator.h
+    src/ui/windowdragresize.h
 )
 
 # ── Per-platform backends ─────────────────────────────────────────────────────
@@ -219,6 +233,7 @@ endif()
 target_include_directories(TrackType PRIVATE src src/inject src/platform src/ui)
 
 target_link_libraries(TrackType PRIVATE
+    tracktype_app
     tracktype_core
     tracktype_audio
     tracktype_stt

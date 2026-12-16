@@ -8,8 +8,6 @@
     <message><source>Settings</source><translation>सेटिंग्स</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>ट्रे में छुपाएं (बंद करने के लिए ट्रे आइकन पर राइट-क्लिक करें)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType वर्चुअल माउस</translation></message>
-    <message><source>Show / Hide</source><translation>दिखाएं / छुपाएं</translation></message>
-    <message><source>Quit TrackType</source><translation>TrackType बंद करें</translation></message>
     <message><source>L Click</source><translation>बाएं</translation></message>
     <message><source>L Dbl</source><translation>ब.द्वि</translation></message>
     <message><source>L Drag</source><translation>ब.खीं</translation></message>
@@ -49,14 +47,8 @@
     <message><source>Dwell Active</source><translation>ड्वेल सक्रिय</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>ड्वेल-क्लिकिंग सक्षम करें (Auto बटन के समान)</translation></message>
     <message><source>Close application</source><translation>एप्लिकेशन बंद करें</translation></message>
-    <message><source>Start Dictation</source><translation>श्रुतलेखन शुरू करें</translation></message>
-    <message><source>Stop Dictation</source><translation>श्रुतलेखन रोकें</translation></message>
     <message><source>Start dictation</source><translation>श्रुतलेखन शुरू करें</translation></message>
     <message><source>Stop dictation</source><translation>श्रुतलेखन रोकें</translation></message>
-    <message><source>Pause Injecting</source><translation>इनपुट रोकें</translation></message>
-    <message><source>Resume Injecting</source><translation>इनपुट फिर से शुरू करें</translation></message>
-    <message><source>Undo Last Injection</source><translation>अंतिम इनपुट पूर्ववत करें</translation></message>
-    <message><source>Settings…</source><translation>सेटिंग्स…</translation></message>
     <message><source>Ready to dictate</source><translation>श्रुतलेखन के लिए तैयार</translation></message>
     <message><source>Starting speech recognition…</source><translation>वाक् पहचान शुरू हो रही है…</translation></message>
     <message><source>Loading speech model…</source><translation>वाक् मॉडल लोड हो रहा है…</translation></message>
@@ -67,6 +59,18 @@
     <message><source>Injecting…</source><translation>इनपुट हो रहा है…</translation></message>
     <message><source>Listening</source><translation>सुन रहा है</translation></message>
     <message><source>Paused (engine warm)</source><translation>रुका हुआ (इंजन तैयार)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>दिखाएं / छुपाएं</translation></message>
+    <message><source>Start Dictation</source><translation>श्रुतलेखन शुरू करें</translation></message>
+    <message><source>Stop Dictation</source><translation>श्रुतलेखन रोकें</translation></message>
+    <message><source>Pause Injecting</source><translation>इनपुट रोकें</translation></message>
+    <message><source>Resume Injecting</source><translation>इनपुट फिर से शुरू करें</translation></message>
+    <message><source>Undo Last Injection</source><translation>अंतिम इनपुट पूर्ववत करें</translation></message>
+    <message><source>Settings…</source><translation>सेटिंग्स…</translation></message>
+    <message><source>Quit TrackType</source><translation>TrackType बंद करें</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

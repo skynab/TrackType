@@ -552,11 +552,14 @@ void SettingsDialog::loadFrom(const AppSettings& s)
     }
 }
 
+// What the dialog shows, on top of the settings it was opened with (so a
+// preference without a control here keeps its value), through normalized():
+// that, not the enabled state of a control, decides what goes together.
 AppSettings SettingsDialog::readUi() const
 {
-    AppSettings s;
+    AppSettings s = m_settings;
     s.edgeLock = static_cast<EdgeLock>(m_cmbEdgeLock->currentIndex());
-    s.edgeHide = m_chkEdgeHide->isChecked() && (s.edgeLock != EdgeLock::None);
+    s.edgeHide = m_chkEdgeHide->isChecked();
 
     s.windowOpacity    = m_opacitySlider->value() / 100.0;
     s.alwaysOnTop      = m_chkAlwaysOnTop->isChecked();
@@ -566,13 +569,9 @@ AppSettings SettingsDialog::readUi() const
     s.audioFeedback    = m_chkAudio->isChecked();
     s.inputDevice      = m_cmbInputDevice->currentData().toString();
     s.sttModel         = m_cmbSttModel->currentData().toString();
-    // English-only models pin the language to "en" (the picker is disabled).
-    s.sttLanguage      = m_cmbSttLanguage->isEnabled()
-        ? m_cmbSttLanguage->currentData().toString()
-        : QStringLiteral("en");
+    s.sttLanguage      = m_cmbSttLanguage->currentData().toString();
     s.injectionMode    = InjectionMode(m_cmbInjectMode->currentData().toInt());
-    s.injectPartials   = m_chkInjectPartials->isChecked()
-                         && (s.injectionMode == InjectionMode::Type);
+    s.injectPartials   = m_chkInjectPartials->isChecked();
     s.autoFormat       = m_chkAutoFormat->isChecked();
     s.hotkey           = m_hotkeyEdit->keySequence().toString(QKeySequence::PortableText);
     s.hotkeyPushToTalk = m_chkPushToTalk->isChecked();
@@ -580,5 +579,5 @@ AppSettings SettingsDialog::readUi() const
     s.commands         = m_commands->commands();
 
     s.language         = m_cmbLanguage->currentData().toString();
-    return s;
+    return s.normalized();
 }

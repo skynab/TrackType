@@ -6,8 +6,6 @@
     <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>Réduire dans la zone de notification (clic droit pour quitter)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType — Souris virtuelle</translation></message>
-    <message><source>Show / Hide</source><translation>Afficher / Masquer</translation></message>
-    <message><source>Quit TrackType</source><translation>Quitter TrackType</translation></message>
     <message><source>L Click</source><translation>Clic G</translation></message>
     <message><source>L Dbl</source><translation>Dbl G</translation></message>
     <message><source>L Drag</source><translation>Gliss G</translation></message>
@@ -44,14 +42,8 @@
     <message><source>No action</source><translation>Aucune action</translation></message>
     <message><source>Dwell Active</source><translation>Survol actif</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>Activer le clic par survol (même que le bouton Auto)</translation></message>
-    <message><source>Start Dictation</source><translation>Démarrer la dictée</translation></message>
-    <message><source>Stop Dictation</source><translation>Arrêter la dictée</translation></message>
     <message><source>Start dictation</source><translation>Démarrer la dictée</translation></message>
     <message><source>Stop dictation</source><translation>Arrêter la dictée</translation></message>
-    <message><source>Pause Injecting</source><translation>Suspendre l'insertion</translation></message>
-    <message><source>Resume Injecting</source><translation>Reprendre l'insertion</translation></message>
-    <message><source>Undo Last Injection</source><translation>Annuler la dernière insertion</translation></message>
-    <message><source>Settings…</source><translation>Paramètres…</translation></message>
     <message><source>Settings</source><translation>Paramètres</translation></message>
     <message><source>Ready to dictate</source><translation>Prêt à dicter</translation></message>
     <message><source>Starting speech recognition…</source><translation>Démarrage de la reconnaissance vocale…</translation></message>
@@ -63,6 +55,18 @@
     <message><source>Injecting…</source><translation>Insertion…</translation></message>
     <message><source>Listening</source><translation>Écoute</translation></message>
     <message><source>Paused (engine warm)</source><translation>En pause (moteur prêt)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>Afficher / Masquer</translation></message>
+    <message><source>Start Dictation</source><translation>Démarrer la dictée</translation></message>
+    <message><source>Stop Dictation</source><translation>Arrêter la dictée</translation></message>
+    <message><source>Pause Injecting</source><translation>Suspendre l'insertion</translation></message>
+    <message><source>Resume Injecting</source><translation>Reprendre l'insertion</translation></message>
+    <message><source>Undo Last Injection</source><translation>Annuler la dernière insertion</translation></message>
+    <message><source>Settings…</source><translation>Paramètres…</translation></message>
+    <message><source>Quit TrackType</source><translation>Quitter TrackType</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

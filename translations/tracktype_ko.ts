@@ -6,8 +6,6 @@
     <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>트레이에 숨기기 (오른쪽 클릭으로 종료)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType 가상 마우스</translation></message>
-    <message><source>Show / Hide</source><translation>표시 / 숨기기</translation></message>
-    <message><source>Quit TrackType</source><translation>TrackType 종료</translation></message>
     <message><source>L Click</source><translation>좌 클릭</translation></message>
     <message><source>L Dbl</source><translation>좌 더블 클릭</translation></message>
     <message><source>L Drag</source><translation>좌 드래그</translation></message>
@@ -44,14 +42,8 @@
     <message><source>No action</source><translation>동작 없음</translation></message>
     <message><source>Dwell Active</source><translation>머물기 활성</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>머물기 클릭 활성화 (자동 버튼과 동일)</translation></message>
-    <message><source>Start Dictation</source><translation>받아쓰기 시작</translation></message>
-    <message><source>Stop Dictation</source><translation>받아쓰기 중지</translation></message>
     <message><source>Start dictation</source><translation>받아쓰기 시작</translation></message>
     <message><source>Stop dictation</source><translation>받아쓰기 중지</translation></message>
-    <message><source>Pause Injecting</source><translation>입력 일시중지</translation></message>
-    <message><source>Resume Injecting</source><translation>입력 재개</translation></message>
-    <message><source>Undo Last Injection</source><translation>마지막 입력 취소</translation></message>
-    <message><source>Settings…</source><translation>설정…</translation></message>
     <message><source>Settings</source><translation>설정</translation></message>
     <message><source>Ready to dictate</source><translation>받아쓰기 준비됨</translation></message>
     <message><source>Starting speech recognition…</source><translation>음성 인식 시작 중…</translation></message>
@@ -63,6 +55,18 @@
     <message><source>Injecting…</source><translation>입력 중…</translation></message>
     <message><source>Listening</source><translation>듣는 중</translation></message>
     <message><source>Paused (engine warm)</source><translation>일시중지됨 (엔진 준비됨)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>표시 / 숨기기</translation></message>
+    <message><source>Start Dictation</source><translation>받아쓰기 시작</translation></message>
+    <message><source>Stop Dictation</source><translation>받아쓰기 중지</translation></message>
+    <message><source>Pause Injecting</source><translation>입력 일시중지</translation></message>
+    <message><source>Resume Injecting</source><translation>입력 재개</translation></message>
+    <message><source>Undo Last Injection</source><translation>마지막 입력 취소</translation></message>
+    <message><source>Settings…</source><translation>설정…</translation></message>
+    <message><source>Quit TrackType</source><translation>TrackType 종료</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

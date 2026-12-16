@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "modelmanager.h"
+#include "textsink.h"            // InjectionMode
 #include "transcriptprocessor.h"
 
 QT_BEGIN_NAMESPACE
@@ -15,9 +16,6 @@ class QSettings;
 QT_END_NAMESPACE
 
 enum class EdgeLock { None, Left, Right };
-
-// How recognized text is injected into the focused window.
-enum class InjectionMode { Type, ClipboardPaste };
 
 // Every user preference, with its default.  load() and save() here and in
 // WindowState are the only code that knows the QSettings keys, and openStore()
@@ -64,8 +62,23 @@ struct AppSettings {
     EdgeLock edgeLock = EdgeLock::None;
     bool     edgeHide = false;
 
-    // Read every preference from `store`.  A missing or invalid value gets the
-    // default above.
+    // The rules that tie preferences together and keep each in range, in one
+    // place.  Every settings value the app acts on has been through this:
+    //   * opacity within [kMinOpacity, 1] (0 would make the window invisible);
+    //   * a model from the catalog, else the default;
+    //   * an English-only model decodes English, whatever the language says;
+    //   * a speech language whisper knows ("auto" or a code), else "en";
+    //   * a UI language there is a translation for, else English;
+    //   * live partials only when typing keystrokes: a partial is retracted
+    //     with Backspace, which a clipboard paste cannot be;
+    //   * sliding off screen only when locked to an edge.
+    AppSettings normalized() const;
+
+    static constexpr double kMinOpacity = 0.2;   // the Settings slider's minimum
+
+    // Read every preference from `store`.  A missing value, or one that cannot
+    // be read as its type, gets the default above.  Combinations and ranges are
+    // left as stored: normalized() applies those rules.
     static AppSettings load(const QSettings& store);
 
     // Write every preference to `store`.

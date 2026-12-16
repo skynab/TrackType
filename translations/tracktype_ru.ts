@@ -8,8 +8,6 @@
     <message><source>Settings</source><translation>Настройки</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>Свернуть в трей (правая кнопка на иконке для выхода)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>Виртуальная мышь TrackType</translation></message>
-    <message><source>Show / Hide</source><translation>Показать / Скрыть</translation></message>
-    <message><source>Quit TrackType</source><translation>Выйти из TrackType</translation></message>
     <message><source>L Click</source><translation>Л Клик</translation></message>
     <message><source>L Dbl</source><translation>Л Дбл</translation></message>
     <message><source>L Drag</source><translation>Л Тяга</translation></message>
@@ -49,14 +47,8 @@
     <message><source>Dwell Active</source><translation>Задержка активна</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>Включить нажатие с задержкой (то же что кнопка Auto)</translation></message>
     <message><source>Close application</source><translation>Закрыть приложение</translation></message>
-    <message><source>Start Dictation</source><translation>Начать диктовку</translation></message>
-    <message><source>Stop Dictation</source><translation>Остановить диктовку</translation></message>
     <message><source>Start dictation</source><translation>Начать диктовку</translation></message>
     <message><source>Stop dictation</source><translation>Остановить диктовку</translation></message>
-    <message><source>Pause Injecting</source><translation>Приостановить ввод</translation></message>
-    <message><source>Resume Injecting</source><translation>Возобновить ввод</translation></message>
-    <message><source>Undo Last Injection</source><translation>Отменить последний ввод</translation></message>
-    <message><source>Settings…</source><translation>Настройки…</translation></message>
     <message><source>Ready to dictate</source><translation>Готово к диктовке</translation></message>
     <message><source>Starting speech recognition…</source><translation>Запуск распознавания речи…</translation></message>
     <message><source>Loading speech model…</source><translation>Загрузка речевой модели…</translation></message>
@@ -67,6 +59,18 @@
     <message><source>Injecting…</source><translation>Ввод…</translation></message>
     <message><source>Listening</source><translation>Прослушивание</translation></message>
     <message><source>Paused (engine warm)</source><translation>Пауза (движок готов)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>Показать / Скрыть</translation></message>
+    <message><source>Start Dictation</source><translation>Начать диктовку</translation></message>
+    <message><source>Stop Dictation</source><translation>Остановить диктовку</translation></message>
+    <message><source>Pause Injecting</source><translation>Приостановить ввод</translation></message>
+    <message><source>Resume Injecting</source><translation>Возобновить ввод</translation></message>
+    <message><source>Undo Last Injection</source><translation>Отменить последний ввод</translation></message>
+    <message><source>Settings…</source><translation>Настройки…</translation></message>
+    <message><source>Quit TrackType</source><translation>Выйти из TrackType</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>

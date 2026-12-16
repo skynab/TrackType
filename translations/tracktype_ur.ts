@@ -8,8 +8,6 @@
     <message><source>Settings</source><translation>ترتیبات</translation></message>
     <message><source>Hide to tray (right-click tray icon to quit)</source><translation>ٹرے میں چھپائیں (بند کرنے کے لیے ٹرے آئیکن پر رائٹ-کلک کریں)</translation></message>
     <message><source>TrackType Virtual Mouse</source><translation>TrackType ورچوئل ماؤس</translation></message>
-    <message><source>Show / Hide</source><translation>دکھائیں / چھپائیں</translation></message>
-    <message><source>Quit TrackType</source><translation>TrackType بند کریں</translation></message>
     <message><source>L Click</source><translation>بایاں</translation></message>
     <message><source>L Dbl</source><translation>با.دو</translation></message>
     <message><source>L Drag</source><translation>با.گھس</translation></message>
@@ -49,14 +47,8 @@
     <message><source>Dwell Active</source><translation>ڈویل فعال</translation></message>
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>ڈویل-کلکنگ فعال کریں (Auto بٹن کی طرح)</translation></message>
     <message><source>Close application</source><translation>ایپلیکیشن بند کریں</translation></message>
-    <message><source>Start Dictation</source><translation>املا شروع کریں</translation></message>
-    <message><source>Stop Dictation</source><translation>املا روکیں</translation></message>
     <message><source>Start dictation</source><translation>املا شروع کریں</translation></message>
     <message><source>Stop dictation</source><translation>املا روکیں</translation></message>
-    <message><source>Pause Injecting</source><translation>اِندراج روکیں</translation></message>
-    <message><source>Resume Injecting</source><translation>اِندراج دوبارہ شروع کریں</translation></message>
-    <message><source>Undo Last Injection</source><translation>آخری اِندراج کالعدم کریں</translation></message>
-    <message><source>Settings…</source><translation>ترتیبات…</translation></message>
     <message><source>Ready to dictate</source><translation>املا کے لیے تیار</translation></message>
     <message><source>Starting speech recognition…</source><translation>تقریر کی شناخت شروع ہو رہی ہے…</translation></message>
     <message><source>Loading speech model…</source><translation>تقریری ماڈل لوڈ ہو رہا ہے…</translation></message>
@@ -67,6 +59,18 @@
     <message><source>Injecting…</source><translation>اِندراج ہو رہا ہے…</translation></message>
     <message><source>Listening</source><translation>سن رہا ہے</translation></message>
     <message><source>Paused (engine warm)</source><translation>رکا ہوا (انجن تیار)</translation></message>
+</context>
+<context>
+    <name>TrayMenu</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
+    <message><source>Show / Hide</source><translation>دکھائیں / چھپائیں</translation></message>
+    <message><source>Start Dictation</source><translation>املا شروع کریں</translation></message>
+    <message><source>Stop Dictation</source><translation>املا روکیں</translation></message>
+    <message><source>Pause Injecting</source><translation>اِندراج روکیں</translation></message>
+    <message><source>Resume Injecting</source><translation>اِندراج دوبارہ شروع کریں</translation></message>
+    <message><source>Undo Last Injection</source><translation>آخری اِندراج کالعدم کریں</translation></message>
+    <message><source>Settings…</source><translation>ترتیبات…</translation></message>
+    <message><source>Quit TrackType</source><translation>TrackType بند کریں</translation></message>
     <message><source>TrackType — %1</source><translation>TrackType — %1</translation></message>
 </context>
 <context>
