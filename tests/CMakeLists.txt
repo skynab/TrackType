@@ -6,7 +6,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Test)
 # tracktype_test(<ctest name> <source> [libraries...])
 # One QtTest executable, named after its source file, registered with ctest.
 # The code under test comes from the libraries the top-level CMakeLists.txt
-# defines (tracktype_core, tracktype_audio, tracktype_stt).
+# defines (tracktype_core, tracktype_audio, tracktype_stt, ...), sources under src/.
 function(tracktype_test test_name source)
     get_filename_component(target ${source} NAME_WE)
     add_executable(${target} ${source})

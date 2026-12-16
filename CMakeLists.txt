@@ -48,89 +48,97 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
 # ── Libraries shared by the app and the unit tests ────────────────────────────
-# Each file is compiled once, here, and every test links what it needs.
+# Each file is compiled once, here, and every test links what it needs.  Sources
+# live under src/, one folder per area; each library exports its folder, so
+# includes are by file name.
 
 # Pure logic on Qt Core only: no GUI, audio devices or whisper, so the fast unit
 # tests build quickly and run headless.  Includes the dictation session and the
 # interfaces it drives (microphone, recognizer, text output), so it is tested
 # with fakes.
 add_library(tracktype_core STATIC
-    appsettings.cpp         appsettings.h
-    dictationcontroller.cpp dictationcontroller.h
-    languagepolicy.cpp      languagepolicy.h
-    languages.cpp           languages.h
-    modelmanager.cpp        modelmanager.h
-    nonspeechfilter.cpp     nonspeechfilter.h
-    pcmconverter.cpp        pcmconverter.h
-                            pcmformat.h
-                            pcmsource.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
-    speechdetector.cpp      speechdetector.h
-                            sttengine.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
-                            textsink.h
-    textnormalizer.cpp      textnormalizer.h
-    theme.cpp               theme.h
-    transcriptprocessor.cpp transcriptprocessor.h
-    utterancesegmenter.cpp  utterancesegmenter.h
+    src/core/appsettings.cpp         src/core/appsettings.h
+    src/core/dictationcontroller.cpp src/core/dictationcontroller.h
+    src/core/languagepolicy.cpp      src/core/languagepolicy.h
+    src/core/languages.cpp           src/core/languages.h
+    src/core/modelmanager.cpp        src/core/modelmanager.h
+    src/core/nonspeechfilter.cpp     src/core/nonspeechfilter.h
+    src/core/pcmconverter.cpp        src/core/pcmconverter.h
+                                     src/core/pcmformat.h
+                                     src/core/pcmsource.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
+    src/core/speechdetector.cpp      src/core/speechdetector.h
+                                     src/core/sttengine.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
+                                     src/core/textsink.h
+    src/core/textnormalizer.cpp      src/core/textnormalizer.h
+    src/core/theme.cpp               src/core/theme.h
+    src/core/transcriptprocessor.cpp src/core/transcriptprocessor.h
+    src/core/utterancesegmenter.cpp  src/core/utterancesegmenter.h
 )
-target_include_directories(tracktype_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(tracktype_core PUBLIC src/core)
 target_link_libraries(tracktype_core PUBLIC Qt6::Core)
 
 # Microphone capture (Qt Multimedia).
 add_library(tracktype_audio STATIC
-    audiocapture.cpp        audiocapture.h
+    src/audio/audiocapture.cpp       src/audio/audiocapture.h
 )
+target_include_directories(tracktype_audio PUBLIC src/audio)
 target_link_libraries(tracktype_audio PUBLIC tracktype_core Qt6::Multimedia)
 
 # Speech recognition: whisper.cpp behind the SttEngine interface (in core).
 add_library(tracktype_stt STATIC
-    whisperengine.cpp       whisperengine.h
+    src/stt/whisperengine.cpp        src/stt/whisperengine.h
 )
+target_include_directories(tracktype_stt PUBLIC src/stt)
 target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)
 
 # Speech model files: find one on disk or download and verify it (Qt Network).
 add_library(tracktype_models STATIC
-    modeldownloader.cpp     modeldownloader.h
-    modelprovisioner.cpp    modelprovisioner.h
+    src/models/modeldownloader.cpp   src/models/modeldownloader.h
+    src/models/modelprovisioner.cpp  src/models/modelprovisioner.h
 )
+target_include_directories(tracktype_models PUBLIC src/models)
 target_link_libraries(tracktype_models PUBLIC tracktype_core Qt6::Network)
 
 # Text-injection pieces that need Qt Gui but no OS input APIs, so they are
-# tested on the offscreen platform.  (The keystroke backends stay in the app.)
+# tested on the offscreen platform.  (The keystroke backends, TextInjector in
+# the same folder, are built into the app.)
 add_library(tracktype_inject STATIC
-    clipboardpaste.cpp      clipboardpaste.h
+    src/inject/clipboardpaste.cpp    src/inject/clipboardpaste.h
 )
+target_include_directories(tracktype_inject PUBLIC src/inject)
 target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
 
 # Settings widgets with logic worth testing, run on the offscreen platform.
 add_library(tracktype_ui STATIC
-    commandseditor.cpp      commandseditor.h
+    src/ui/commandseditor.cpp        src/ui/commandseditor.h
 )
+target_include_directories(tracktype_ui PUBLIC src/ui)
 target_link_libraries(tracktype_ui PUBLIC tracktype_core Qt6::Widgets)
 
 # ── The app ───────────────────────────────────────────────────────────────────
 set(SOURCES
-    main.cpp
-    mainwindow.cpp
-    textinjector.cpp
-    globalhotkey.cpp
-    transcriptpreview.cpp
-    settingsdialog.cpp
-    edgedock.cpp
-    levelmeter.cpp
-    uitranslator.cpp
+    src/main.cpp
+    src/inject/textinjector.cpp
+    src/platform/globalhotkey.cpp
+    src/ui/edgedock.cpp
+    src/ui/levelmeter.cpp
+    src/ui/mainwindow.cpp
+    src/ui/settingsdialog.cpp
+    src/ui/transcriptpreview.cpp
+    src/ui/uitranslator.cpp
     resources.qrc
 )
 
 set(HEADERS
-    mainwindow.h
-    textinjector.h
-    globalhotkey.h
-    uitranslator.h
-    transcriptpreview.h
-    settingsdialog.h
-    launchonstartup.h
-    edgedock.h
-    levelmeter.h
+    src/inject/textinjector.h
+    src/platform/globalhotkey.h
+    src/platform/launchonstartup.h
+    src/ui/edgedock.h
+    src/ui/levelmeter.h
+    src/ui/mainwindow.h
+    src/ui/settingsdialog.h
+    src/ui/transcriptpreview.h
+    src/ui/uitranslator.h
 )
 
 # ── Per-platform backends ─────────────────────────────────────────────────────
@@ -139,15 +147,21 @@ set(HEADERS
 # the target platform's files are compiled, so the code needs no per-OS #if.
 if(WIN32)
     list(APPEND SOURCES
-        textinjector_win.cpp    globalhotkey_win.cpp    launchonstartup_win.cpp)
+        src/inject/textinjector_win.cpp
+        src/platform/globalhotkey_win.cpp
+        src/platform/launchonstartup_win.cpp)
 elseif(APPLE)
     list(APPEND SOURCES
-        textinjector_mac.mm     globalhotkey_mac.mm     launchonstartup_mac.cpp
-        macos_utils.mm)
-    list(APPEND HEADERS macos_utils.h)
+        src/inject/textinjector_mac.mm
+        src/platform/globalhotkey_mac.mm
+        src/platform/launchonstartup_mac.cpp
+        src/platform/macos_utils.mm)
+    list(APPEND HEADERS src/platform/macos_utils.h)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND SOURCES
-        textinjector_linux.cpp  globalhotkey_linux.cpp  launchonstartup_linux.cpp)
+        src/inject/textinjector_linux.cpp
+        src/platform/globalhotkey_linux.cpp
+        src/platform/launchonstartup_linux.cpp)
 else()
     message(FATAL_ERROR "TrackType supports Windows, macOS and Linux, not ${CMAKE_SYSTEM_NAME}.")
 endif()
@@ -174,6 +188,9 @@ elseif(APPLE)
 else()
     add_executable(TrackType ${SOURCES} ${HEADERS})
 endif()
+
+# The app's own folders (the libraries above export theirs).
+target_include_directories(TrackType PRIVATE src src/inject src/platform src/ui)
 
 target_link_libraries(TrackType PRIVATE
     tracktype_core

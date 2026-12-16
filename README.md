@@ -134,7 +134,7 @@ time that language is selected.
 1. Create `translations/tracktype_<code>.ts` following the format of an existing file.
    CMake picks it up, compiles it and embeds it in the binary.
 2. Add the code and the language's own name for itself to `Languages::ui()` in
-   `languages.cpp`; that list fills the language picker in Settings.
+   `src/core/languages.cpp`; that list fills the language picker in Settings.
 
 `tst_languages` fails if a `.ts` file has no entry in `Languages::ui()`, or an
 entry has no `.ts` file.
@@ -143,34 +143,36 @@ entry has no `.ts` file.
 
 ```
 TrackType/
-├── CMakeLists.txt        — Build system
+├── CMakeLists.txt        — Build system (one static library per src/ area, plus the app)
 ├── resources.qrc         — Embedded icons and sounds (translations: CMakeLists.txt)
 ├── icons/                — SVG toolbar icons
 ├── sounds/               — Audio cues
 ├── translations/         — Qt Linguist .ts sources (compiled and embedded by CMake)
 ├── installer/            — Windows (WiX), Linux (.desktop, deb) packaging
-├── main.cpp              — Entry point
-├── mainwindow.h/cpp      — Floating toolbar UI
-├── dictationcontroller.h/cpp — The dictation session (mic → speech recognition →
-│                            typed text), with no GUI; driven by the toolbar/tray/hotkey
-├── edgedock.h/cpp        — Lock-to-screen-edge and slide-away for the toolbar
-├── launchonstartup.h, launchonstartup_<os> — Start at login (Run key / LaunchAgent /
-│                            XDG autostart)
-├── theme.h/cpp           — The colour palette and style-sheet colour tokens
-├── textinjector.h/cpp    — Cross-platform Unicode text injector (types into the
-│                            focused window); textinjector_<os> holds each backend
-│                            (Win SendInput / macOS CGEvent / X11 XTest)
-├── clipboardpaste.h/cpp  — Clipboard-paste mode: places the text, then restores the
-│                            user's clipboard
-├── macos_utils.h/.mm     — macOS window-behaviour helper
-├── settingsdialog.h/cpp  — Configuration dialog
-├── commandseditor.h/cpp — The voice-commands table in the Settings dialog
-├── modelprovisioner.h/cpp — Finds the speech model file or downloads and verifies it
-├── utterancesegmenter.h/cpp — Splits the audio stream into utterances; paces previews
-├── appsettings.h/cpp     — AppSettings: every preference, its default, and its saved key
-├── languages.h/cpp       — The UI and speech languages the settings offer
-├── uitranslator.h/cpp    — Loads the UI translation (.qm) for a language
-└── tests/                — Unit tests (ctest)
+├── third_party/whisper/  — Vendored whisper.cpp
+├── tests/                — Unit tests (ctest)
+└── src/
+    ├── main.cpp          — Entry point
+    ├── core/             — Logic on Qt Core only, unit-tested headless (tracktype_core)
+    │   ├── dictationcontroller — The dictation session (mic → speech recognition →
+    │   │                         typed text), with no GUI; driven by the toolbar/tray/hotkey
+    │   ├── utterancesegmenter  — Splits the audio stream into utterances; paces previews
+    │   ├── appsettings         — Every preference, its default and its saved key;
+    │   │                         the window position (WindowState)
+    │   ├── languages           — The UI and speech languages the settings offer
+    │   ├── theme               — The colour palette and style-sheet colour tokens
+    │   └── …                   — speech detection, PCM conversion, transcript processing
+    ├── audio/            — Microphone capture (AudioCapture)
+    ├── stt/              — whisper.cpp speech recognition (WhisperSttEngine)
+    ├── models/           — ModelProvisioner: finds the speech model or downloads and
+    │                       verifies it
+    ├── inject/           — Typing into the focused window: TextInjector, with one
+    │                       backend per OS in textinjector_<os> (Win SendInput / macOS
+    │                       CGEvent / X11 XTest), and clipboard-paste mode (ClipboardPaste)
+    ├── platform/         — Global hotkey and start-at-login, one file per OS
+    │                       (<name>_win/_mac/_linux); macOS window-behaviour helper
+    └── ui/               — The floating toolbar (MainWindow), Settings dialog and its
+                            voice-commands table, edge dock, preview, UI translations
 ```
 
 ## License
