@@ -241,10 +241,13 @@ jobs:
           $lines += @('    </ComponentGroup>', '  </Fragment>', '</Wix>')
           $lines | Set-Content installer\AppFiles.wxs -Encoding UTF8
 
+          # The app version, from CMake's project(VERSION).
+          $version = (Get-Content build\VERSION -Raw).Trim()
+
           Set-Location installer
-          wix build TrackType.wxs AppFiles.wxs -b .. -ext WixToolset.UI.wixext -d BuildNumber=${{ github.run_number }} -o ..\TrackType-Windows.msi
+          wix build TrackType.wxs AppFiles.wxs -b .. -ext WixToolset.UI.wixext -d Version=$version -d BuildNumber=${{ github.run_number }} -o ..\TrackType-Windows.msi
           Set-Location ..
-          wix build installer\Bundle.wxs -b . -ext WixToolset.Bal.wixext -d BuildNumber=${{ github.run_number }} -o TrackType-Windows-Setup.exe
+          wix build installer\Bundle.wxs -b . -ext WixToolset.Bal.wixext -d Version=$version -d BuildNumber=${{ github.run_number }} -o TrackType-Windows-Setup.exe
 
       # ── Upload artifacts ──────────────────────────────────────────────────────
       - name: Upload (Linux)

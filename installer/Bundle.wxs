@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Version: the app version from CMake's project(VERSION), which CMake writes
+     to <build>/VERSION; pass it with  wix build -d Version=<x.y.z>.
+     BuildNumber: the CI run number (-d BuildNumber=...), 0 when not given. -->
+<?ifndef Version?>
+<?error Pass the app version: wix build -d Version=x.y.z (CMake writes it to the build folder's VERSION file).?>
+<?endif?>
+<?ifndef BuildNumber?>
 <?define BuildNumber = "0"?>
+<?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
 
   <Bundle Name="TrackType"
-          Version="0.9.0.$(var.BuildNumber)"
+          Version="$(var.Version).$(var.BuildNumber)"
           Manufacturer="OptiTrack"
           UpgradeCode="90E90BF8-824A-4BB2-8B23-6D7CA4091DDF"
           IconSourceFile="installer\TrackType.ico">

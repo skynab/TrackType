@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Version: the app version from CMake's project(VERSION), which CMake writes
+     to <build>/VERSION; pass it with  wix build -d Version=<x.y.z>.
+     BuildNumber: the CI run number (-d BuildNumber=...), 0 when not given. -->
+<?ifndef Version?>
+<?error Pass the app version: wix build -d Version=x.y.z (CMake writes it to the build folder's VERSION file).?>
+<?endif?>
+<?ifndef BuildNumber?>
 <?define BuildNumber = "0"?>
+<?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
 
   <Package Name="TrackType"
            Manufacturer="OptiTrack"
-           Version="0.9.0.$(var.BuildNumber)"
+           Version="$(var.Version).$(var.BuildNumber)"
            UpgradeCode="1C35D27B-6100-4225-B334-D9CD043C3779"
            Language="1033"
            Compressed="yes">
@@ -18,7 +26,8 @@
     <Icon Id="TrackTypeApp.ico" SourceFile="..\icons\TrackType.ico" />
 
     <!-- AllowSameVersionUpgrades: Windows Installer ignores the 4th field of the
-         version, so every CI build shares the effective version 0.9.0.  Without
+         version, so every CI build of one app version (e.g. 0.9.0) shares the
+         same effective version.  Without
          this, reinstalling or upgrading between builds fails with error 1638
          ("another version is already installed").  The UpgradeCode is unique to
          TrackType (NOT shared with the former TrackClick product). -->

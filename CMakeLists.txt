@@ -222,8 +222,10 @@ target_link_libraries(TrackType PRIVATE
 
 # The app's version comes from project(VERSION) above: main() hands it to Qt
 # (QCoreApplication::applicationVersion), and app.rc and the macOS bundle use
-# PROJECT_VERSION too.  Only the WiX files (installer/*.wxs) still repeat it.
+# PROJECT_VERSION too.  <build>/VERSION carries it to the Windows installer
+# (installer/*.wxs take it as the WiX variable Version; see the CI workflow).
 target_compile_definitions(TrackType PRIVATE TRACKTYPE_VERSION="${PROJECT_VERSION}")
+file(WRITE "${CMAKE_BINARY_DIR}/VERSION" "${PROJECT_VERSION}\n")
 
 if(DEFINED BUILD_NUMBER)
     target_compile_definitions(TrackType PRIVATE BUILD_NUMBER=${BUILD_NUMBER})
