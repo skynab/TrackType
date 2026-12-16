@@ -101,6 +101,12 @@ add_library(tracktype_inject STATIC
 )
 target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
 
+# Settings widgets with logic worth testing, run on the offscreen platform.
+add_library(tracktype_ui STATIC
+    commandseditor.cpp      commandseditor.h
+)
+target_link_libraries(tracktype_ui PUBLIC tracktype_core Qt6::Widgets)
+
 # ── The app ───────────────────────────────────────────────────────────────────
 set(SOURCES
     main.cpp
@@ -175,6 +181,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_stt
     tracktype_inject
     tracktype_models
+    tracktype_ui
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
@@ -250,7 +257,7 @@ qt_add_translations(TrackType
 )
 
 # ── Packaging: Debian/Ubuntu .deb ─────────────────────────────────────────────
-# The .deb installs to /usr and pulls in the on-screen keyboard via Recommends.
+# The .deb installs to /usr.
 # The AppImage (built separately in CI) remains the portable cross-distro option.
 if(UNIX AND NOT APPLE)
     set(CPACK_PACKAGE_NAME "tracktype")
@@ -261,11 +268,8 @@ if(UNIX AND NOT APPLE)
     set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
     set(CPACK_GENERATOR "DEB")
 
-    # Auto-derive linked-library dependencies from the binary; recommend the
-    # on-screen keyboard and polkit (pkexec, used by Settings to install the
-    # keyboard when none is present), which shared-library scanning misses.
+    # Auto-derive linked-library dependencies from the binary.
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "onboard, policykit-1")
     set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
     set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 

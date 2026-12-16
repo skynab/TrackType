@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 # Qt 6, as for the app (see the top-level CMakeLists.txt).
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Test)
 
 # tracktype_test(<ctest name> <source> [libraries...])
 # One QtTest executable, named after its source file, registered with ctest.
@@ -40,6 +40,10 @@ tracktype_test(ModelProvisioner tst_modelprovisioner.cpp tracktype_models)
 
 # Clipboard paste mode: the user's clipboard comes back, once, in full.
 tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
+
+# The voice-commands editor: outputs shown escaped and read back unchanged,
+# phrases normalized, empty rows dropped.
+tracktype_test(CommandsEditor tst_commandseditor.cpp tracktype_ui)
 
 # AudioCapture: start/stop teardown, correct with or without a microphone.
 tracktype_test(AudioCapture tst_audiocapture.cpp tracktype_audio)

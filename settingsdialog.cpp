@@ -1,5 +1,6 @@
 #include "settingsdialog.h"
 #include "audiocapture.h"
+#include "commandseditor.h"
 #include "languages.h"
 #include "modelmanager.h"
 #include "theme.h"
@@ -10,51 +11,16 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QLabel>
 #include <QPainter>
 #include <QAbstractButton>
 #include <QPushButton>
 #include <QSvgRenderer>
-#include <QMessageBox>
-#include <QTableWidget>
 #include <QTabWidget>
-#include <QHeaderView>
-#include <QProcess>
-#include <QProgressDialog>
-#include <QStandardPaths>
-#include <QSysInfo>
 #ifdef Q_OS_MACOS
 #  include <QDesktopServices>
 #  include <QUrl>
 #endif
-
-namespace {
-// Make control characters visible/editable in the commands table.
-QString escapeForEditor(const QString& s)
-{
-    QString e = s;
-    e.replace('\\', "\\\\");
-    e.replace('\n', "\\n");
-    e.replace('\t', "\\t");
-    return e;
-}
-QString unescapeFromEditor(const QString& s)
-{
-    QString out;
-    for (int i = 0; i < s.size(); ++i) {
-        if (s.at(i) == '\\' && i + 1 < s.size()) {
-            const QChar n = s.at(++i);
-            if (n == 'n') out += '\n';
-            else if (n == 't') out += '\t';
-            else out += n;             // includes "\\" → "\"
-        } else {
-            out += s.at(i);
-        }
-    }
-    return out;
-}
-} // namespace
 
 // Colours are Theme tokens (theme.h), filled in by Theme::css().  The orange
 // QPushButton rules come from Theme::primaryButtonCss().
@@ -253,9 +219,7 @@ void SettingsDialog::retranslateUi()
         m_tabs->setTabText(1, tr("Dictation"));
         m_tabs->setTabText(2, tr("Voice commands"));
     }
-    m_cmdTable->setHorizontalHeaderLabels({tr("Spoken phrase"), tr("Output")});
-    m_btnAddCmd->setText(tr("Add"));
-    m_btnRemoveCmd->setText(tr("Remove"));
+    m_commands->retranslateUi();
     m_lblEdgeLock->setText(tr("Lock to screen edge:"));
     m_cmbEdgeLock->setItemText(0, tr("None"));
     m_cmbEdgeLock->setItemText(1, tr("Left edge"));
@@ -284,18 +248,14 @@ void SettingsDialog::retranslateUi()
     m_lblOpacity->setText(tr("Opacity:"));
     m_lblLanguage->setText(tr("Language:"));
     m_resetBtn->setText(tr("Reset to Defaults"));
-    m_btnOnScreenKbd->setText(tr("Open On-Screen Keyboard"));
 }
 
 // ── UI construction ───────────────────────────────────────────────────────────
 
-void SettingsDialog::buildUi()
+namespace {
+// The OptiTrack logo, app name and version across the top of the dialog.
+QWidget* makeBrandHeader()
 {
-    auto* root = new QVBoxLayout(this);
-    root->setSpacing(10);
-    root->setContentsMargins(14, 14, 14, 14);
-
-    // ── Brand header ──────────────────────────────────────────
     auto* header = new QWidget;
     header->setObjectName("appHeader");
     header->setStyleSheet(
@@ -347,24 +307,63 @@ void SettingsDialog::buildUi()
     nameLay->addWidget(versionLbl);
     hLay->addLayout(nameLay);
     hLay->addStretch(1);
+    return header;
+}
 
-    root->addWidget(header);
+// A form layout for one settings page, laid out the same on every page.
+QFormLayout* makePageForm(QWidget* page)
+{
+    auto* form = new QFormLayout(page);
+    form->setSpacing(6);
+    form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    form->setLabelAlignment(Qt::AlignHCenter);
+    return form;
+}
+} // namespace
 
-    // ── Tab pages ─────────────────────────────────────────────
-    // "wfl" is the Window page form, "dfl" the Dictation page form; each lives in
-    // its own QWidget added to the tab bar (top) further below.  The Voice-commands
-    // page is built later as a third tab.
-    auto styleForm = [](QFormLayout* fl){
-        fl->setSpacing(6);
-        fl->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
-        fl->setLabelAlignment(Qt::AlignHCenter);
-    };
-    auto* winPage  = new QWidget;
-    auto* wfl      = new QFormLayout(winPage);
-    styleForm(wfl);
-    auto* dictPage = new QWidget;
-    auto* dfl      = new QFormLayout(dictPage);
-    styleForm(dfl);
+void SettingsDialog::buildUi()
+{
+    auto* root = new QVBoxLayout(this);
+    root->setSpacing(10);
+    root->setContentsMargins(14, 14, 14, 14);
+    root->addWidget(makeBrandHeader());
+
+    // Language is a global control: it sits above the tabs, not inside a page.
+    // Language names are shown in their native script — intentionally not tr()
+    m_lblLanguage = new QLabel(tr("Language:"));
+    m_cmbLanguage = new QComboBox;
+    m_cmbLanguage->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    m_cmbLanguage->setMinimumWidth(130);
+    for (const Language& l : Languages::ui())
+        m_cmbLanguage->addItem(l.nativeName, l.code);
+    auto* langRow = new QHBoxLayout;
+    langRow->addWidget(m_lblLanguage);
+    langRow->addWidget(m_cmbLanguage);
+    langRow->addStretch(1);
+    root->addLayout(langRow);
+
+    m_commands = new CommandsEditor;
+    m_tabs = new QTabWidget;
+    m_tabs->addTab(buildWindowPage(),    tr("Window"));
+    m_tabs->addTab(buildDictationPage(), tr("Dictation"));
+    m_tabs->addTab(m_commands,           tr("Voice commands"));
+    root->addWidget(m_tabs);
+
+    // ── Buttons ───────────────────────────────────────────────
+    m_buttons  = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+#ifdef Q_OS_LINUX
+    // On Linux/GTK the system theme injects icons into standard buttons; remove them.
+    for (QAbstractButton* btn : m_buttons->buttons())
+        btn->setIcon(QIcon());
+#endif
+    m_resetBtn = m_buttons->addButton(tr("Reset to Defaults"), QDialogButtonBox::ResetRole);
+    root->addWidget(m_buttons);
+}
+
+QWidget* SettingsDialog::buildWindowPage()
+{
+    auto* page = new QWidget;
+    auto* form = makePageForm(page);
 
     auto* opRow = new QHBoxLayout;
     m_opacitySlider = new QSlider(Qt::Horizontal);
@@ -393,6 +392,26 @@ void SettingsDialog::buildUi()
     m_chkXMinimizesApp  = new QCheckBox(tr("Top X minimizes app"));
     m_chkLaunchOnStartup= new QCheckBox(tr("Launch on system startup"));
     m_chkAudio          = new QCheckBox(tr("Audio feedback"));
+
+    m_lblOpacity  = new QLabel(tr("Opacity:"));
+    form->addRow(m_lblOpacity, opRow);
+    form->addRow(m_lblEdgeLock, m_cmbEdgeLock);
+    form->addRow(m_chkEdgeHide);
+    form->addRow(m_chkAlwaysOnTop);
+    // "Start minimized to tray" hidden from the UI — not added to the layout.
+    // The checkbox is still constructed above so load/save/retranslate refs stay valid.
+    // form->addRow(m_chkStartMinimized);
+    form->addRow(m_chkXMinimizesApp);
+    form->addRow(m_chkLaunchOnStartup);
+    form->addRow(m_chkAudio);
+
+    return page;
+}
+
+QWidget* SettingsDialog::buildDictationPage()
+{
+    auto* page = new QWidget;
+    auto* form = makePageForm(page);
 
     // Microphone selection — enumerated from AudioCapture; the first entry is the
     // system default (empty id) so the app follows OS default-device changes.
@@ -463,37 +482,14 @@ void SettingsDialog::buildUi()
     m_hotkeyEdit = new QKeySequenceEdit;   // only the first chord is used
     m_chkPushToTalk = new QCheckBox(tr("Hold to talk (push-to-talk)"));
 
-    // Language names are shown in their native script — intentionally not tr()
-    m_cmbLanguage = new QComboBox;
-    m_cmbLanguage->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    m_cmbLanguage->setMinimumWidth(130);
-    for (const Language& l : Languages::ui())
-        m_cmbLanguage->addItem(l.nativeName, l.code);
-
-    m_lblOpacity  = new QLabel(tr("Opacity:"));
-    m_lblLanguage = new QLabel(tr("Language:"));
-
-    // Window page
-    wfl->addRow(m_lblOpacity, opRow);
-    wfl->addRow(m_lblEdgeLock, m_cmbEdgeLock);
-    wfl->addRow(m_chkEdgeHide);
-    wfl->addRow(m_chkAlwaysOnTop);
-    // "Start minimized to tray" hidden from the UI — not added to the layout.
-    // The checkbox is still constructed above so load/save/retranslate refs stay valid.
-    // wfl->addRow(m_chkStartMinimized);
-    wfl->addRow(m_chkXMinimizesApp);
-    wfl->addRow(m_chkLaunchOnStartup);
-    wfl->addRow(m_chkAudio);
-
-    // Dictation page
-    dfl->addRow(m_lblInputDevice, m_cmbInputDevice);
-    dfl->addRow(m_lblSttModel,    m_cmbSttModel);
-    dfl->addRow(m_lblSttLanguage, m_cmbSttLanguage);
-    dfl->addRow(m_lblInjectMode,  m_cmbInjectMode);
-    dfl->addRow(m_chkInjectPartials);
-    dfl->addRow(m_chkAutoFormat);
-    dfl->addRow(m_lblHotkey,    m_hotkeyEdit);
-    dfl->addRow(m_chkPushToTalk);
+    form->addRow(m_lblInputDevice, m_cmbInputDevice);
+    form->addRow(m_lblSttModel,    m_cmbSttModel);
+    form->addRow(m_lblSttLanguage, m_cmbSttLanguage);
+    form->addRow(m_lblInjectMode,  m_cmbInjectMode);
+    form->addRow(m_chkInjectPartials);
+    form->addRow(m_chkAutoFormat);
+    form->addRow(m_lblHotkey,    m_hotkeyEdit);
+    form->addRow(m_chkPushToTalk);
 
 #ifdef Q_OS_MACOS
     // macOS needs Accessibility permission for TrackType to type into other apps.
@@ -505,186 +501,11 @@ void SettingsDialog::buildUi()
             "x-apple.systempreferences:"
             "com.apple.preference.security?Privacy_Accessibility"));
     });
-    dfl->addRow(m_lblPermissions, m_btnAccessibility);
+    form->addRow(m_lblPermissions, m_btnAccessibility);
 #endif
 
-    m_btnOnScreenKbd = new QPushButton(tr("Open On-Screen Keyboard"));
-    m_btnOnScreenKbd->setFlat(true);
-    wfl->addRow(m_btnOnScreenKbd);
-    connect(m_btnOnScreenKbd, &QPushButton::clicked, this, [this]() {
-#if defined(Q_OS_WIN)
-        // Build full path from %SystemRoot% so PATH resolution isn't needed.
-        const QString sysRoot = QString::fromLocal8Bit(qgetenv("SystemRoot"));
-        const QString osk = (sysRoot.isEmpty() ? QString("C:\\Windows") : sysRoot)
-                            + "\\System32\\osk.exe";
-        QProcess::startDetached(osk, {});
-#elif defined(Q_OS_MACOS)
-        // The macOS Accessibility Keyboard is a system service, not a standalone app.
-        // Navigate to Accessibility > Keyboard in System Settings so the user can
-        // enable it — once enabled it appears as a persistent floating keyboard.
-        const int macMajor = QSysInfo::productVersion().split('.').value(0).toInt();
-        if (macMajor >= 13) {
-            // macOS 13 Ventura+ uses the new System Settings URL scheme
-            QDesktopServices::openUrl(QUrl(
-                "x-apple.systempreferences:"
-                "com.apple.Accessibility-Settings.extension?Keyboard"));
-        } else {
-            QDesktopServices::openUrl(QUrl(
-                "x-apple.systempreferences:"
-                "com.apple.preference.universalaccess?Keyboard"));
-        }
-#else
-        // Prefer Wayland-native keyboards on Wayland to avoid X11 keyboards
-        // starting (returning true) and then immediately crashing on pure Wayland.
-        const bool onWayland = !qgetenv("WAYLAND_DISPLAY").isEmpty();
-        const QStringList kbs = onWayland
-            ? QStringList{"onboard", "squeekboard", "wvkbd",
-                          "maliit-keyboard", "florence", "kvkbd", "matchbox-keyboard"}
-            : QStringList{"onboard", "florence", "xvkbd", "kvkbd", "matchbox-keyboard"};
-        for (const QString& kb : kbs) {
-            if (QProcess::startDetached(kb, {}))
-                return;
-        }
-        promptInstallOnScreenKeyboard();
-#endif
-    });
-
-    // Language is a global control: it sits above the tabs, not inside a page.
-    auto* langRow = new QHBoxLayout;
-    langRow->addWidget(m_lblLanguage);
-    langRow->addWidget(m_cmbLanguage);
-    langRow->addStretch(1);
-    root->addLayout(langRow);
-
-    // ── Tabs (bar on top) ─────────────────────────────────────
-    m_tabs = new QTabWidget;
-    m_tabs->addTab(winPage,  tr("Window"));
-    m_tabs->addTab(dictPage, tr("Dictation"));
-    root->addWidget(m_tabs);
-
-    // ── Voice commands tab ────────────────────────────────────
-    auto* cmdPage = new QWidget;
-    auto* cmdLay  = new QVBoxLayout(cmdPage);
-    cmdLay->setSpacing(6);
-
-    m_cmdTable = new QTableWidget(0, 2);
-    m_cmdTable->setHorizontalHeaderLabels({tr("Spoken phrase"), tr("Output")});
-    m_cmdTable->horizontalHeader()->setStretchLastSection(true);
-    m_cmdTable->verticalHeader()->setVisible(false);
-    m_cmdTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_cmdTable->setMaximumHeight(140);
-    cmdLay->addWidget(m_cmdTable);
-
-    auto* cmdBtns = new QHBoxLayout;
-    m_btnAddCmd    = new QPushButton(tr("Add"));
-    m_btnRemoveCmd = new QPushButton(tr("Remove"));
-    m_btnAddCmd->setProperty("flat", true);
-    m_btnRemoveCmd->setProperty("flat", true);
-    cmdBtns->addStretch(1);
-    cmdBtns->addWidget(m_btnAddCmd);
-    cmdBtns->addWidget(m_btnRemoveCmd);
-    cmdLay->addLayout(cmdBtns);
-
-    connect(m_btnAddCmd, &QPushButton::clicked, this, [this]{
-        const int row = m_cmdTable->rowCount();
-        m_cmdTable->insertRow(row);
-        m_cmdTable->setItem(row, 0, new QTableWidgetItem);
-        m_cmdTable->setItem(row, 1, new QTableWidgetItem);
-        m_cmdTable->editItem(m_cmdTable->item(row, 0));
-    });
-    connect(m_btnRemoveCmd, &QPushButton::clicked, this, [this]{
-        const int row = m_cmdTable->currentRow();
-        if (row >= 0)
-            m_cmdTable->removeRow(row);
-    });
-
-    m_tabs->addTab(cmdPage, tr("Voice commands"));
-
-    // ── Buttons ───────────────────────────────────────────────
-    m_buttons  = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-#ifdef Q_OS_LINUX
-    // On Linux/GTK the system theme injects icons into standard buttons; remove them.
-    for (QAbstractButton* btn : m_buttons->buttons())
-        btn->setIcon(QIcon());
-#endif
-    m_resetBtn = m_buttons->addButton(tr("Reset to Defaults"), QDialogButtonBox::ResetRole);
-    root->addWidget(m_buttons);
+    return page;
 }
-
-#ifdef Q_OS_LINUX
-void SettingsDialog::promptInstallOnScreenKeyboard()
-{
-    // Build the install command for "onboard" (the keyboard the launcher tries
-    // first, packaged on every major distro) using whichever package manager is
-    // present.  Elevation is done with pkexec so the user gets a graphical
-    // password prompt rather than needing a terminal.
-    const QString pkexec = QStandardPaths::findExecutable("pkexec");
-    QStringList   installArgs;
-    if (!QStandardPaths::findExecutable("apt-get").isEmpty())
-        installArgs = {"env", "DEBIAN_FRONTEND=noninteractive",
-                       "apt-get", "install", "-y", "onboard"};
-    else if (!QStandardPaths::findExecutable("dnf").isEmpty())
-        installArgs = {"dnf", "install", "-y", "onboard"};
-    else if (!QStandardPaths::findExecutable("zypper").isEmpty())
-        installArgs = {"zypper", "--non-interactive", "install", "onboard"};
-    else if (!QStandardPaths::findExecutable("pacman").isEmpty())
-        installArgs = {"pacman", "-S", "--noconfirm", "onboard"};
-
-    // Without pkexec or a recognised package manager, fall back to advising.
-    if (pkexec.isEmpty() || installArgs.isEmpty()) {
-        QMessageBox::information(this, tr("On-Screen Keyboard"),
-            tr("No on-screen keyboard was found.\n"
-               "Please install 'onboard' or 'florence'."));
-        return;
-    }
-
-    if (QMessageBox::question(this, tr("On-Screen Keyboard"),
-            tr("No on-screen keyboard is installed. Install 'onboard' now?\n"
-               "You'll be asked for your password."),
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes)
-        return;
-
-    // Run the install asynchronously behind a busy dialog so the settings
-    // window stays responsive during the download.
-    auto* proc     = new QProcess(this);
-    auto* progress = new QProgressDialog(tr("Installing on-screen keyboard…"),
-                                         QString(), 0, 0, this);
-    progress->setWindowTitle(tr("On-Screen Keyboard"));
-    progress->setWindowModality(Qt::WindowModal);
-    progress->setMinimumDuration(0);
-    progress->setCancelButton(nullptr);   // apt cannot be safely interrupted mid-run
-    progress->show();
-
-    connect(proc, &QProcess::finished,
-            this, [this, proc, progress](int code, QProcess::ExitStatus status) {
-        progress->close();
-        progress->deleteLater();
-        proc->deleteLater();
-        if (status == QProcess::NormalExit && code == 0) {
-            if (!QProcess::startDetached("onboard", {}))
-                QMessageBox::information(this, tr("On-Screen Keyboard"),
-                    tr("'onboard' was installed. Click the button again to open it."));
-        } else {
-            QMessageBox::warning(this, tr("On-Screen Keyboard"),
-                tr("The on-screen keyboard could not be installed automatically.\n"
-                   "You can install it from a terminal with:  sudo apt install onboard"));
-        }
-    });
-    connect(proc, &QProcess::errorOccurred, this,
-            [this, proc, progress](QProcess::ProcessError e) {
-        if (e != QProcess::FailedToStart)
-            return;   // other errors are followed by finished(), handled above
-        progress->close();
-        progress->deleteLater();
-        proc->deleteLater();
-        QMessageBox::warning(this, tr("On-Screen Keyboard"),
-            tr("Could not launch the installer (pkexec).\n"
-               "You can install it from a terminal with:  sudo apt install onboard"));
-    });
-
-    proc->start(pkexec, installArgs);
-}
-#endif
 
 void SettingsDialog::loadFrom(const AppSettings& s)
 {
@@ -721,13 +542,7 @@ void SettingsDialog::loadFrom(const AppSettings& s)
     m_hotkeyEdit->setKeySequence(QKeySequence(s.hotkey));
     m_chkPushToTalk->setChecked(s.hotkeyPushToTalk);
 
-    m_cmdTable->setRowCount(0);
-    for (auto it = s.commands.constBegin(); it != s.commands.constEnd(); ++it) {
-        const int row = m_cmdTable->rowCount();
-        m_cmdTable->insertRow(row);
-        m_cmdTable->setItem(row, 0, new QTableWidgetItem(it.key()));
-        m_cmdTable->setItem(row, 1, new QTableWidgetItem(escapeForEditor(it.value())));
-    }
+    m_commands->setCommands(s.commands);
 
     for (int i = 0; i < m_cmbLanguage->count(); ++i) {
         if (m_cmbLanguage->itemData(i).toString() == s.language) {
@@ -762,16 +577,7 @@ AppSettings SettingsDialog::readUi() const
     s.hotkey           = m_hotkeyEdit->keySequence().toString(QKeySequence::PortableText);
     s.hotkeyPushToTalk = m_chkPushToTalk->isChecked();
 
-    QMap<QString, QString> cmds;
-    for (int row = 0; row < m_cmdTable->rowCount(); ++row) {
-        const QTableWidgetItem* p = m_cmdTable->item(row, 0);
-        const QTableWidgetItem* o = m_cmdTable->item(row, 1);
-        const QString phrase = p ? p->text().trimmed().toLower() : QString();
-        if (phrase.isEmpty())
-            continue;
-        cmds.insert(phrase, o ? unescapeFromEditor(o->text()) : QString());
-    }
-    s.commands         = cmds;
+    s.commands         = m_commands->commands();
 
     s.language         = m_cmbLanguage->currentData().toString();
     return s;

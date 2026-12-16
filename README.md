@@ -164,6 +164,7 @@ TrackType/
 │                            user's clipboard
 ├── macos_utils.h/.mm     — macOS window-behaviour helper
 ├── settingsdialog.h/cpp  — Configuration dialog
+├── commandseditor.h/cpp — The voice-commands table in the Settings dialog
 ├── modelprovisioner.h/cpp — Finds the speech model file or downloads and verifies it
 ├── utterancesegmenter.h/cpp — Splits the audio stream into utterances; paces previews
 ├── appsettings.h/cpp     — AppSettings: every preference, its default, and its saved key

@@ -6,9 +6,9 @@
 #include <QMap>
 
 QT_BEGIN_NAMESPACE
-class QTableWidget;
 class QTabWidget;
 QT_END_NAMESPACE
+class CommandsEditor;
 #include <QDialogButtonBox>
 #include <QGroupBox>
 #include <QLabel>
@@ -36,17 +36,13 @@ protected:
 
 private:
     void buildUi();
+    QWidget* buildWindowPage();      // the "Window" tab
+    QWidget* buildDictationPage();   // the "Dictation" tab
     void loadFrom(const AppSettings& s);
     AppSettings readUi() const;
     void retranslateUi();
     void applyLanguagePreview(const QString& lang);
     void cleanupPreviewTranslator();
-#ifdef Q_OS_LINUX
-    // When no on-screen keyboard is installed, offer to install one through the
-    // system package manager (with a graphical pkexec password prompt) rather
-    // than just reporting that none was found.
-    void promptInstallOnScreenKeyboard();
-#endif
 
     AppSettings  m_settings;
     QTranslator* m_previewTranslator = nullptr;
@@ -55,10 +51,8 @@ private:
     // ── Settings tabs (tab labels need retranslation) ─────────
     QTabWidget* m_tabs = nullptr;
 
-    // Voice-commands editor.
-    QTableWidget* m_cmdTable     = nullptr;
-    QPushButton*  m_btnAddCmd    = nullptr;
-    QPushButton*  m_btnRemoveCmd = nullptr;
+    // The "Voice commands" tab.
+    CommandsEditor* m_commands = nullptr;
 
     // ── Form-row labels (need retranslation) ──────────────────
     QLabel* m_lblOpacity  = nullptr;
@@ -98,5 +92,4 @@ private:
 
     QDialogButtonBox* m_buttons;
     QPushButton*      m_resetBtn       = nullptr;
-    QPushButton*      m_btnOnScreenKbd = nullptr;
 };
