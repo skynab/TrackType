@@ -1,4 +1,7 @@
 #include "tsparser.h"
+
+#include "languages.h"
+
 #include <QCoreApplication>
 #include <QFile>
 #include <QStandardPaths>
@@ -56,7 +59,7 @@ bool TsTranslator::isEmpty() const
 // ─── loadBestTranslator ───────────────────────────────────────────────────────
 QTranslator* loadBestTranslator(const QString& lang, QObject* parent)
 {
-    if (lang == "en") return nullptr;
+    if (lang == Languages::kSourceUiLanguage) return nullptr;
 
     const QString stem = "tracktype_" + lang;
 

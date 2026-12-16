@@ -14,6 +14,7 @@
 #include <QIcon>
 #include <QSize>
 #include "translations/tsparser.h"
+#include "languages.h"
 #include "audiocapture.h"
 #include "levelmeter.h"
 #include "whisperengine.h"
@@ -741,7 +742,7 @@ void MainWindow::installLanguage(const QString& lang)
         m_translator = nullptr;
     }
 
-    if (lang != "en") {
+    if (lang != Languages::kSourceUiLanguage) {
         m_translator = loadBestTranslator(lang, this);
         if (m_translator)
             qApp->installTranslator(m_translator);

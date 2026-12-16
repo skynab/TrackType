@@ -113,8 +113,8 @@ ctest --test-dir build-tests --output-on-failure
 
 ## Translations
 
-All translation `.ts` files are embedded directly in the binary via
-`resources.qrc` and parsed at runtime — **no external tools are required** for any
+All translation `.ts` files in `translations/` are embedded directly in the binary
+(CMake finds them; see `CMakeLists.txt`) and parsed at runtime — **no external tools are required** for any
 language to work. If Qt LinguistTools (`lrelease`) happen to be installed, CMake
 also compiles the `.ts` files to binary `.qm` format, which loads slightly faster.
 
@@ -144,16 +144,20 @@ loads slightly faster.
 ### Adding a new language
 
 1. Create `translations/tracktype_<code>.ts` following the format of an existing file.
-2. Add it to `resources.qrc` (under the `/translations` prefix) so it is embedded in the binary.
-3. Add a `m_cmbLanguage->addItem(...)` entry in `SettingsDialog::buildUi()` (`settingsdialog.cpp`).
-4. Add it to the `TS_FILES` list in `CMakeLists.txt` (kept in step with `resources.qrc`) so CMake also compiles a `.qm` file when LinguistTools are available.
+   CMake picks it up: it is embedded in the binary and, when LinguistTools are
+   available, compiled to a `.qm` file.
+2. Add the code and the language's own name for itself to `Languages::ui()` in
+   `languages.cpp`; that list fills the language picker in Settings.
+
+`tst_languages` fails if a `.ts` file has no entry in `Languages::ui()`, or an
+entry has no `.ts` file.
 
 ## Project Structure
 
 ```
 TrackType/
 ├── CMakeLists.txt        — Build system
-├── resources.qrc         — Embedded icons, sounds, and translation files
+├── resources.qrc         — Embedded icons and sounds (translations: CMakeLists.txt)
 ├── icons/                — SVG toolbar icons
 ├── sounds/               — Audio cues
 ├── translations/         — Qt Linguist .ts sources + runtime .ts parser
@@ -176,6 +180,7 @@ TrackType/
 ├── modelprovisioner.h/cpp — Finds the speech model file or downloads and verifies it
 ├── utterancesegmenter.h/cpp — Splits the audio stream into utterances; paces previews
 ├── appsettings.h/cpp     — AppSettings: every preference, its default, and its saved key
+├── languages.h/cpp       — The UI and speech languages the settings offer
 └── tests/                — Unit tests (ctest)
 ```
 

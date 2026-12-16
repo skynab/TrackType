@@ -58,6 +58,7 @@ add_library(tracktype_core STATIC
     appsettings.cpp         appsettings.h
     dictationcontroller.cpp dictationcontroller.h
     languagepolicy.cpp      languagepolicy.h
+    languages.cpp           languages.h
     modelmanager.cpp        modelmanager.h
     nonspeechfilter.cpp     nonspeechfilter.h
     pcmconverter.cpp        pcmconverter.h
@@ -233,24 +234,19 @@ if(BUILD_TESTS)
 endif()
 
 # ── Translations ──────────────────────────────────────────────────────────────
-# Every translation in resources.qrc.
-set(TS_FILES
-    translations/tracktype_ar.ts
-    translations/tracktype_bn.ts
-    translations/tracktype_cs.ts
-    translations/tracktype_es.ts
-    translations/tracktype_fr.ts
-    translations/tracktype_hi.ts
-    translations/tracktype_ja.ts
-    translations/tracktype_ko.ts
-    translations/tracktype_pt.ts
-    translations/tracktype_ru.ts
-    translations/tracktype_ur.ts
-    translations/tracktype_zh_CN.ts
-)
+# Every translations/tracktype_<code>.ts, found here rather than listed: adding
+# a language is its .ts file plus its row in Languages::ui() (languages.cpp),
+# and tst_languages checks the two agree.
+file(GLOB TS_FILES CONFIGURE_DEPENDS
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" translations/tracktype_*.ts)
 
-# .ts files are embedded in resources.qrc and parsed at runtime by TsTranslator
-# — no lrelease required for the build.
+# Embedded as :/translations/tracktype_<code>.ts and parsed at runtime by
+# TsTranslator — no lrelease required for the build.
+qt_add_resources(TrackType "translations"
+    PREFIX "/translations"
+    BASE   "translations"
+    FILES  ${TS_FILES}
+)
 # If LinguistTools ARE available, also compile .qm files for faster startup.
 if(Qt6LinguistTools_FOUND)
     qt_add_lrelease(TrackType

@@ -1,5 +1,6 @@
 #include "settingsdialog.h"
 #include "audiocapture.h"
+#include "languages.h"
 #include "modelmanager.h"
 #include "theme.h"
 #include "translations/tsparser.h"
@@ -194,7 +195,7 @@ void SettingsDialog::applyLanguagePreview(const QString& lang)
         m_previewTranslator = nullptr;
     }
 
-    if (lang != "en") {
+    if (lang != Languages::kSourceUiLanguage) {
         m_previewTranslator = loadBestTranslator(lang, this);
         if (m_previewTranslator)
             qApp->installTranslator(m_previewTranslator);
@@ -418,16 +419,8 @@ void SettingsDialog::buildUi()
     m_cmbSttLanguage->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_cmbSttLanguage->setMinimumWidth(130);
     m_cmbSttLanguage->addItem(tr("Auto-detect"), "auto");
-    m_cmbSttLanguage->addItem("English",    "en");
-    m_cmbSttLanguage->addItem("Français",   "fr");
-    m_cmbSttLanguage->addItem("Español",    "es");
-    m_cmbSttLanguage->addItem("Deutsch",    "de");
-    m_cmbSttLanguage->addItem("Italiano",   "it");
-    m_cmbSttLanguage->addItem("Português",  "pt");
-    m_cmbSttLanguage->addItem("Русский",    "ru");
-    m_cmbSttLanguage->addItem("中文",        "zh");
-    m_cmbSttLanguage->addItem("日本語",      "ja");
-    m_cmbSttLanguage->addItem("한국어",      "ko");
+    for (const Language& l : Languages::speech())
+        m_cmbSttLanguage->addItem(l.nativeName, l.code);
 
     // Disable the language picker for English-only (.en) models.
     connect(m_cmbSttModel, &QComboBox::currentIndexChanged,
@@ -471,19 +464,8 @@ void SettingsDialog::buildUi()
     m_cmbLanguage = new QComboBox;
     m_cmbLanguage->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_cmbLanguage->setMinimumWidth(130);
-    m_cmbLanguage->addItem("English",   "en");
-    m_cmbLanguage->addItem("Čeština",   "cs");
-    m_cmbLanguage->addItem("Français",  "fr");
-    m_cmbLanguage->addItem("Español",   "es");
-    m_cmbLanguage->addItem("中文简体",   "zh_CN");
-    m_cmbLanguage->addItem("日本語",     "ja");
-    m_cmbLanguage->addItem("한국어",     "ko");
-    m_cmbLanguage->addItem("हिन्दी",    "hi");
-    m_cmbLanguage->addItem("العربية",   "ar");
-    m_cmbLanguage->addItem("বাংলা",     "bn");
-    m_cmbLanguage->addItem("Português", "pt");
-    m_cmbLanguage->addItem("Русский",   "ru");
-    m_cmbLanguage->addItem("اردو",      "ur");
+    for (const Language& l : Languages::ui())
+        m_cmbLanguage->addItem(l.nativeName, l.code);
 
     m_lblOpacity  = new QLabel(tr("Opacity:"));
     m_lblLanguage = new QLabel(tr("Language:"));

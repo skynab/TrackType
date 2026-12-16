@@ -18,6 +18,7 @@ endfunction()
 tracktype_test(AppSettings         tst_appsettings.cpp         tracktype_core)  # QSettings keys, defaults, round trip
 tracktype_test(DictationController tst_dictationcontroller.cpp tracktype_core)  # the session: typing, retracting, undo, pause
 tracktype_test(LanguagePolicy      tst_languagepolicy.cpp      tracktype_core)  # per-session language lock for auto-detect
+tracktype_test(Languages           tst_languages.cpp           tracktype_core)  # language tables; UI list = translation files
 tracktype_test(NonSpeechFilter     tst_nonspeechfilter.cpp     tracktype_core)  # drops whisper's captions for non-speech sounds
 tracktype_test(PcmConverter        tst_pcmconverter.cpp        tracktype_core)  # device format → 16 kHz mono 16-bit
 tracktype_test(SpeechDetector      tst_speechdetector.cpp      tracktype_core)  # framing + adaptive speech/silence decisions
@@ -25,6 +26,9 @@ tracktype_test(TextNormalizer      tst_textnormalizer.cpp      tracktype_core)  
 tracktype_test(Theme               tst_theme.cpp               tracktype_core)  # style-sheet colour tokens
 tracktype_test(TranscriptProcessor tst_transcriptprocessor.cpp tracktype_core)  # command map + dictation passthrough
 tracktype_test(UtteranceSegmenter  tst_utterancesegmenter.cpp  tracktype_core)  # utterances, lead-in, partial pacing, length cap
+# Languages checks its UI list against the translation files themselves.
+target_compile_definitions(tst_languages PRIVATE
+    TT_TRANSLATIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../translations")
 
 # WER scorer used by the dictation eval.
 tracktype_test(Wer tst_wer.cpp)
