@@ -143,13 +143,13 @@ entry has no `.ts` file.
 
 ```
 TrackType/
-├── CMakeLists.txt        — Build system (one static library per src/ area, plus the app)
+├── CMakeLists.txt        — Build system (one static library per src/ area, plus the app;
+│                            fetches whisper.cpp v1.9.1)
 ├── resources.qrc         — Embedded icons and sounds (translations: CMakeLists.txt)
 ├── icons/                — SVG toolbar icons
 ├── sounds/               — Audio cues
 ├── translations/         — Qt Linguist .ts sources (compiled and embedded by CMake)
 ├── installer/            — Windows (WiX), Linux (.desktop, deb) packaging
-├── third_party/whisper/  — Vendored whisper.cpp
 ├── tests/                — Unit tests (ctest)
 └── src/
     ├── main.cpp          — Entry point

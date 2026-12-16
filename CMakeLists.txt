@@ -13,13 +13,26 @@ set(CMAKE_AUTOUIC ON)
 find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg Multimedia Network LinguistTools)
 message(STATUS "TrackType: building with Qt6 ${Qt6_VERSION}")
 
-# ── whisper.cpp (vendored, third_party/whisper) ───────────────────────────────
+# ── whisper.cpp (fetched at configure time, pinned) ───────────────────────────
+# The v1.9.1 release source, checked against its SHA-256; to update, change the
+# URL and the hash together.  It is downloaded once per build folder.  To build
+# offline, point CMake at an unpacked copy of the same release:
+#   cmake -B build -DFETCHCONTENT_SOURCE_DIR_WHISPER=/path/to/whisper.cpp-1.9.1
+include(FetchContent)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)   # extracted files get the extraction time
+endif()
+FetchContent_Declare(whisper
+    URL      https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.1.tar.gz
+    URL_HASH SHA256=147267177eef7b22ec3d2476dd514d1b12e160e176230b740e3d1bd600118447
+)
+
 # Built as a static library, CPU-only — all GPU/accelerator backends and the
 # upstream examples/tests are disabled before pulling the project in.  Linking
 # the `whisper` target transitively provides ggml and the whisper.h include path.
 #
 # These are forced CACHE values (not plain variables) so they win regardless of
-# the policy version (CMP0077) in effect inside the vendored subproject.
+# the policy version (CMP0077) in effect inside the whisper.cpp project.
 set(BUILD_SHARED_LIBS        OFF CACHE BOOL "" FORCE)   # static whisper + ggml
 set(WHISPER_BUILD_TESTS      OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_EXAMPLES   OFF CACHE BOOL "" FORCE)
@@ -38,11 +51,11 @@ set(GGML_BLAS                OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP              OFF CACHE BOOL "" FORCE)   # no OpenMP runtime dep
 set(GGML_NATIVE              OFF CACHE BOOL "" FORCE)   # portable (no -march=native)
 
-# Don't run Qt autogen (moc/uic/rcc) over the vendored C/C++ sources.
+# Don't run Qt autogen (moc/uic/rcc) over the whisper.cpp sources.
 set(CMAKE_AUTOMOC OFF)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC OFF)
-add_subdirectory(third_party/whisper)
+FetchContent_MakeAvailable(whisper)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)

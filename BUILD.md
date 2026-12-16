@@ -1,6 +1,6 @@
 # Building TrackType
 
-TrackType is a Qt 6 (C++17) app that vendors **whisper.cpp** for on-device
+TrackType is a Qt 6 (C++17) app that uses **whisper.cpp** for on-device
 speech-to-text. It builds CPU-only on Windows, macOS, and Linux.
 
 ## Prerequisites
@@ -11,8 +11,11 @@ speech-to-text. It builds CPU-only on Windows, macOS, and Linux.
 | macOS | Xcode 13+ | Qt 6.2+ | links Carbon (global hotkey) + ApplicationServices |
 | Linux | GCC/Clang, CMake 3.16+ | Qt 6.2+ | `libx11-dev`, `libxtst-dev` (X11/XTest injection + hotkey) |
 
-whisper.cpp is vendored under `third_party/whisper/` and built as a static
-library — no extra download or system package is required to compile it.
+whisper.cpp (v1.9.1) is downloaded by CMake when it configures a build folder,
+checked against a pinned SHA-256, and built as a static library; no system
+package is needed. To configure without network access, unpack the
+[v1.9.1 source](https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.1.tar.gz)
+somewhere and pass `-DFETCHCONTENT_SOURCE_DIR_WHISPER=/path/to/whisper.cpp-1.9.1`.
 
 ## Build
 
