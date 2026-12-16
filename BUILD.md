@@ -8,7 +8,7 @@ speech-to-text. It builds CPU-only on Windows, macOS, and Linux.
 | Platform | Toolchain | Qt | Notes |
 |---|---|---|---|
 | Windows | MSVC 2019+ | Qt 6.2+ (Multimedia, Network, Svg) | WiX 4 only needed for the installer |
-| macOS | Xcode 13+ | Qt 6.2+ | links Carbon (global hotkey) + ApplicationServices |
+| macOS | Xcode 13+ | Qt 6.2+ | links Carbon (global hotkey) + ApplicationServices; whisper uses Accelerate (macOS 13.3+) |
 | Linux | GCC/Clang, CMake 3.16+ | Qt 6.2+ | `libx11-dev`, `libxtst-dev` (X11/XTest injection + hotkey) |
 
 whisper.cpp (v1.9.1) is downloaded by CMake when it configures a build folder,

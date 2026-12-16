@@ -28,8 +28,9 @@ FetchContent_Declare(whisper
 )
 
 # Built as a static library, CPU-only — all GPU/accelerator backends and the
-# upstream examples/tests are disabled before pulling the project in.  Linking
-# the `whisper` target transitively provides ggml and the whisper.h include path.
+# upstream examples/tests are disabled before pulling the project in, except
+# Apple's Accelerate framework on macOS (below).  Linking the `whisper` target
+# transitively provides ggml and the whisper.h include path.
 #
 # These are forced CACHE values (not plain variables) so they win regardless of
 # the policy version (CMP0077) in effect inside the whisper.cpp project.
@@ -39,7 +40,6 @@ set(WHISPER_BUILD_EXAMPLES   OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER     OFF CACHE BOOL "" FORCE)
 set(GGML_METAL               OFF CACHE BOOL "" FORCE)   # no Apple GPU
 set(GGML_METAL_EMBED_LIBRARY OFF CACHE BOOL "" FORCE)
-set(GGML_ACCELERATE          OFF CACHE BOOL "" FORCE)
 set(GGML_CUDA                OFF CACHE BOOL "" FORCE)
 set(GGML_VULKAN              OFF CACHE BOOL "" FORCE)
 set(GGML_OPENCL              OFF CACHE BOOL "" FORCE)
@@ -47,9 +47,21 @@ set(GGML_HIP                 OFF CACHE BOOL "" FORCE)
 set(GGML_SYCL                OFF CACHE BOOL "" FORCE)
 set(GGML_KOMPUTE             OFF CACHE BOOL "" FORCE)
 set(GGML_RPC                 OFF CACHE BOOL "" FORCE)
-set(GGML_BLAS                OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP              OFF CACHE BOOL "" FORCE)   # no OpenMP runtime dep
 set(GGML_NATIVE              OFF CACHE BOOL "" FORCE)   # portable (no -march=native)
+
+# macOS: Accelerate ships with the OS, and ggml's BLAS backend uses it for the
+# encoder's matrix products, which every partial and final decode runs.  On an
+# M1 Pro (tiny.en, JFK sample) the encoder took ~45% less time, with the same
+# transcript.  Accelerate's BLAS interface needs macOS 13.3+.  Elsewhere there
+# is no BLAS that is always present, so both stay off.
+if(APPLE)
+    set(TT_ACCELERATE ON)
+else()
+    set(TT_ACCELERATE OFF)
+endif()
+set(GGML_ACCELERATE          ${TT_ACCELERATE} CACHE BOOL "" FORCE)
+set(GGML_BLAS                ${TT_ACCELERATE} CACHE BOOL "" FORCE)   # vendor: Apple (Accelerate)
 
 # Don't run Qt autogen (moc/uic/rcc) over the whisper.cpp sources.
 set(CMAKE_AUTOMOC OFF)
