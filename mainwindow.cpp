@@ -68,7 +68,6 @@ MainWindow::MainWindow(const AppSettings& settings, QTranslator* startupTranslat
                        QWidget* parent)
     : QWidget(parent)
     , m_settings(settings)
-    , m_persist("TrackType", "TrackType")
 {
     // Adopt any translator already installed at startup so installLanguage()
     // can remove it when the user later switches languages (e.g. back to English).
@@ -90,7 +89,7 @@ MainWindow::MainWindow(const AppSettings& settings, QTranslator* startupTranslat
     buildTray();
     updateDictationUi();
     m_edgeDock = new EdgeDock(this);
-    loadWindowSettings();
+    restoreWindowPosition();
     initAudio();
     initStt();
     setupHotkey();
@@ -593,7 +592,7 @@ void MainWindow::mouseReleaseEvent(QMouseEvent*)
 {
     m_resizeEdge = ResizeEdge::None;
     m_dragging   = false;
-    saveWindowSettings();
+    saveWindowPosition();
 }
 
 void MainWindow::paintEvent(QPaintEvent*)
@@ -666,7 +665,7 @@ void MainWindow::applySettings(const AppSettings& s)
 
     if (m_exitBtn) m_exitBtn->setToolTip(exitButtonToolTip());
 
-    s.save(m_persist);
+    s.save(*m_store);
 
     // Reconcile unconditionally: the registry/autostart entry must match the
     // setting even when it is unchanged here but was lost externally, never
@@ -715,19 +714,22 @@ void MainWindow::onTrayActivated(QSystemTrayIcon::ActivationReason reason)
     }
 }
 
-void MainWindow::saveWindowSettings()
+void MainWindow::saveWindowPosition()
 {
-    m_persist.setValue("window/pos", pos());
+    WindowState state;
+    state.position = pos();
+    state.save(*m_store);
 }
 
-void MainWindow::loadWindowSettings()
+void MainWindow::restoreWindowPosition()
 {
-    QPoint savedPos = m_persist.value("window/pos", QPoint(-1,-1)).toPoint();
-    if (savedPos.x() >= 0) {
-        move(savedPos);
+    // The saved position, if it is still on a screen (monitors can be unplugged
+    // or rearranged); otherwise the top-right of the primary screen.
+    const WindowState state = WindowState::load(*m_store);
+    if (state.position && QGuiApplication::screenAt(*state.position)) {
+        move(*state.position);
     } else {
-        // Default: top-right of primary screen
-        QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
+        const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
         move(screen.right() - width() - 20, screen.top() + 40);
     }
     m_edgeDock->setLock(m_settings.edgeLock, m_settings.edgeHide);

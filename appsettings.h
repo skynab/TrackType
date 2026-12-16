@@ -1,7 +1,11 @@
 #pragma once
 
 #include <QMap>
+#include <QPoint>
 #include <QString>
+
+#include <memory>
+#include <optional>
 
 #include "modelmanager.h"
 #include "transcriptprocessor.h"
@@ -15,9 +19,10 @@ enum class EdgeLock { None, Left, Right };
 // How recognized text is injected into the focused window.
 enum class InjectionMode { Type, ClipboardPaste };
 
-// Every user preference, with its default.  load() and save() are the only code
-// that knows the QSettings keys, so the stored format is defined in one place.
-// (The window position is saved on its own, by MainWindow, whenever it moves.)
+// Every user preference, with its default.  load() and save() here and in
+// WindowState are the only code that knows the QSettings keys, and openStore()
+// the only code that knows which file they live in, so the stored format is
+// defined in one place.
 //
 // Pure data plus QSettings, no GUI, so it is testable headless.
 struct AppSettings {
@@ -64,5 +69,17 @@ struct AppSettings {
     static AppSettings load(const QSettings& store);
 
     // Write every preference to `store`.
+    void save(QSettings& store) const;
+
+    // The user's settings file, the one existing installs already have.
+    static std::unique_ptr<QSettings> openStore();
+};
+
+// Window state the app saves as it changes rather than through the Settings
+// dialog.  Kept apart from AppSettings so saving it never writes preferences.
+struct WindowState {
+    std::optional<QPoint> position;   // top-left; none until the window is first moved
+
+    static WindowState load(const QSettings& store);
     void save(QSettings& store) const;
 };

@@ -24,6 +24,14 @@ constexpr char kHotkey[]           = "hotkey/sequence";
 constexpr char kHotkeyPushToTalk[] = "hotkey/pushToTalk";
 constexpr char kCommands[]         = "commands";
 constexpr char kLanguage[]         = "language";
+constexpr char kWindowPosition[]   = "window/pos";      // WindowState
+
+// The settings file: QSettings(organization, application).  Named here rather
+// than left to a default-constructed QSettings: that one uses
+// organizationDomain() on macOS (com.tracktype-app.TrackType.plist instead of
+// com.tracktype.TrackType.plist), so every Mac install would lose its settings.
+constexpr char kStoreOrganization[] = "TrackType";
+constexpr char kStoreApplication[]  = "TrackType";
 
 // An enum stored as its int value.  Anything outside [0, last] (a hand-edited
 // file, or one written by a newer build) gets `fallback`.
@@ -93,4 +101,27 @@ void AppSettings::save(QSettings& store) const
     for (auto it = commands.constBegin(); it != commands.constEnd(); ++it)
         cmds.insert(it.key(), it.value());
     store.setValue(kCommands, cmds);
+}
+
+std::unique_ptr<QSettings> AppSettings::openStore()
+{
+    return std::make_unique<QSettings>(QString::fromLatin1(kStoreOrganization),
+                                       QString::fromLatin1(kStoreApplication));
+}
+
+WindowState WindowState::load(const QSettings& store)
+{
+    WindowState w;
+    const QVariant pos = store.value(kWindowPosition);
+    if (pos.canConvert<QPoint>())
+        w.position = pos.toPoint();
+    return w;
+}
+
+void WindowState::save(QSettings& store) const
+{
+    if (position)
+        store.setValue(kWindowPosition, *position);
+    else
+        store.remove(kWindowPosition);
 }

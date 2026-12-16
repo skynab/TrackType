@@ -18,6 +18,11 @@ private slots:
     void saveThenLoadRoundTrips();
     void emptyCommandMapLoadsBuiltInCommands();
     void outOfRangeEnumsFallBackToDefaults();
+    void windowPositionReadsTheExistingKey();
+    void windowPositionMissingLoadsAsNone();
+    void windowPositionRoundTripsAndClears();
+    void windowStateLeavesPreferencesAlone();
+    void storeIsTheFileExistingInstallsUse();
 
 private:
     QString storePath() const { return m_path; }
@@ -169,6 +174,71 @@ void AppSettingsTest::outOfRangeEnumsFallBackToDefaults()
     const AppSettings s = AppSettings::load(store);
     QCOMPARE(int(s.injectionMode), int(InjectionMode::Type));
     QCOMPARE(int(s.edgeLock),      int(EdgeLock::None));
+}
+
+// Written by earlier builds as "window/pos"; it may be negative (a monitor left
+// of or above the primary one).
+void AppSettingsTest::windowPositionReadsTheExistingKey()
+{
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        store.setValue("window/pos", QPoint(-1200, 40));
+    }
+    const QSettings store(storePath(), QSettings::IniFormat);
+    const WindowState w = WindowState::load(store);
+    QVERIFY(w.position.has_value());
+    QCOMPARE(*w.position, QPoint(-1200, 40));
+}
+
+void AppSettingsTest::windowPositionMissingLoadsAsNone()
+{
+    const QSettings store(storePath(), QSettings::IniFormat);
+    QVERIFY(!WindowState::load(store).position.has_value());
+}
+
+void AppSettingsTest::windowPositionRoundTripsAndClears()
+{
+    QSettings store(storePath(), QSettings::IniFormat);
+    WindowState w;
+    w.position = QPoint(310, 75);
+    w.save(store);
+    QCOMPARE(WindowState::load(store).position, std::optional<QPoint>(QPoint(310, 75)));
+
+    w.position.reset();
+    w.save(store);
+    QVERIFY(!store.contains("window/pos"));
+    QVERIFY(!WindowState::load(store).position.has_value());
+}
+
+// Saving the position (on every window move) must not write the preferences,
+// and saving the preferences must not touch the position.
+void AppSettingsTest::windowStateLeavesPreferencesAlone()
+{
+    QSettings store(storePath(), QSettings::IniFormat);
+    WindowState w;
+    w.position = QPoint(5, 6);
+    w.save(store);
+    QCOMPARE(store.allKeys(), QStringList{QStringLiteral("window/pos")});
+
+    AppSettings{}.save(store);
+    QCOMPARE(WindowState::load(store).position, std::optional<QPoint>(QPoint(5, 6)));
+}
+
+// openStore() must keep opening the file installs already have.  The app sets
+// an organization domain, which a default-constructed QSettings would use on
+// macOS instead (a different .plist, so every setting would be lost).
+void AppSettingsTest::storeIsTheFileExistingInstallsUse()
+{
+    QCoreApplication::setOrganizationName(QStringLiteral("TrackType"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("tracktype.app"));
+    QCoreApplication::setApplicationName(QStringLiteral("TrackType"));
+
+    const auto store = AppSettings::openStore();
+    QCOMPARE(store->fileName(), QSettings("TrackType", "TrackType").fileName());
+#ifdef Q_OS_MACOS
+    QVERIFY2(store->fileName().endsWith(QLatin1String("/com.tracktype.TrackType.plist")),
+             qPrintable(store->fileName()));
+#endif
 }
 
 QTEST_MAIN(AppSettingsTest)

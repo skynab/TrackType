@@ -77,8 +77,8 @@ private:
     void onHotkeyPressed();
     void onHotkeyReleased();
     void playCue();              // optional start/stop audio cue
-    void saveWindowSettings();
-    void loadWindowSettings();
+    void saveWindowPosition();
+    void restoreWindowPosition();
     void retranslateUi();
     void installLanguage(const QString& lang);
     // Re-assert the launch-on-startup registration at launch so it self-heals if
@@ -135,5 +135,5 @@ private:
     QSoundEffect*     m_clickSound = nullptr;
 
     AppSettings   m_settings;
-    QSettings     m_persist;
+    std::unique_ptr<QSettings> m_store = AppSettings::openStore();   // saves m_settings and WindowState
 };
