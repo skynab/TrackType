@@ -5,7 +5,7 @@
 #include <QSystemTrayIcon>
 #include "appsettings.h"
 #include "mainwindow.h"
-#include "uitranslator.h"
+#include "uilanguage.h"
 
 int main(int argc, char* argv[])
 {
@@ -28,12 +28,10 @@ int main(int argc, char* argv[])
 
     const AppSettings settings = AppSettings::load(*AppSettings::openStore()).normalized();
 
-    // Install translator for the saved language before any UI is created.
-    // The pointer is passed to MainWindow so it can remove it when the user
-    // switches languages (e.g. back to English); MainWindow takes ownership.
-    QTranslator* startupTranslator = loadUiTranslator(settings.language, &app);
-    if (startupTranslator)
-        app.installTranslator(startupTranslator);
+    // The saved UI language, before any text is shown.  It outlives the
+    // window, which switches it (and previews others) from Settings.
+    UiLanguage uiLanguage(&app);
+    uiLanguage.setLanguage(settings.language);
 
     // Don't quit when last window is hidden (keep tray alive)
     app.setQuitOnLastWindowClosed(false);
@@ -46,7 +44,7 @@ int main(int argc, char* argv[])
                 "but you won't be able to hide it to the tray."));
     }
 
-    MainWindow w(settings, startupTranslator);
+    MainWindow w(settings, &uiLanguage);
 
     // Honour "start minimized to tray" by not showing the window at all, so it
     // never flashes on screen and then hides.

@@ -144,9 +144,11 @@ add_library(tracktype_app STATIC
 target_include_directories(tracktype_app PUBLIC src/app)
 target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models)
 
-# Settings widgets with logic worth testing, run on the offscreen platform.
+# UI pieces with logic worth testing (settings widgets, the UI language), run
+# on the offscreen platform or headless.
 add_library(tracktype_ui STATIC
     src/ui/commandseditor.cpp        src/ui/commandseditor.h
+    src/ui/uilanguage.cpp            src/ui/uilanguage.h
 )
 target_include_directories(tracktype_ui PUBLIC src/ui)
 target_link_libraries(tracktype_ui PUBLIC tracktype_core Qt6::Widgets)
@@ -162,7 +164,6 @@ set(SOURCES
     src/ui/settingsdialog.cpp
     src/ui/transcriptpreview.cpp
     src/ui/traymenu.cpp
-    src/ui/uitranslator.cpp
     src/ui/windowdragresize.cpp
     resources.qrc
 )
@@ -177,7 +178,6 @@ set(HEADERS
     src/ui/settingsdialog.h
     src/ui/transcriptpreview.h
     src/ui/traymenu.h
-    src/ui/uitranslator.h
     src/ui/windowdragresize.h
 )
 
@@ -309,7 +309,7 @@ file(GLOB TS_FILES CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" translations/tracktype_*.ts)
 
 # Compiled by lrelease and embedded as :/translations/tracktype_<code>.qm
-# (loadUiTranslator, uitranslator.cpp).
+# (UiLanguage::loadTranslator, uilanguage.cpp).
 qt_add_translations(TrackType
     TS_FILES         ${TS_FILES}
     RESOURCE_PREFIX  "/translations"

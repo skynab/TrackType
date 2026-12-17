@@ -15,7 +15,7 @@ struct ModelInfo {
 
 // Resolves whisper model files and the download catalog.
 //
-// Like the UI translations (uitranslator.h), models live under the per-user
+// Like the UI translations (uilanguage.h), models live under the per-user
 // writable QStandardPaths::AppLocalDataLocation, here in a "models/"
 // subdirectory so a user can drop a ggml model in by hand.
 namespace ModelManager {

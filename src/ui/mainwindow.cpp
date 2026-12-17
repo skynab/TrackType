@@ -15,7 +15,6 @@
 #include <QSize>
 #include <QSoundEffect>
 #include <QTimer>
-#include <QTranslator>
 #include <QVBoxLayout>
 #include "appcontroller.h"
 #include "audiocapture.h"
@@ -30,7 +29,7 @@
 #include "theme.h"
 #include "transcriptpreview.h"
 #include "traymenu.h"
-#include "uitranslator.h"
+#include "uilanguage.h"
 #include "whisperengine.h"
 #include "windowdragresize.h"
 #ifdef Q_OS_MACOS
@@ -69,18 +68,11 @@ QToolTip {
 // ─────────────────────────────────────────────────────────────
 //  MainWindow
 // ─────────────────────────────────────────────────────────────
-MainWindow::MainWindow(const AppSettings& initial, QTranslator* startupTranslator,
-                       QWidget* parent)
+MainWindow::MainWindow(const AppSettings& initial, UiLanguage* language, QWidget* parent)
     : QWidget(parent)
+    , m_language(language)
     , m_store(AppSettings::openStore())
 {
-    // Adopt any translator already installed at startup so installLanguage()
-    // can remove it when the user later switches languages (e.g. back to English).
-    if (startupTranslator) {
-        m_translator = startupTranslator;
-        m_translator->setParent(this);   // transfer ownership from QApplication
-    }
-
     initPipeline(initial);
 
     applyWindowFlags();
@@ -105,7 +97,7 @@ MainWindow::MainWindow(const AppSettings& initial, QTranslator* startupTranslato
     restoreWindowPosition();
 
     connectApp();
-    setSttStatus(SttState::Busy, tr("Starting speech recognition…"));
+    setSttStatus(SttState::Busy, []{ return tr("Starting speech recognition…"); });
     retranslateUi();   // texts that follow state: tooltips, tray items
     registerHotkey();
 
@@ -150,7 +142,7 @@ void MainWindow::connectApp()
     connect(dictation, &DictationController::statusChanged,
             this, &MainWindow::onDictationStatus);
     connect(dictation, &DictationController::errorOccurred, this, [this](const QString& msg){
-        setSttStatus(SttState::Error, msg);
+        setSttStatus(SttState::Error, [msg]{ return msg; });
     });
     connect(dictation, &DictationController::previewChanged, this, [this](const QString& text){
         if (text.isEmpty())
@@ -164,7 +156,7 @@ void MainWindow::connectApp()
     connect(m_app, &AppController::cue, this, [this]{ m_clickSound->play(); });
 
     connect(m_app, &AppController::modelDownloadStarted, this, [this]{
-        setSttStatus(SttState::Busy, tr("Downloading speech model…"));
+        setSttStatus(SttState::Busy, []{ return tr("Downloading speech model…"); });
         showDownloadDialog();
         updateDictationUi();
     });
@@ -181,11 +173,11 @@ void MainWindow::connectApp()
     });
     connect(m_app, &AppController::modelLoading, this, [this]{
         closeDownloadDialog();
-        setSttStatus(SttState::Busy, tr("Loading speech model…"));
+        setSttStatus(SttState::Busy, []{ return tr("Loading speech model…"); });
     });
     connect(m_app, &AppController::modelDownloadFailed, this, [this](const QString& error){
         closeDownloadDialog();
-        setSttStatus(SttState::Error, tr("No speech model"));
+        setSttStatus(SttState::Error, []{ return tr("No speech model"); });
         updateDictationUi();
         QMessageBox::warning(this, tr("TrackType"),
             tr("Could not download the speech recognition model:\n%1\n\n"
@@ -385,10 +377,22 @@ void MainWindow::closeDownloadDialog()
     m_downloadDialog = nullptr;
 }
 
-void MainWindow::setSttStatus(SttState state, const QString& text)
+void MainWindow::setSttStatus(SttState state, StatusText text)
 {
+    m_sttState   = state;
+    m_statusText = std::move(text);
+    showStatus();
+    if (state == SttState::Error)
+        m_tray->showMessage(tr("TrackType"), m_statusText(), QSystemTrayIcon::Warning, 4000);
+}
+
+void MainWindow::showStatus()
+{
+    if (!m_statusText)
+        return;
+    const QString text = m_statusText();
     const char* color = Theme::StatusIdle;
-    switch (state) {
+    switch (m_sttState) {
         case SttState::Idle:         color = Theme::StatusIdle;         break;  // grey
         case SttState::Busy:         color = Theme::Accent;             break;  // orange
         case SttState::Listening:    color = Theme::StatusListening;    break;  // green
@@ -400,10 +404,7 @@ void MainWindow::setSttStatus(SttState state, const QString& text)
     m_statusDot->setStyleSheet(
         QStringLiteral("background:%1; border-radius:5px;").arg(QLatin1String(color)));
     m_statusDot->setToolTip(text);
-
     m_tray->setStatus(text);
-    if (state == SttState::Error)
-        m_tray->showMessage(tr("TrackType"), text, QSystemTrayIcon::Warning, 4000);
 }
 
 // Map the dictation session's status onto the status dot and the controls.
@@ -415,11 +416,11 @@ void MainWindow::onDictationStatus(DictationController::Status status)
         break;   // AppController's model signals show loading/downloading
     case Status::NoModel:
         break;   // errorOccurred(), right after this, shows why
-    case Status::Ready:        setSttStatus(SttState::Idle,         tr("Ready to dictate"));     break;
-    case Status::Listening:    setSttStatus(SttState::Listening,    tr("Listening"));            break;
-    case Status::Transcribing: setSttStatus(SttState::Transcribing, tr("Transcribing…"));        break;
-    case Status::Injecting:    setSttStatus(SttState::Injecting,    tr("Injecting…"));           break;
-    case Status::Paused:       setSttStatus(SttState::Paused,       tr("Paused (engine warm)")); break;
+    case Status::Ready:        setSttStatus(SttState::Idle,         []{ return tr("Ready to dictate"); });     break;
+    case Status::Listening:    setSttStatus(SttState::Listening,    []{ return tr("Listening"); });            break;
+    case Status::Transcribing: setSttStatus(SttState::Transcribing, []{ return tr("Transcribing…"); });        break;
+    case Status::Injecting:    setSttStatus(SttState::Injecting,    []{ return tr("Injecting…"); });           break;
+    case Status::Paused:       setSttStatus(SttState::Paused,       []{ return tr("Paused (engine warm)"); }); break;
     }
     updateDictationUi();
 }
@@ -467,6 +468,10 @@ void MainWindow::changeEvent(QEvent* ev)
     if (ev->type() == QEvent::WindowStateChange && isMinimized()) {
         hide();
     }
+    // UiLanguage installed or removed a translator (a new language, or the
+    // Settings dialog previewing one).
+    if (ev->type() == QEvent::LanguageChange)
+        retranslateUi();
     QWidget::changeEvent(ev);
 }
 
@@ -481,7 +486,7 @@ void MainWindow::showEvent(QShowEvent* ev)
 // ─── Slots ────────────────────────────────────────────────────────────────
 void MainWindow::onSettingsClicked()
 {
-    SettingsDialog dlg(settings(), m_translator, this);
+    SettingsDialog dlg(settings(), m_language, this);
     if (dlg.exec() == QDialog::Accepted) {
         applySettings(dlg.settings());
     }
@@ -516,9 +521,10 @@ void MainWindow::applySettings(const AppSettings& requested)
             show();
     }
 
-    if (s.language != old.language)
-        installLanguage(s.language);   // also calls retranslateUi
-    else if (s.xMinimizesApp != old.xMinimizesApp)
+    // Usually already shown: the dialog previewed it.  Windows retranslate on
+    // the LanguageChange this sends, if any.
+    m_language->setLanguage(s.language);
+    if (s.xMinimizesApp != old.xMinimizesApp)
         m_exitBtn->setToolTip(exitButtonToolTip());
 
     // Reconcile unconditionally: the registry/autostart entry must match the
@@ -575,29 +581,15 @@ void MainWindow::restoreWindowPosition()
 }
 
 // ─── Translation ──────────────────────────────────────────────────────────────
-void MainWindow::installLanguage(const QString& lang)
-{
-    if (m_translator) {
-        qApp->removeTranslator(m_translator);
-        delete m_translator;
-        m_translator = nullptr;
-    }
-
-    if (lang != Languages::kSourceUiLanguage) {
-        m_translator = loadUiTranslator(lang, this);
-        if (m_translator)
-            qApp->installTranslator(m_translator);
-    }
-
-    retranslateUi();
-}
-
 void MainWindow::retranslateUi()
 {
+    if (!m_titleLabel)
+        return;   // not built yet
     setWindowTitle(tr("TrackType"));
     m_titleLabel->setText(tr("TrackType"));
     m_settingsBtn->setToolTip(tr("Settings"));
     m_exitBtn->setToolTip(exitButtonToolTip());
     m_tray->retranslateUi();
+    showStatus();
     updateDictationUi();
 }

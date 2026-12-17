@@ -51,6 +51,10 @@ tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
 # phrases normalized, empty rows dropped.
 tracktype_test(CommandsEditor tst_commandseditor.cpp tracktype_ui)
 
+# The UI language: one translator at a time, previews that end, English as
+# no translator.
+tracktype_test(UiLanguage tst_uilanguage.cpp tracktype_ui)
+
 # AudioCapture: start/stop teardown, correct with or without a microphone.
 tracktype_test(AudioCapture tst_audiocapture.cpp tracktype_audio)
 

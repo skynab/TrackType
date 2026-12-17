@@ -2,6 +2,7 @@
 #include <QWidget>
 #include <QPointer>
 #include <QSystemTrayIcon>
+#include <functional>
 #include <memory>
 
 #include "appsettings.h"
@@ -14,7 +15,6 @@ class QProgressDialog;
 class QPushButton;
 class QSettings;
 class QSoundEffect;
-class QTranslator;
 QT_END_NAMESPACE
 
 class AppController;
@@ -24,6 +24,7 @@ class GlobalHotkey;
 class LevelMeter;
 class TranscriptPreview;
 class TrayMenu;
+class UiLanguage;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  MainWindow — the floating toolbar, and the app's composition root.
@@ -39,10 +40,9 @@ class MainWindow : public QWidget
 {
     Q_OBJECT
 public:
-    // `settings` are the persisted preferences (main() has already loaded them
-    // to install the startup translator).
-    explicit MainWindow(const AppSettings& settings,
-                        QTranslator* startupTranslator = nullptr,
+    // `settings` are the persisted preferences, and `language` shows the UI
+    // in settings.language already (main() sets it before any window exists).
+    explicit MainWindow(const AppSettings& settings, UiLanguage* language,
                         QWidget* parent = nullptr);
     ~MainWindow() override;
 
@@ -72,8 +72,12 @@ private:
     void requestDictating(bool on);
 
     // STT status surfaced in the toolbar (a coloured dot + tooltip) and tray.
+    // `text` is asked again when the UI language changes, so a status shown
+    // with tr() follows the language; an error message is shown as it came.
     enum class SttState { Idle, Busy, Listening, Transcribing, Injecting, Paused, Error };
-    void setSttStatus(SttState state, const QString& text);
+    using StatusText = std::function<QString()>;
+    void setSttStatus(SttState state, StatusText text);
+    void showStatus();   // the current status, in the current language
     void onDictationStatus(DictationController::Status status);
 
     void onSettingsClicked();
@@ -87,7 +91,6 @@ private:
     void saveWindowPosition();
     void restoreWindowPosition();
     void retranslateUi();
-    void installLanguage(const QString& lang);
     // Re-assert the launch-on-startup registration at launch so it self-heals if
     // the entry was removed externally or the executable path changed.
     void syncLaunchOnStartup();
@@ -106,7 +109,9 @@ private:
     TranscriptPreview*        m_preview = nullptr;
     QPointer<QProgressDialog> m_downloadDialog;
     QSoundEffect* m_clickSound = nullptr;
-    QTranslator*  m_translator = nullptr;
+    UiLanguage*   m_language   = nullptr;   // borrowed from main()
+    SttState      m_sttState   = SttState::Busy;
+    StatusText    m_statusText;
 
     // ── The app ───────────────────────────────────────────────
     // AppController borrows the pipeline parts; ~MainWindow deletes it first.

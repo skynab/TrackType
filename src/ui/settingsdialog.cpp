@@ -4,7 +4,7 @@
 #include "languages.h"
 #include "modelmanager.h"
 #include "theme.h"
-#include "uitranslator.h"
+#include "uilanguage.h"
 #include <QApplication>
 #include <QEvent>
 #include <QFrame>
@@ -109,9 +109,9 @@ QPushButton[flat=true]:hover { background: @flat-button-hover; }
 // ─────────────────────────────────────────────────────────────────────────────
 
 SettingsDialog::SettingsDialog(const AppSettings& current,
-                               QTranslator* appTranslator,
+                               UiLanguage* language,
                                QWidget* parent)
-    : QDialog(parent), m_settings(current), m_appTranslator(appTranslator)
+    : QDialog(parent), m_settings(current), m_language(language)
 {
     setWindowTitle(tr("TrackType — Settings"));
     setModal(true);
@@ -119,22 +119,11 @@ SettingsDialog::SettingsDialog(const AppSettings& current,
     buildUi();
     loadFrom(current);
 
-    // Seize sole control of the qApp translator for the dialog's lifetime.
-    // Removing MainWindow's translator here ensures that when the user picks
-    // English the preview system can install nothing and tr() correctly falls
-    // through to source strings — even if the app was previously in another
-    // language.  Screen repaints are deferred until the event loop runs, so
-    // the two rapid LanguageChange events below produce no visible flicker.
-    if (m_appTranslator)
-        qApp->removeTranslator(m_appTranslator);
-
-    // Warm up the preview for the starting language so the dialog reflects
-    // the current language immediately.  Connected AFTER this call so the
-    // combo's initial value doesn't fire a duplicate preview.
-    applyLanguagePreview(current.language);
-
+    // Picking a language shows it at once, here and in the toolbar behind
+    // (each retranslates on QEvent::LanguageChange).  Connected after
+    // loadFrom(), so opening the dialog previews nothing.
     connect(m_cmbLanguage, &QComboBox::currentIndexChanged, this, [this](){
-        applyLanguagePreview(m_cmbLanguage->currentData().toString());
+        m_language->preview(m_cmbLanguage->currentData().toString());
     });
 
     connect(m_buttons, &QDialogButtonBox::accepted, this, [this](){
@@ -147,52 +136,12 @@ SettingsDialog::SettingsDialog(const AppSettings& current,
     });
 }
 
-// ── Language preview ──────────────────────────────────────────────────────────
-
-void SettingsDialog::applyLanguagePreview(const QString& lang)
-{
-    // Swap only the preview translator — do NOT restore m_appTranslator here.
-    // m_appTranslator stays out of qApp for the entire dialog lifetime so that
-    // choosing English (no preview translator) correctly shows English rather
-    // than falling back to the previously-active language.
-    if (m_previewTranslator) {
-        qApp->removeTranslator(m_previewTranslator);
-        delete m_previewTranslator;
-        m_previewTranslator = nullptr;
-    }
-
-    if (lang != Languages::kSourceUiLanguage) {
-        m_previewTranslator = loadUiTranslator(lang, this);
-        if (m_previewTranslator)
-            qApp->installTranslator(m_previewTranslator);
-    }
-    // Qt automatically broadcasts QEvent::LanguageChange to this dialog when
-    // the translator list changes, which triggers changeEvent → retranslateUi().
-}
-
-void SettingsDialog::cleanupPreviewTranslator()
-{
-    if (m_previewTranslator) {
-        qApp->removeTranslator(m_previewTranslator);
-        delete m_previewTranslator;
-        m_previewTranslator = nullptr;
-    }
-    // Hand the app translator back to qApp so that after the dialog closes
-    // the main window reverts to its previous language (on Cancel) or
-    // MainWindow::installLanguage can remove and replace it (on Accept).
-    if (m_appTranslator) {
-        qApp->installTranslator(m_appTranslator);
-        m_appTranslator = nullptr; // ownership stays with MainWindow
-    }
-}
-
 void SettingsDialog::done(int result)
 {
-    // Always clean up before closing so that MainWindow::installLanguage()
-    // (called on Accept) starts with only its own translator installed, and
-    // on Cancel the app reverts to whatever translator was active before the
-    // dialog opened.
-    cleanupPreviewTranslator();
+    // Cancel goes back to the language in use.  On OK the preview stays up:
+    // the caller makes it the language in use (UiLanguage::setLanguage).
+    if (result != QDialog::Accepted)
+        m_language->endPreview();
     QDialog::done(result);
 }
 

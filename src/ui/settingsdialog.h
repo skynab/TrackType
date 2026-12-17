@@ -9,12 +9,12 @@ QT_BEGIN_NAMESPACE
 class QTabWidget;
 QT_END_NAMESPACE
 class CommandsEditor;
+class UiLanguage;
 #include <QDialogButtonBox>
 #include <QGroupBox>
 #include <QLabel>
 #include <QPushButton>
 #include <QSlider>
-#include <QTranslator>
 
 #include "appsettings.h"
 
@@ -22,11 +22,9 @@ class SettingsDialog : public QDialog
 {
     Q_OBJECT
 public:
-    // appTranslator — the translator currently installed by MainWindow (may be
-    // nullptr for English).  The dialog removes it from qApp for its lifetime
-    // so that preview translators have sole control, then restores it on close.
-    explicit SettingsDialog(const AppSettings& current,
-                            QTranslator* appTranslator = nullptr,
+    // `language` is previewed as the user picks one, and back to the language
+    // in use on Cancel; on OK the caller commits settings().language to it.
+    explicit SettingsDialog(const AppSettings& current, UiLanguage* language,
                             QWidget* parent = nullptr);
     AppSettings settings() const { return m_settings; }
 
@@ -41,12 +39,9 @@ private:
     void loadFrom(const AppSettings& s);
     AppSettings readUi() const;
     void retranslateUi();
-    void applyLanguagePreview(const QString& lang);
-    void cleanupPreviewTranslator();
 
     AppSettings  m_settings;
-    QTranslator* m_previewTranslator = nullptr;
-    QTranslator* m_appTranslator     = nullptr; // borrowed from MainWindow
+    UiLanguage*  m_language;   // borrowed from MainWindow
 
     // ── Settings tabs (tab labels need retranslation) ─────────
     QTabWidget* m_tabs = nullptr;
