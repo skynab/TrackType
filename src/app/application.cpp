@@ -21,7 +21,6 @@ Application::Application()
 
     connect(&m_hotkey, &GlobalHotkey::pressed,  &m_app, &AppController::hotkeyPressed);
     connect(&m_hotkey, &GlobalHotkey::released, &m_app, &AppController::hotkeyReleased);
-    registerHotkey();
 
     // Only re-asserted when enabled, so the OS registration of a user who
     // opted out is never touched at launch.  Enabling rewrites the entry, which
@@ -43,14 +42,29 @@ void Application::start()
     if (!m_app.settings().startMinimized)
         m_window->show();
 
+    // Once the window and its tray icon exist, so a refusal can be shown.
+    registerHotkey(Report::Quietly);
+
     // Once the event loop is running, so the window is up before any download
     // dialog appears.
     QTimer::singleShot(0, &m_app, &AppController::start);
 }
 
-void Application::registerHotkey()
+void Application::registerHotkey(Report report)
 {
-    m_hotkey.setShortcut(QKeySequence(m_app.settings().hotkey));
+    const QKeySequence seq(m_app.settings().hotkey);
+    if (m_hotkey.setShortcut(seq))
+        return;
+
+    // Only the first chord is registered (and named).
+    const QString key = QKeySequence(seq[0]).toString(QKeySequence::NativeText);
+    const QString why = GlobalHotkey::supportsKey(seq)
+        ? tr("Another application may already be using it.")
+        : tr("That key cannot be used as a global hotkey here.");
+    m_window->showWarning(
+        tr("The dictation hotkey %1 could not be registered. %2\n\n"
+           "Choose another in Settings.").arg(key, why),
+        report == Report::Now);
 }
 
 void Application::onSettingsApplied(const AppSettings& previous)
@@ -68,5 +82,5 @@ void Application::onSettingsApplied(const AppSettings& previous)
 
     // Push-to-talk is read at each press; only the key needs registering.
     if (s.hotkey != previous.hotkey)
-        registerHotkey();
+        registerHotkey(Report::Now);
 }

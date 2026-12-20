@@ -164,12 +164,41 @@ if(DEFINED BUILD_NUMBER)
     target_compile_definitions(tracktype_ui PRIVATE BUILD_NUMBER=${BUILD_NUMBER})   # Settings' version line
 endif()
 
+# The global hotkey and launch at login, one file per OS (<name>_win.cpp,
+# <name>_mac.mm, <name>_linux.cpp) behind a shared header; only the target
+# platform's files are compiled.  The hotkey's key mapping is tested on each.
+add_library(tracktype_platform STATIC
+    src/platform/globalhotkey.cpp    src/platform/globalhotkey.h
+                                     src/platform/launchonstartup.h
+)
+target_include_directories(tracktype_platform PUBLIC src/platform)
+target_link_libraries(tracktype_platform PUBLIC Qt6::Gui)
+if(WIN32)
+    target_sources(tracktype_platform PRIVATE
+        src/platform/globalhotkey_win.cpp
+        src/platform/launchonstartup_win.cpp)
+    target_link_libraries(tracktype_platform PUBLIC user32)   # RegisterHotKey, VkKeyScanW
+elseif(APPLE)
+    target_sources(tracktype_platform PRIVATE
+        src/platform/globalhotkey_mac.mm
+        src/platform/launchonstartup_mac.cpp)
+    find_library(CARBON Carbon REQUIRED)   # RegisterEventHotKey
+    target_link_libraries(tracktype_platform PUBLIC ${CARBON})
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(tracktype_platform PRIVATE
+        src/platform/globalhotkey_linux.cpp
+        src/platform/launchonstartup_linux.cpp)
+    find_package(X11 REQUIRED)
+    target_link_libraries(tracktype_platform PUBLIC X11::X11)   # XGrabKey
+else()
+    message(FATAL_ERROR "TrackType supports Windows, macOS and Linux, not ${CMAKE_SYSTEM_NAME}.")
+endif()
+
 # ── The app ───────────────────────────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
     src/app/application.cpp
     src/inject/textinjector.cpp
-    src/platform/globalhotkey.cpp
     src/ui/edgedock.cpp
     src/ui/levelmeter.cpp
     src/ui/mainwindow.cpp
@@ -182,8 +211,6 @@ set(SOURCES
 set(HEADERS
     src/app/application.h
     src/inject/textinjector.h
-    src/platform/globalhotkey.h
-    src/platform/launchonstartup.h
     src/ui/edgedock.h
     src/ui/levelmeter.h
     src/ui/mainwindow.h
@@ -193,28 +220,18 @@ set(HEADERS
 )
 
 # ── Per-platform backends ─────────────────────────────────────────────────────
-# Text injection, the global hotkey and launch-at-login have one file per OS
-# (<name>_win.cpp, <name>_mac.mm, <name>_linux.cpp) behind a shared header; only
+# Text injection has one file per OS (<name>_win.cpp, <name>_mac.mm,
+# <name>_linux.cpp) behind a shared header, like tracktype_platform above; only
 # the target platform's files are compiled, so the code needs no per-OS #if.
 if(WIN32)
-    list(APPEND SOURCES
-        src/inject/textinjector_win.cpp
-        src/platform/globalhotkey_win.cpp
-        src/platform/launchonstartup_win.cpp)
+    list(APPEND SOURCES src/inject/textinjector_win.cpp)
 elseif(APPLE)
     list(APPEND SOURCES
         src/inject/textinjector_mac.mm
-        src/platform/globalhotkey_mac.mm
-        src/platform/launchonstartup_mac.cpp
         src/platform/macos_utils.mm)
     list(APPEND HEADERS src/platform/macos_utils.h)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    list(APPEND SOURCES
-        src/inject/textinjector_linux.cpp
-        src/platform/globalhotkey_linux.cpp
-        src/platform/launchonstartup_linux.cpp)
-else()
-    message(FATAL_ERROR "TrackType supports Windows, macOS and Linux, not ${CMAKE_SYSTEM_NAME}.")
+else()   # Linux (anything else stopped at tracktype_platform)
+    list(APPEND SOURCES src/inject/textinjector_linux.cpp)
 endif()
 
 if(WIN32)
@@ -250,6 +267,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_stt
     tracktype_inject
     tracktype_models
+    tracktype_platform
     tracktype_ui
     Qt6::Core
     Qt6::Gui
@@ -275,10 +293,8 @@ if(WIN32)
 elseif(APPLE)
     find_library(APP_SERVICES ApplicationServices REQUIRED)
     find_library(APPKIT AppKit REQUIRED)
-    find_library(CARBON Carbon REQUIRED)   # RegisterEventHotKey (global hotkey)
-    target_link_libraries(TrackType PRIVATE ${APP_SERVICES} ${APPKIT} ${CARBON})
-else()   # Linux (anything else stopped at the per-platform sources above)
-    find_package(X11 REQUIRED)
+    target_link_libraries(TrackType PRIVATE ${APP_SERVICES} ${APPKIT})
+else()   # Linux (X11 was found for tracktype_platform)
     if(NOT X11_Xtst_FOUND)
         message(FATAL_ERROR "libXtst not found. Install libxtst-dev (Debian/Ubuntu) or libXtst-devel (Fedora).")
     endif()

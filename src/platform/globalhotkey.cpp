@@ -10,6 +10,12 @@ static int firstChord(const QKeySequence& seq)
     return seq.isEmpty() ? 0 : seq[0].toCombined();
 }
 
+bool GlobalHotkey::supportsKey(const QKeySequence& seq)
+{
+    const int combined = firstChord(seq);
+    return combined == 0 || mapsKey(combined & ~Qt::KeyboardModifierMask);
+}
+
 GlobalHotkey::GlobalHotkey(QObject* parent) : QObject(parent) {}
 
 GlobalHotkey::~GlobalHotkey() = default;   // m_native unregisters

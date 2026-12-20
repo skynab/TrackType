@@ -404,6 +404,14 @@ void MainWindow::onSettingsApplied(const AppSettings& old)
         m_edgeDock->setLock(s.edgeLock, s.edgeHide);
 }
 
+void MainWindow::showWarning(const QString& text, bool interrupt)
+{
+    if (!interrupt && m_tray->isAvailable())
+        m_tray->showMessage(tr("TrackType"), text, QSystemTrayIcon::Warning, 10000);
+    else
+        QMessageBox::warning(isVisible() ? this : nullptr, tr("TrackType"), text);
+}
+
 void MainWindow::onExitClicked()
 {
     if (settings().xMinimizesApp) {

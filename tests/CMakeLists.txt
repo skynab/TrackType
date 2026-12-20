@@ -64,6 +64,10 @@ target_sources(tst_settingsdialog PRIVATE ../resources.qrc)   # the logo and tog
 # no translator.
 tracktype_test(UiLanguage tst_uilanguage.cpp tracktype_ui)
 
+# The global hotkey on this OS: which keys map, and what is refused before the
+# OS is asked (no real hotkey is registered).
+tracktype_test(GlobalHotkey tst_globalhotkey.cpp tracktype_platform)
+
 # AudioCapture: start/stop teardown, correct with or without a microphone.
 tracktype_test(AudioCapture tst_audiocapture.cpp tracktype_audio)
 

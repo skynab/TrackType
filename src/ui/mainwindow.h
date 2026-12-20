@@ -38,6 +38,11 @@ public:
     MainWindow(AppController* app, AudioCapture* audio, UiLanguage* language,
                QWidget* parent = nullptr);
 
+    // Tell the user about a problem outside the dictation session (e.g. the
+    // hotkey).  `interrupt`: a message box now, for something they just did;
+    // otherwise a tray notification (a message box where there is no tray).
+    void showWarning(const QString& text, bool interrupt);
+
 protected:
     void paintEvent(QPaintEvent*)  override;
     void closeEvent(QCloseEvent*)  override;

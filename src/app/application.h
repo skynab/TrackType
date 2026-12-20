@@ -28,7 +28,8 @@ class MainWindow;
 //                                                Settings dialog)
 //
 //  and keeps what lies outside the app in step with the settings: the global
-//  hotkey's registration, launch at login and the UI language.
+//  hotkey's registration (and telling the user when the OS refuses it),
+//  launch at login and the UI language.
 //
 //  Built into the app, not tracktype_app: it names the concrete whisper,
 //  microphone and OS backends, which the tests replace with fakes.
@@ -50,7 +51,10 @@ public:
     void start();
 
 private:
-    void registerHotkey();
+    // How a refused hotkey is reported: a notification at launch, or a
+    // message right after the user picked it in Settings.
+    enum class Report { Quietly, Now };
+    void registerHotkey(Report report);
     // Bring the OS integration in line with the settings just applied.
     void onSettingsApplied(const AppSettings& previous);
 

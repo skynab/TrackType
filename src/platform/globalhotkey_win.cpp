@@ -11,17 +11,40 @@ namespace {
 
 constexpr int kHotkeyId = 1;   // one hotkey per app; WM_HOTKEY carries the id
 
+// The virtual-key code for a Qt key, or 0 if there is none.
 UINT qtKeyToVk(int key)
 {
     if (key >= Qt::Key_A && key <= Qt::Key_Z) return UINT('A' + (key - Qt::Key_A));
     if (key >= Qt::Key_0 && key <= Qt::Key_9) return UINT('0' + (key - Qt::Key_0));
     if (key >= Qt::Key_F1 && key <= Qt::Key_F24) return UINT(VK_F1 + (key - Qt::Key_F1));
     switch (key) {
-        case Qt::Key_Space:  return VK_SPACE;
-        case Qt::Key_Escape: return VK_ESCAPE;
-        case Qt::Key_Tab:    return VK_TAB;
-        default: return 0;
+        case Qt::Key_Space:      return VK_SPACE;
+        case Qt::Key_Escape:     return VK_ESCAPE;
+        case Qt::Key_Tab:        return VK_TAB;
+        case Qt::Key_Return:
+        case Qt::Key_Enter:      return VK_RETURN;
+        case Qt::Key_Backspace:  return VK_BACK;
+        case Qt::Key_Insert:     return VK_INSERT;
+        case Qt::Key_Delete:     return VK_DELETE;
+        case Qt::Key_Home:       return VK_HOME;
+        case Qt::Key_End:        return VK_END;
+        case Qt::Key_PageUp:     return VK_PRIOR;
+        case Qt::Key_PageDown:   return VK_NEXT;
+        case Qt::Key_Left:       return VK_LEFT;
+        case Qt::Key_Up:         return VK_UP;
+        case Qt::Key_Right:      return VK_RIGHT;
+        case Qt::Key_Down:       return VK_DOWN;
+        case Qt::Key_Pause:      return VK_PAUSE;
+        case Qt::Key_ScrollLock: return VK_SCROLL;
+        default: break;
     }
+    // Punctuation: the key that types it on the current keyboard layout.
+    if (key > 0x20 && key <= 0x7E) {
+        const SHORT scan = VkKeyScanW(wchar_t(key));
+        if (scan != -1)
+            return UINT(scan & 0xFF);
+    }
+    return 0;
 }
 
 } // namespace
@@ -58,6 +81,11 @@ struct GlobalHotkey::Native : QAbstractNativeEventFilter
 };
 
 void GlobalHotkey::NativeDeleter::operator()(Native* native) const { delete native; }
+
+bool GlobalHotkey::mapsKey(int key)
+{
+    return qtKeyToVk(key) != 0;
+}
 
 GlobalHotkey::NativePtr GlobalHotkey::registerNative(int key, int mods)
 {

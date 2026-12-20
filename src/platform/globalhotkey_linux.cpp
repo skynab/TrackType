@@ -11,22 +11,56 @@
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
 #include <atomic>
+#include <chrono>
+#include <future>
 
 namespace {
 
+// The X keysym for a Qt key, or NoSymbol.
 KeySym qtKeyToKeysym(int key)
 {
     if (key >= Qt::Key_A && key <= Qt::Key_Z) return XK_a + (key - Qt::Key_A);
-    if (key >= Qt::Key_0 && key <= Qt::Key_9) return XK_0 + (key - Qt::Key_0);
-    if (key >= Qt::Key_F1 && key <= Qt::Key_F12) return XK_F1 + (key - Qt::Key_F1);
+    // Digits, punctuation and the rest of Latin-1: Qt's key code is the
+    // character, and so is its keysym.
+    if (key > 0x20 && key <= 0xFF) return KeySym(key);
+    if (key >= Qt::Key_F1 && key <= Qt::Key_F35) return XK_F1 + (key - Qt::Key_F1);
     switch (key) {
-        case Qt::Key_Space:  return XK_space;
-        case Qt::Key_Escape: return XK_Escape;
-        default: return NoSymbol;
+        case Qt::Key_Space:      return XK_space;
+        case Qt::Key_Escape:     return XK_Escape;
+        case Qt::Key_Tab:        return XK_Tab;
+        case Qt::Key_Return:     return XK_Return;
+        case Qt::Key_Enter:      return XK_KP_Enter;
+        case Qt::Key_Backspace:  return XK_BackSpace;
+        case Qt::Key_Insert:     return XK_Insert;
+        case Qt::Key_Delete:     return XK_Delete;
+        case Qt::Key_Home:       return XK_Home;
+        case Qt::Key_End:        return XK_End;
+        case Qt::Key_PageUp:     return XK_Prior;
+        case Qt::Key_PageDown:   return XK_Next;
+        case Qt::Key_Left:       return XK_Left;
+        case Qt::Key_Up:         return XK_Up;
+        case Qt::Key_Right:      return XK_Right;
+        case Qt::Key_Down:       return XK_Down;
+        case Qt::Key_Pause:      return XK_Pause;
+        case Qt::Key_Print:      return XK_Print;
+        case Qt::Key_ScrollLock: return XK_Scroll_Lock;
+        default:                 return NoSymbol;
     }
 }
 
-int x11SilentError(Display*, XErrorEvent*) { return 0; }
+// How long registerNative() waits for the grab thread to report.
+constexpr std::chrono::seconds kGrabTimeout{2};
+
+// Set on the grab thread when the X server refuses a grab (another client
+// holds the key); X calls the error handler on the thread that synced.
+thread_local bool t_grabRefused = false;
+
+int x11GrabError(Display*, XErrorEvent* e)
+{
+    if (e->error_code == BadAccess)
+        t_grabRefused = true;
+    return 0;
+}
 
 } // namespace
 
@@ -47,20 +81,35 @@ struct GlobalHotkey::Native : QThread
     void run() override
     {
         Display* dpy = XOpenDisplay(nullptr);
-        if (!dpy)
+        if (!dpy) {
+            grabbed.set_value(false);   // no X display (e.g. pure Wayland)
             return;
+        }
         Window root = DefaultRootWindow(dpy);
         const KeyCode kc = XKeysymToKeycode(dpy, keysym);
-        if (kc == 0) { XCloseDisplay(dpy); return; }
+        if (kc == 0) {                  // not on this keyboard
+            XCloseDisplay(dpy);
+            grabbed.set_value(false);
+            return;
+        }
 
         // Grab with the common lock-modifier combinations so Caps/Num Lock don't
         // defeat the hotkey.
         const unsigned int locks[] = {0, LockMask, Mod2Mask, LockMask | Mod2Mask};
-        XErrorHandler old = XSetErrorHandler(x11SilentError);
+        t_grabRefused = false;
+        XErrorHandler old = XSetErrorHandler(x11GrabError);
         for (unsigned int l : locks)
             XGrabKey(dpy, kc, modmask | l, root, False, GrabModeAsync, GrabModeAsync);
         XSync(dpy, False);
         XSetErrorHandler(old);
+        if (t_grabRefused) {            // another client holds the key
+            for (unsigned int l : locks)
+                XUngrabKey(dpy, kc, modmask | l, root);
+            XCloseDisplay(dpy);
+            grabbed.set_value(false);
+            return;
+        }
+        grabbed.set_value(true);
 
         GlobalHotkey* const o = owner;
         while (!stop.load()) {
@@ -102,9 +151,15 @@ struct GlobalHotkey::Native : QThread
     const KeySym        keysym;
     const unsigned int  modmask;
     std::atomic<bool>   stop{false};
+    std::promise<bool>  grabbed;   // whether the grab took, once run() knows
 };
 
 void GlobalHotkey::NativeDeleter::operator()(Native* native) const { delete native; }
+
+bool GlobalHotkey::mapsKey(int key)
+{
+    return qtKeyToKeysym(key) != NoSymbol;
+}
 
 GlobalHotkey::NativePtr GlobalHotkey::registerNative(int key, int mods)
 {
@@ -118,6 +173,11 @@ GlobalHotkey::NativePtr GlobalHotkey::registerNative(int key, int mods)
     if (mods & Qt::MetaModifier)    m |= Mod4Mask;
 
     NativePtr native(new Native(this, ks, m));
+    std::future<bool> grabbed = native->grabbed.get_future();
     native->start();
+    // The grab is the thread's first job; wait for its outcome so a refusal is
+    // reported here, not lost on the thread.  (Not taken: the thread is stopped.)
+    if (grabbed.wait_for(kGrabTimeout) != std::future_status::ready || !grabbed.get())
+        return nullptr;
     return native;
 }

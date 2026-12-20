@@ -12,6 +12,11 @@
 //   Linux   — X11 XGrabKey on a dedicated connection/thread (press + release;
 //             X11 / XWayland only — pure Wayland has no global-hotkey API).
 //
+// Keys: letters, digits, punctuation, F-keys, Space, Tab, Return, Escape,
+// Backspace, Delete, the arrows and Home / End / Page Up / Page Down, with any
+// of Ctrl, Alt, Shift and Meta.  On macOS Qt names the modifiers after their
+// role, so Ctrl is ⌘ (Command) and Meta is ⌃ (Control), as Settings shows them.
+//
 // globalhotkey.cpp holds the shared part; each platform's registration is in
 // globalhotkey_win.cpp / globalhotkey_mac.mm / globalhotkey_linux.cpp, and CMake
 // compiles the one for the target platform.
@@ -23,9 +28,15 @@ public:
     ~GlobalHotkey() override;
 
     // Register `seq` (its first chord) as the global hotkey; an empty sequence
-    // clears it.  Returns true on success.
+    // clears it.  Returns false if the key cannot be mapped (supportsKey()) or
+    // the OS refuses it (another app holds it; on Linux, no X display), and
+    // then no hotkey is registered.
     bool setShortcut(const QKeySequence& seq);
     QKeySequence shortcut() const { return m_seq; }
+
+    // Whether `seq`'s first chord has a key this platform can register at all.
+    // An empty sequence is supported (it clears the hotkey).
+    static bool supportsKey(const QKeySequence& seq);
 
 signals:
     void pressed();
@@ -43,6 +54,8 @@ private:
     // Per platform: the registration for `qtKey` + `qtModifiers`, or nullptr if
     // the key cannot be mapped or the OS refuses it.
     NativePtr registerNative(int qtKey, int qtModifiers);
+    // Per platform: whether `qtKey` (without modifiers) maps to a native key.
+    static bool mapsKey(int qtKey);
 
     QKeySequence m_seq;
     NativePtr    m_native;
