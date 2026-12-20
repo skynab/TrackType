@@ -27,90 +27,6 @@
 #  include <QUrl>
 #endif
 
-// Colours are Theme tokens (theme.h), filled in by Theme::css().  The orange
-// QPushButton rules come from Theme::primaryButtonCss().
-static const char* STYLE = R"(
-QDialog {
-    background: @background;
-    color: @text-muted;
-    font-family: "Segoe UI", Arial, sans-serif;
-    font-size: 12px;
-}
-QGroupBox {
-    color: @accent;
-    border: 1px solid @text-muted;
-    border-radius: 4px;
-    margin-top: 10px;
-    padding-top: 6px;
-}
-QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 8px;
-    padding: 0 4px;
-}
-QTabWidget::pane {
-    border: 1px solid @text-muted;
-    border-radius: 4px;
-    top: -1px;
-}
-QTabBar::tab {
-    background: @surface;
-    color: @text-muted;
-    border: 1px solid @border;
-    border-bottom: none;
-    border-top-left-radius: 4px;
-    border-top-right-radius: 4px;
-    padding: 6px 14px;
-    margin-right: 2px;
-}
-QTabBar::tab:selected { background: @background; color: @accent; }
-QTabBar::tab:hover    { color: @accent-hover; }
-QLabel  { color: @text-muted; }
-QCheckBox { color: @text-muted; spacing: 6px; }
-QCheckBox::indicator {
-    width: 25px; height: 11px;
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    image: url(:/icons/toggle_off.svg);
-}
-QCheckBox::indicator:checked {
-    image: url(:/icons/toggle_on.svg);
-}
-QSpinBox, QDoubleSpinBox, QComboBox {
-    background: @surface;
-    color: @text-muted;
-    border: 1px solid @border;
-    border-radius: 3px;
-    padding: 2px 4px;
-}
-QComboBox::drop-down { border: none; width: 18px; }
-QComboBox QAbstractItemView {
-    background: @background;
-    color: @text-muted;
-    border: 1px solid @border;
-    selection-background-color: @accent;
-    selection-color: @surface;
-}
-QSlider::groove:horizontal {
-    height: 4px;
-    background: @border;
-    border-radius: 2px;
-}
-QSlider::handle:horizontal {
-    width: 14px; height: 14px;
-    background: @accent;
-    border-radius: 7px;
-    margin: -5px 0;
-}
-QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
-QPushButton[flat=true] {
-    background: @flat-button;
-    color: @text;
-}
-QPushButton[flat=true]:hover { background: @flat-button-hover; }
-)";
-
 namespace {
 // Extra roles on the microphone items, so their text can be rebuilt in another
 // language: the device's own name, and whether it is the system default.
@@ -152,7 +68,8 @@ SettingsDialog::SettingsDialog(const AppSettings& current,
     : QDialog(parent), m_settings(current), m_language(language)
 {
     setModal(true);
-    setStyleSheet(Theme::primaryButtonCss() + Theme::css(STYLE));
+    // The brand header's pieces are styled there too, by object name.
+    setStyleSheet(Theme::sheet("dialog-buttons") + Theme::sheet("settings"));
     buildUi();
     retranslateUi();
     loadFrom(current);
@@ -259,8 +176,6 @@ QWidget* makeBrandHeader()
 {
     auto* header = new QWidget;
     header->setObjectName("appHeader");
-    header->setStyleSheet(
-        Theme::css("QWidget#appHeader { background: @surface; border-radius: 6px; }"));
 
     auto* hLay = new QHBoxLayout(header);
     hLay->setContentsMargins(14, 10, 14, 10);
@@ -280,13 +195,13 @@ QWidget* makeBrandHeader()
 
         auto* logoLbl = new QLabel;
         logoLbl->setPixmap(logoPx);
-        logoLbl->setStyleSheet("background: transparent;");
+        logoLbl->setObjectName("brandLogo");
         hLay->addWidget(logoLbl);
 
         // Vertical divider
         auto* vSep = new QFrame;
         vSep->setFrameShape(QFrame::VLine);
-        vSep->setStyleSheet(Theme::css("color: @divider;"));
+        vSep->setObjectName("brandDivider");
         hLay->addWidget(vSep);
     }
 
@@ -294,8 +209,7 @@ QWidget* makeBrandHeader()
     auto* nameLay = new QVBoxLayout;
     nameLay->setSpacing(1);
     auto* appNameLbl = new QLabel("TrackType");
-    appNameLbl->setStyleSheet(Theme::css(
-        "color: @text; font-size: 16px; font-weight: bold; background: transparent;"));
+    appNameLbl->setObjectName("brandName");
 #ifdef BUILD_NUMBER
 #  define TC_STR_(x) #x
 #  define TC_STR(x) TC_STR_(x)
@@ -305,8 +219,7 @@ QWidget* makeBrandHeader()
 #endif
     auto* versionLbl = new QLabel(QStringLiteral("Version %1%2")
                                       .arg(QCoreApplication::applicationVersion(), build));
-    versionLbl->setStyleSheet(Theme::css(
-        "color: @text-faint; font-size: 11px; background: transparent;"));
+    versionLbl->setObjectName("brandVersion");
     nameLay->addWidget(appNameLbl);
     nameLay->addWidget(versionLbl);
     hLay->addLayout(nameLay);

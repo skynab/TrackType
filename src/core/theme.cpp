@@ -1,5 +1,6 @@
 #include "theme.h"
 
+#include <QFile>
 #include <QRegularExpression>
 #include <QtGlobal>
 
@@ -48,11 +49,15 @@ const char* colourFor(QStringView token)
 
 QString Theme::css(const char* sheet)
 {
+    return css(QString::fromUtf8(sheet));
+}
+
+QString Theme::css(const QString& in)
+{
     // The whole hyphenated name is one token, so "@accent-hover" is never
     // read as "@accent" followed by "-hover".
     static const QRegularExpression token(QStringLiteral("@([a-z]+(?:-[a-z]+)*)"));
 
-    const QString in = QString::fromUtf8(sheet);
     QString out;
     out.reserve(in.size());
     qsizetype done = 0;
@@ -71,18 +76,13 @@ QString Theme::css(const char* sheet)
     return out;
 }
 
-QString Theme::primaryButtonCss()
+QString Theme::sheet(const char* name)
 {
-    return css(R"(
-QPushButton {
-    background: @accent;
-    color: @surface;
-    border: none;
-    border-radius: 4px;
-    padding: 6px 18px;
-    font-weight: bold;
-}
-QPushButton:hover   { background: @accent-hover; }
-QPushButton:pressed { background: @accent-pressed; }
-)");
+    const QString path = QStringLiteral(":/styles/%1.qss").arg(QLatin1String(name));
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning("Theme: no style sheet %s", qPrintable(path));
+        return {};
+    }
+    return css(QString::fromUtf8(file.readAll()));
 }

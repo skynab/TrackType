@@ -4,9 +4,10 @@
 
 // TrackType's colours, in one place.
 //
-// Widgets are styled with Qt style sheets.  Write a colour in a sheet as its
-// token, "@" plus the name in the table below (e.g. "border: 1px solid @accent"),
-// and pass the sheet through Theme::css(), which puts in the colour.  Painting
+// Widgets are styled with Qt style sheets, one file per surface in styles/
+// (embedded as :/styles/<name>.qss).  Write a colour in a sheet as its token,
+// "@" plus the name in the table below (e.g. "border: 1px solid @accent"), and
+// load the sheet with Theme::sheet(), which puts in the colours.  Painting
 // code can use the constants directly: QColor(Theme::Accent).
 //
 // No GUI dependency, so it is testable headless.
@@ -43,8 +44,10 @@ inline constexpr char StatusPaused[]       = "#E3B341";  // @status-paused
 // `sheet` with each @token replaced by its colour.  An unknown token is left
 // as it is (and logged), so a typo shows up as a style-sheet parse warning.
 QString css(const char* sheet);
+QString css(const QString& sheet);
 
-// The orange push buttons used in dialogs (OK / Cancel and the like).
-QString primaryButtonCss();
+// The style sheet :/styles/<name>.qss, its colours filled in (css()).  Empty,
+// and logged, if there is no such sheet.
+QString sheet(const char* name);
 
 } // namespace Theme

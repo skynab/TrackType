@@ -15,10 +15,7 @@ TrayMenu::TrayMenu(QObject* parent)
     m_tray = new QSystemTrayIcon(QIcon(":/icons/app.svg"), this);
 
     m_menu = std::make_unique<QMenu>();
-    m_menu->setStyleSheet(Theme::css(
-        "QMenu { background:@background; color:@text; border:1px solid @accent; }"
-        "QMenu::item:selected { background:@accent; color:@surface; }"
-    ));
+    m_menu->setStyleSheet(Theme::sheet("tray-menu"));
     m_showAct = m_menu->addAction(QString());
     m_menu->addSeparator();
     m_dictateAct = m_menu->addAction(QString());

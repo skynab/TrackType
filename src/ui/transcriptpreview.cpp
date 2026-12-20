@@ -24,11 +24,8 @@ TranscriptPreview::TranscriptPreview(QWidget* parent)
     m_label->setTextInteractionFlags(Qt::NoTextInteraction);
     layout->addWidget(m_label);
 
-    // Reuse the app's dark/orange palette (matches the toolbar tooltip style).
-    setStyleSheet(Theme::css(
-        "QWidget { background: @surface; border: 1px solid @accent; border-radius: 4px; }"
-        "QLabel  { color: @accent; font-size: 12px; background: transparent; border: none; }"
-    ));
+    // The app's dark/orange palette (matches the toolbar tooltip style).
+    setStyleSheet(Theme::sheet("preview"));
     setMaximumWidth(360);
 }
 

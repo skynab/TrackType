@@ -1,0 +1,64 @@
+/* The floating toolbar (MainWindow), and what opens over it: the Settings
+   dialog, the download dialog and message boxes inherit the first rules.
+   Colours are Theme tokens (theme.h), filled in by Theme::sheet(). */
+
+QWidget {
+    background: @background;
+    color: @text;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 11px;
+}
+
+/* The microphone level meter (LevelMeter). */
+QProgressBar {
+    border: 1px solid @accent;
+    border-radius: 3px;
+    background: @overlay;
+    text-align: center;
+    color: @accent;
+    font-size: 9px;
+}
+QProgressBar::chunk {
+    background: @accent;
+    border-radius: 2px;
+}
+
+QToolTip {
+    background: @surface;
+    color: @accent;
+    border: 1px solid @accent;
+    padding: 3px 6px;
+}
+
+/* Title bar: icon and name on the left, the controls on the right.  (The
+   status dot's colour is set in code, as the status changes.) */
+#titleBar {
+    background: @surface;
+    border-bottom: 2px solid @accent;
+}
+#titleBar QLabel {
+    color: @accent;
+    font-weight: bold;
+    font-size: 12px;
+    background: transparent;
+    border: none;
+}
+
+/* Dictate: the mic toggle. */
+QPushButton#dictateButton          { background: @button; border: 1px solid @accent; border-radius: 3px; }
+QPushButton#dictateButton:hover    { background: @button-hover; }
+QPushButton#dictateButton:checked  { background: @accent-dim; }
+QPushButton#dictateButton:disabled { border: 1px solid @border; }
+
+QPushButton#settingsButton {
+    background: @button; color: @glyph; border: 1px solid @border; border-radius: 3px; font-size: 14px;
+}
+QPushButton#settingsButton:hover   { background: @button-hover; color: @accent; border: 1px solid @accent; }
+QPushButton#settingsButton:pressed { background: @button-pressed; }
+
+/* Close / hide to tray. */
+QPushButton#exitButton {
+    background: @button; color: @glyph; border: 1px solid @border; border-radius: 3px; font-size: 12px;
+}
+QPushButton#exitButton:hover   { background: @danger; color: @text; border: 1px solid @danger; }
+QPushButton#exitButton:pressed { background: @danger-pressed; }

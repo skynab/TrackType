@@ -1,0 +1,89 @@
+/* The Settings dialog, after dialog-buttons.qss (its OK / Cancel / Reset).
+   Colours are Theme tokens (theme.h), filled in by Theme::sheet(). */
+
+QDialog {
+    background: @background;
+    color: @text-muted;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 12px;
+}
+QGroupBox {
+    color: @accent;
+    border: 1px solid @text-muted;
+    border-radius: 4px;
+    margin-top: 10px;
+    padding-top: 6px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 8px;
+    padding: 0 4px;
+}
+QTabWidget::pane {
+    border: 1px solid @text-muted;
+    border-radius: 4px;
+    top: -1px;
+}
+QTabBar::tab {
+    background: @surface;
+    color: @text-muted;
+    border: 1px solid @border;
+    border-bottom: none;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    padding: 6px 14px;
+    margin-right: 2px;
+}
+QTabBar::tab:selected { background: @background; color: @accent; }
+QTabBar::tab:hover    { color: @accent-hover; }
+QLabel  { color: @text-muted; }
+QCheckBox { color: @text-muted; spacing: 6px; }
+QCheckBox::indicator {
+    width: 25px; height: 11px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    image: url(:/icons/toggle_off.svg);
+}
+QCheckBox::indicator:checked {
+    image: url(:/icons/toggle_on.svg);
+}
+QSpinBox, QDoubleSpinBox, QComboBox {
+    background: @surface;
+    color: @text-muted;
+    border: 1px solid @border;
+    border-radius: 3px;
+    padding: 2px 4px;
+}
+QComboBox::drop-down { border: none; width: 18px; }
+QComboBox QAbstractItemView {
+    background: @background;
+    color: @text-muted;
+    border: 1px solid @border;
+    selection-background-color: @accent;
+    selection-color: @surface;
+}
+QSlider::groove:horizontal {
+    height: 4px;
+    background: @border;
+    border-radius: 2px;
+}
+QSlider::handle:horizontal {
+    width: 14px; height: 14px;
+    background: @accent;
+    border-radius: 7px;
+    margin: -5px 0;
+}
+QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
+QPushButton[flat=true] {
+    background: @flat-button;
+    color: @text;
+}
+QPushButton[flat=true]:hover { background: @flat-button-hover; }
+
+/* The brand header: logo, divider, name and version. */
+QWidget#appHeader  { background: @surface; border-radius: 6px; }
+QLabel#brandLogo   { background: transparent; }
+QFrame#brandDivider { color: @divider; }
+QLabel#brandName   { color: @text; font-size: 16px; font-weight: bold; background: transparent; }
+QLabel#brandVersion { color: @text-faint; font-size: 11px; background: transparent; }

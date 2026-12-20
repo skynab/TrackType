@@ -28,6 +28,8 @@ tracktype_test(TextNormalizer      tst_textnormalizer.cpp      tracktype_core)  
 tracktype_test(Theme               tst_theme.cpp               tracktype_core)  # style-sheet colour tokens
 tracktype_test(TranscriptProcessor tst_transcriptprocessor.cpp tracktype_core)  # command map + dictation passthrough
 tracktype_test(UtteranceSegmenter  tst_utterancesegmenter.cpp  tracktype_core)  # utterances, lead-in, partial pacing, length cap
+# Theme also loads the app's style sheets, embedded with the rest of its resources.
+target_sources(tst_theme PRIVATE ../resources.qrc)
 # Languages checks its UI list against the translation files themselves.
 target_compile_definitions(tst_languages PRIVATE
     TT_TRANSLATIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../translations")

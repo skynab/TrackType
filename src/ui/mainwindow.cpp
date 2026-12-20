@@ -27,35 +27,6 @@
 #  include "macos_utils.h"
 #endif
 
-// Colours are Theme tokens (theme.h), filled in by Theme::css().
-static const char* BASE_STYLE = R"(
-QWidget {
-    background: @background;
-    color: @text;
-    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-    font-size: 11px;
-}
-QProgressBar {
-    border: 1px solid @accent;
-    border-radius: 3px;
-    background: @overlay;
-    text-align: center;
-    color: @accent;
-    font-size: 9px;
-}
-QProgressBar::chunk {
-    background: @accent;
-    border-radius: 2px;
-}
-QToolTip {
-    background: @surface;
-    color: @accent;
-    border: 1px solid @accent;
-    padding: 3px 6px;
-}
-)";
-
-
 // ─────────────────────────────────────────────────────────────
 //  MainWindow
 // ─────────────────────────────────────────────────────────────
@@ -68,7 +39,7 @@ MainWindow::MainWindow(AppController* app, AudioCapture* audio, UiLanguage* lang
 {
     applyWindowFlags();
     setAttribute(Qt::WA_TranslucentBackground, false);
-    setStyleSheet(Theme::css(BASE_STYLE));
+    setStyleSheet(Theme::sheet("toolbar"));   // and the title bar's buttons, by object name
     setWindowTitle(tr("TrackType"));
     setWindowOpacity(settings().windowOpacity);
 
@@ -215,11 +186,6 @@ void MainWindow::buildUi()
     m_titleBar = new QWidget;
     m_titleBar->setObjectName("titleBar");
     m_titleBar->setFixedHeight(30);
-    m_titleBar->setStyleSheet(Theme::css(
-        "#titleBar { background: @surface; border-bottom: 2px solid @accent; }"
-        "QLabel    { color: @accent; font-weight: bold; font-size: 12px;"
-        "            background: transparent; border: none; }"
-    ));
     auto* tbLayout = new QHBoxLayout(m_titleBar);
     tbLayout->setContentsMargins(8, 0, 4, 0);
     tbLayout->setSpacing(4);
@@ -241,17 +207,12 @@ void MainWindow::buildUi()
     micIcon.addFile(":/icons/mic_off.svg", QSize(18, 18), QIcon::Normal, QIcon::Off);
     micIcon.addFile(":/icons/mic_on.svg",  QSize(18, 18), QIcon::Normal, QIcon::On);
     m_dictateBtn = new QPushButton;
+    m_dictateBtn->setObjectName("dictateButton");
     m_dictateBtn->setCheckable(true);
     m_dictateBtn->setIcon(micIcon);
     m_dictateBtn->setIconSize(QSize(18, 18));
     m_dictateBtn->setFixedSize(28, 24);
     m_dictateBtn->setEnabled(false);   // enabled once the speech model is ready
-    m_dictateBtn->setStyleSheet(Theme::css(
-        "QPushButton { background:@button; border:1px solid @accent; border-radius:3px; }"
-        "QPushButton:hover { background:@button-hover; }"
-        "QPushButton:checked { background:@accent-dim; }"
-        "QPushButton:disabled { border:1px solid @border; }"
-    ));
     // clicked() carries the state the user asked for; showState() then shows
     // the state the session actually reached (stateChanged() follows even a
     // start that failed).
@@ -264,35 +225,26 @@ void MainWindow::buildUi()
     m_statusDot->setFixedSize(10, 10);
     tbLayout->addWidget(m_statusDot);
 
-    // Microphone input-level meter — uses the app-wide orange QProgressBar
-    // style (BASE_STYLE).
+    // Microphone input-level meter — the orange QProgressBar of toolbar.qss.
     m_levelMeter = new LevelMeter;
     tbLayout->addWidget(m_levelMeter);
 
     // Settings button
     m_settingsBtn = new QPushButton;
+    m_settingsBtn->setObjectName("settingsButton");
     m_settingsBtn->setIcon(QIcon(":/icons/settings.svg"));
     m_settingsBtn->setIconSize(QSize(16, 16));
     m_settingsBtn->setFixedSize(22, 22);
     m_settingsBtn->setToolTip(tr("Settings"));
-    m_settingsBtn->setStyleSheet(Theme::css(
-        "QPushButton { background:@button; color:@glyph; border:1px solid @border; border-radius:3px; font-size:14px; }"
-        "QPushButton:hover { background:@button-hover; color:@accent; border:1px solid @accent; }"
-        "QPushButton:pressed { background:@button-pressed; }"
-    ));
     connect(m_settingsBtn, &QPushButton::clicked, this, &MainWindow::onSettingsClicked);
     tbLayout->addWidget(m_settingsBtn);
 
     // Close/hide button
     m_exitBtn = new QPushButton;
+    m_exitBtn->setObjectName("exitButton");
     m_exitBtn->setIcon(QIcon(":/icons/close.svg"));
     m_exitBtn->setIconSize(QSize(14, 14));
     m_exitBtn->setFixedSize(22, 22);
-    m_exitBtn->setStyleSheet(Theme::css(
-        "QPushButton { background:@button; color:@glyph; border:1px solid @border; border-radius:3px; font-size:12px; }"
-        "QPushButton:hover { background:@danger; color:@text; border:1px solid @danger; }"
-        "QPushButton:pressed { background:@danger-pressed; }"
-    ));
     connect(m_exitBtn, &QPushButton::clicked, this, &MainWindow::onExitClicked);
     tbLayout->addWidget(m_exitBtn);
 
@@ -313,7 +265,7 @@ void MainWindow::showDownloadDialog()
         m_downloadDialog->setMinimumDuration(0);
         m_downloadDialog->setAutoClose(false);
         m_downloadDialog->setAutoReset(false);
-        m_downloadDialog->setStyleSheet(Theme::primaryButtonCss());
+        m_downloadDialog->setStyleSheet(Theme::sheet("dialog-buttons"));
         connect(m_downloadDialog, &QProgressDialog::canceled,
                 m_app, &AppController::cancelModelDownload);
     }

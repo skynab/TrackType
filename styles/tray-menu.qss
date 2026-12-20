@@ -1,0 +1,4 @@
+/* The tray icon's menu.  Colours are Theme tokens (theme.h). */
+
+QMenu                { background: @background; color: @text; border: 1px solid @accent; }
+QMenu::item:selected { background: @accent; color: @surface; }

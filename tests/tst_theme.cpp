@@ -1,8 +1,11 @@
 #include <QtTest>
+#include <QDirIterator>
 #include "theme.h"
 
 // Unit tests for Theme::css: tokens become colours, a longer hyphenated name
-// is never mistaken for a shorter one, and anything else is left alone.
+// is never mistaken for a shorter one, and anything else is left alone.  And
+// the app's style sheets (styles/*.qss, embedded from resources.qrc): every
+// one loads, and every colour in it is a known token.
 class ThemeTest : public QObject
 {
     Q_OBJECT
@@ -12,6 +15,8 @@ private slots:
     void hyphenatedNamesAreWholeTokens();
     void leavesOtherTextAlone();
     void unknownTokenIsKept();
+    void everySheetLoadsWithKnownTokens();
+    void missingSheetIsEmpty();
     void primaryButtonsAreOrange();
 };
 
@@ -39,9 +44,34 @@ void ThemeTest::unknownTokenIsKept()
     QCOMPARE(Theme::css("color: @nope;"), QStringLiteral("color: @nope;"));
 }
 
+void ThemeTest::everySheetLoadsWithKnownTokens()
+{
+    QStringList names;
+    for (QDirIterator it(QStringLiteral(":/styles"), {QStringLiteral("*.qss")}); it.hasNext();)
+        names << QFileInfo(it.next()).completeBaseName();
+    names.sort();
+    const QStringList expected = {"dialog-buttons", "preview", "settings", "toolbar", "tray-menu"};
+    QCOMPARE(names, expected);
+
+    for (const QString& name : names) {
+        const QString css = Theme::sheet(qPrintable(name));
+        QVERIFY2(!css.isEmpty(), qPrintable(name));
+        // An unknown token would be left in as "@name" (and logged).
+        QVERIFY2(!css.contains(QLatin1Char('@')), qPrintable(name));
+        // Braces balance: a sheet Qt would not choke on halfway through.
+        QCOMPARE(css.count(QLatin1Char('{')), css.count(QLatin1Char('}')));
+    }
+}
+
+void ThemeTest::missingSheetIsEmpty()
+{
+    QTest::ignoreMessage(QtWarningMsg, "Theme: no style sheet :/styles/nope.qss");
+    QVERIFY(Theme::sheet("nope").isEmpty());
+}
+
 void ThemeTest::primaryButtonsAreOrange()
 {
-    const QString css = Theme::primaryButtonCss();
+    const QString css = Theme::sheet("dialog-buttons");
     QVERIFY(css.contains(QStringLiteral("background: #FFA600;")));
     QVERIFY(!css.contains(QLatin1Char('@')));
 }

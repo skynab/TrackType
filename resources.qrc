@@ -10,6 +10,13 @@
         <file alias="toggle_off.svg">icons/toggle_off.svg</file>
         <file alias="toggle_on.svg">icons/toggle_on.svg</file>
     </qresource>
+    <qresource prefix="/styles">
+        <file alias="toolbar.qss">styles/toolbar.qss</file>
+        <file alias="settings.qss">styles/settings.qss</file>
+        <file alias="dialog-buttons.qss">styles/dialog-buttons.qss</file>
+        <file alias="tray-menu.qss">styles/tray-menu.qss</file>
+        <file alias="preview.qss">styles/preview.qss</file>
+    </qresource>
     <qresource prefix="/sounds">
         <file alias="click-noise.wav">sounds/click-noise.wav</file>
     </qresource>

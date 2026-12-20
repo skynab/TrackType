@@ -1,0 +1,5 @@
+/* The live transcript preview under the toolbar.  Colours are Theme tokens
+   (theme.h). */
+
+QWidget { background: @surface; border: 1px solid @accent; border-radius: 4px; }
+QLabel  { color: @accent; font-size: 12px; background: transparent; border: none; }

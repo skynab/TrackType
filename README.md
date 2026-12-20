@@ -147,9 +147,10 @@ entry has no `.ts` file.
 TrackType/
 ├── CMakeLists.txt        — Build system (one static library per src/ area, plus the app;
 │                            fetches whisper.cpp v1.9.1)
-├── resources.qrc         — Embedded icons and sounds (translations: CMakeLists.txt)
+├── resources.qrc         — Embedded icons, sounds and style sheets (translations: CMakeLists.txt)
 ├── icons/                — SVG toolbar icons
 ├── sounds/               — Audio cues
+├── styles/               — Qt style sheets, one per surface; colours as Theme tokens (theme.h)
 ├── translations/         — Qt Linguist .ts sources (compiled and embedded by CMake)
 ├── installer/            — Windows (WiX), Linux (.desktop, deb) packaging
 ├── tests/                — Unit tests (ctest)
