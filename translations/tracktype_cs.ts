@@ -46,15 +46,18 @@
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>Povolit klikání při najetí (stejné jako tlačítko Auto)</translation></message>
     <message><source>Start dictation</source><translation>Spustit diktování</translation></message>
     <message><source>Stop dictation</source><translation>Zastavit diktování</translation></message>
-    <message><source>Ready to dictate</source><translation>Připraveno k diktování</translation></message>
-    <message><source>Starting speech recognition…</source><translation>Spouštění rozpoznávání řeči…</translation></message>
-    <message><source>Loading speech model…</source><translation>Načítání modelu řeči…</translation></message>
-    <message><source>Downloading speech model…</source><translation>Stahování modelu řeči…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Stahování modelu rozpoznávání řeči…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>Spouštění rozpoznávání řeči…</translation></message>
+    <message><source>Downloading speech model…</source><translation>Stahování modelu řeči…</translation></message>
+    <message><source>Loading speech model…</source><translation>Načítání modelu řeči…</translation></message>
     <message><source>No speech model</source><translation>Žádný model řeči</translation></message>
+    <message><source>Ready to dictate</source><translation>Připraveno k diktování</translation></message>
+    <message><source>Listening</source><translation>Poslouchání</translation></message>
     <message><source>Transcribing…</source><translation>Přepisování…</translation></message>
     <message><source>Injecting…</source><translation>Vkládání…</translation></message>
-    <message><source>Listening</source><translation>Poslouchání</translation></message>
     <message><source>Paused (engine warm)</source><translation>Pozastaveno (jádro připraveno)</translation></message>
 </context>
 <context>

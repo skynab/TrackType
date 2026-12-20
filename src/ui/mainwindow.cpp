@@ -18,6 +18,7 @@
 #include "edgedock.h"
 #include "levelmeter.h"
 #include "settingsdialog.h"
+#include "statusdisplay.h"
 #include "theme.h"
 #include "transcriptpreview.h"
 #include "traymenu.h"
@@ -87,7 +88,6 @@ MainWindow::MainWindow(AppController* app, AudioCapture* audio, UiLanguage* lang
     restoreWindowPosition();
 
     connectApp();
-    setSttStatus(SttState::Busy, []{ return tr("Starting speech recognition…"); });
     retranslateUi();   // texts that follow state: tooltips, tray items
 }
 
@@ -102,10 +102,9 @@ void MainWindow::connectApp()
 
     connect(m_audio, &AudioCapture::levelChanged, m_levelMeter, &LevelMeter::setLevel);
 
-    connect(dictation, &DictationController::statusChanged,
-            this, &MainWindow::onDictationStatus);
-    connect(dictation, &DictationController::errorOccurred, this, [this](const QString& msg){
-        setSttStatus(SttState::Error, [msg]{ return msg; });
+    connect(m_app, &AppController::stateChanged, this, &MainWindow::showState);
+    connect(m_app, &AppController::errorOccurred, this, [this](const QString& msg){
+        m_tray->showMessage(tr("TrackType"), msg, QSystemTrayIcon::Warning, 4000);
     });
     connect(dictation, &DictationController::previewChanged, this, [this](const QString& text){
         if (text.isEmpty())
@@ -113,17 +112,11 @@ void MainWindow::connectApp()
         else
             m_preview->showText(text, frameGeometry());   // near the toolbar
     });
-    connect(dictation, &DictationController::undoAvailableChanged,
-            this, &MainWindow::updateDictationUi);
 
     connect(m_app, &AppController::cue, this, [this]{ m_clickSound->play(); });
     connect(m_app, &AppController::settingsApplied, this, &MainWindow::onSettingsApplied);
 
-    connect(m_app, &AppController::modelDownloadStarted, this, [this]{
-        setSttStatus(SttState::Busy, []{ return tr("Downloading speech model…"); });
-        showDownloadDialog();
-        updateDictationUi();
-    });
+    connect(m_app, &AppController::modelDownloadStarted, this, &MainWindow::showDownloadDialog);
     connect(m_app, &AppController::modelDownloadProgress,
             this, [this](qint64 received, qint64 total){
         if (!m_downloadDialog)
@@ -135,14 +128,9 @@ void MainWindow::connectApp()
             m_downloadDialog->setMaximum(0);   // unknown length → busy indicator
         }
     });
-    connect(m_app, &AppController::modelLoading, this, [this]{
-        closeDownloadDialog();
-        setSttStatus(SttState::Busy, []{ return tr("Loading speech model…"); });
-    });
+    connect(m_app, &AppController::modelLoading, this, &MainWindow::closeDownloadDialog);
     connect(m_app, &AppController::modelDownloadFailed, this, [this](const QString& error){
         closeDownloadDialog();
-        setSttStatus(SttState::Error, []{ return tr("No speech model"); });
-        updateDictationUi();
         QMessageBox::warning(this, tr("TrackType"),
             tr("Could not download the speech recognition model:\n%1\n\n"
                "Dictation will be unavailable until it is downloaded.")
@@ -157,9 +145,7 @@ void MainWindow::connectTray()
         if (isVisible()) raise();
     });
     connect(m_tray, &TrayMenu::iconActivated, this, &MainWindow::toggleVisible);
-    connect(m_tray, &TrayMenu::dictateRequested, this, [this]{
-        requestDictating(!m_app->dictation()->isDictating());
-    });
+    connect(m_tray, &TrayMenu::dictateRequested, m_app, &AppController::toggleDictating);
     connect(m_tray, &TrayMenu::pauseRequested,
             m_app->dictation(), &DictationController::togglePause);
     connect(m_tray, &TrayMenu::undoRequested,
@@ -187,12 +173,16 @@ void MainWindow::applyWindowFlags()
 #endif
 }
 
-// The controls that follow the dictation session: the Dictate button and the
-// tray's Start/Stop, Pause/Resume and Undo items.  All read DictationController,
-// and this runs whenever its state or the language changes, so they can never
-// disagree with it or with each other.
-void MainWindow::updateDictationUi()
+// All of it is read from AppController each time, so nothing shown can
+// disagree with it or with anything else shown.
+void MainWindow::showState()
 {
+    const StatusDisplay shown = StatusDisplay::of(m_app->status(), m_app->error());
+    m_statusDot->setStyleSheet(
+        QStringLiteral("background:%1; border-radius:5px;").arg(QLatin1String(shown.color)));
+    m_statusDot->setToolTip(shown.text);
+    m_tray->setStatus(shown.text);
+
     const DictationController* d = m_app->dictation();
     const bool ready     = d->isReady();
     const bool dictating = d->isDictating();
@@ -201,8 +191,8 @@ void MainWindow::updateDictationUi()
     // Safe: the button drives dictation through clicked(), which setChecked()
     // does not emit.
     m_dictateBtn->setChecked(dictating);
-    m_dictateBtn->setToolTip(!ready ? (m_app->modelMissing() ? tr("No speech model")
-                                                             : tr("Loading speech model…"))
+    // Not ready: why (loading, downloading, no model), without any error.
+    m_dictateBtn->setToolTip(!ready    ? StatusDisplay::of(m_app->status()).text
                              : dictating ? tr("Stop dictation")
                                          : tr("Start dictation"));
 
@@ -262,9 +252,10 @@ void MainWindow::buildUi()
         "QPushButton:checked { background:@accent-dim; }"
         "QPushButton:disabled { border:1px solid @border; }"
     ));
-    // clicked() carries the state the user asked for; updateDictationUi()
-    // then shows the state the session actually reached.
-    connect(m_dictateBtn, &QPushButton::clicked, this, &MainWindow::requestDictating);
+    // clicked() carries the state the user asked for; showState() then shows
+    // the state the session actually reached (stateChanged() follows even a
+    // start that failed).
+    connect(m_dictateBtn, &QPushButton::clicked, m_app, &AppController::setDictating);
     tbLayout->addWidget(m_dictateBtn);
 
     // STT status indicator — a small coloured dot with a tooltip carrying the
@@ -339,60 +330,6 @@ void MainWindow::closeDownloadDialog()
     m_downloadDialog->close();
     m_downloadDialog->deleteLater();
     m_downloadDialog = nullptr;
-}
-
-void MainWindow::setSttStatus(SttState state, StatusText text)
-{
-    m_sttState   = state;
-    m_statusText = std::move(text);
-    showStatus();
-    if (state == SttState::Error)
-        m_tray->showMessage(tr("TrackType"), m_statusText(), QSystemTrayIcon::Warning, 4000);
-}
-
-void MainWindow::showStatus()
-{
-    if (!m_statusText)
-        return;
-    const QString text = m_statusText();
-    const char* color = Theme::StatusIdle;
-    switch (m_sttState) {
-        case SttState::Idle:         color = Theme::StatusIdle;         break;  // grey
-        case SttState::Busy:         color = Theme::Accent;             break;  // orange
-        case SttState::Listening:    color = Theme::StatusListening;    break;  // green
-        case SttState::Transcribing: color = Theme::StatusTranscribing; break;  // blue
-        case SttState::Injecting:    color = Theme::Accent;             break;  // orange
-        case SttState::Paused:       color = Theme::StatusPaused;       break;  // amber
-        case SttState::Error:        color = Theme::Danger;             break;  // red
-    }
-    m_statusDot->setStyleSheet(
-        QStringLiteral("background:%1; border-radius:5px;").arg(QLatin1String(color)));
-    m_statusDot->setToolTip(text);
-    m_tray->setStatus(text);
-}
-
-// Map the dictation session's status onto the status dot and the controls.
-void MainWindow::onDictationStatus(DictationController::Status status)
-{
-    using Status = DictationController::Status;
-    switch (status) {
-    case Status::Unavailable:
-        break;   // AppController's model signals show loading/downloading
-    case Status::NoModel:
-        break;   // errorOccurred(), right after this, shows why
-    case Status::Ready:        setSttStatus(SttState::Idle,         []{ return tr("Ready to dictate"); });     break;
-    case Status::Listening:    setSttStatus(SttState::Listening,    []{ return tr("Listening"); });            break;
-    case Status::Transcribing: setSttStatus(SttState::Transcribing, []{ return tr("Transcribing…"); });        break;
-    case Status::Injecting:    setSttStatus(SttState::Injecting,    []{ return tr("Injecting…"); });           break;
-    case Status::Paused:       setSttStatus(SttState::Paused,       []{ return tr("Paused (engine warm)"); }); break;
-    }
-    updateDictationUi();
-}
-
-void MainWindow::requestDictating(bool on)
-{
-    m_app->setDictating(on);
-    updateDictationUi();   // e.g. un-check the button after a failed start
 }
 
 void MainWindow::paintEvent(QPaintEvent*)
@@ -516,6 +453,5 @@ void MainWindow::retranslateUi()
     m_settingsBtn->setToolTip(tr("Settings"));
     m_exitBtn->setToolTip(exitButtonToolTip());
     m_tray->retranslateUi();
-    showStatus();
-    updateDictationUi();
+    showState();
 }

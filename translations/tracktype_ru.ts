@@ -49,15 +49,18 @@
     <message><source>Close application</source><translation>Закрыть приложение</translation></message>
     <message><source>Start dictation</source><translation>Начать диктовку</translation></message>
     <message><source>Stop dictation</source><translation>Остановить диктовку</translation></message>
-    <message><source>Ready to dictate</source><translation>Готово к диктовке</translation></message>
-    <message><source>Starting speech recognition…</source><translation>Запуск распознавания речи…</translation></message>
-    <message><source>Loading speech model…</source><translation>Загрузка речевой модели…</translation></message>
-    <message><source>Downloading speech model…</source><translation>Скачивание речевой модели…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Скачивание модели распознавания речи…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>Запуск распознавания речи…</translation></message>
+    <message><source>Downloading speech model…</source><translation>Скачивание речевой модели…</translation></message>
+    <message><source>Loading speech model…</source><translation>Загрузка речевой модели…</translation></message>
     <message><source>No speech model</source><translation>Нет речевой модели</translation></message>
+    <message><source>Ready to dictate</source><translation>Готово к диктовке</translation></message>
+    <message><source>Listening</source><translation>Прослушивание</translation></message>
     <message><source>Transcribing…</source><translation>Расшифровка…</translation></message>
     <message><source>Injecting…</source><translation>Ввод…</translation></message>
-    <message><source>Listening</source><translation>Прослушивание</translation></message>
     <message><source>Paused (engine warm)</source><translation>Пауза (движок готов)</translation></message>
 </context>
 <context>

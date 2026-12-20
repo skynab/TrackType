@@ -49,15 +49,18 @@
     <message><source>Close application</source><translation>অ্যাপ্লিকেশন বন্ধ করুন</translation></message>
     <message><source>Start dictation</source><translation>শ্রুতিলিখন শুরু করুন</translation></message>
     <message><source>Stop dictation</source><translation>শ্রুতিলিখন বন্ধ করুন</translation></message>
-    <message><source>Ready to dictate</source><translation>শ্রুতিলিখনের জন্য প্রস্তুত</translation></message>
-    <message><source>Starting speech recognition…</source><translation>ভয়েস শনাক্তকরণ শুরু হচ্ছে…</translation></message>
-    <message><source>Loading speech model…</source><translation>ভয়েস মডেল লোড হচ্ছে…</translation></message>
-    <message><source>Downloading speech model…</source><translation>ভয়েস মডেল ডাউনলোড হচ্ছে…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>ভয়েস শনাক্তকরণ মডেল ডাউনলোড হচ্ছে…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>ভয়েস শনাক্তকরণ শুরু হচ্ছে…</translation></message>
+    <message><source>Downloading speech model…</source><translation>ভয়েস মডেল ডাউনলোড হচ্ছে…</translation></message>
+    <message><source>Loading speech model…</source><translation>ভয়েস মডেল লোড হচ্ছে…</translation></message>
     <message><source>No speech model</source><translation>কোনো ভয়েস মডেল নেই</translation></message>
+    <message><source>Ready to dictate</source><translation>শ্রুতিলিখনের জন্য প্রস্তুত</translation></message>
+    <message><source>Listening</source><translation>শোনা হচ্ছে</translation></message>
     <message><source>Transcribing…</source><translation>প্রতিলিপি করা হচ্ছে…</translation></message>
     <message><source>Injecting…</source><translation>ইনপুট করা হচ্ছে…</translation></message>
-    <message><source>Listening</source><translation>শোনা হচ্ছে</translation></message>
     <message><source>Paused (engine warm)</source><translation>বিরতি (ইঞ্জিন প্রস্তুত)</translation></message>
 </context>
 <context>

@@ -45,15 +45,18 @@
     <message><source>Start dictation</source><translation>开始听写</translation></message>
     <message><source>Stop dictation</source><translation>停止听写</translation></message>
     <message><source>Settings</source><translation>设置</translation></message>
-    <message><source>Ready to dictate</source><translation>准备听写</translation></message>
-    <message><source>Starting speech recognition…</source><translation>正在启动语音识别…</translation></message>
-    <message><source>Loading speech model…</source><translation>正在加载语音模型…</translation></message>
-    <message><source>Downloading speech model…</source><translation>正在下载语音模型…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>正在下载语音识别模型…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>正在启动语音识别…</translation></message>
+    <message><source>Downloading speech model…</source><translation>正在下载语音模型…</translation></message>
+    <message><source>Loading speech model…</source><translation>正在加载语音模型…</translation></message>
     <message><source>No speech model</source><translation>无语音模型</translation></message>
+    <message><source>Ready to dictate</source><translation>准备听写</translation></message>
+    <message><source>Listening</source><translation>正在聆听</translation></message>
     <message><source>Transcribing…</source><translation>正在转写…</translation></message>
     <message><source>Injecting…</source><translation>正在输入…</translation></message>
-    <message><source>Listening</source><translation>正在聆听</translation></message>
     <message><source>Paused (engine warm)</source><translation>已暂停（引擎就绪）</translation></message>
 </context>
 <context>

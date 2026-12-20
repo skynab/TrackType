@@ -45,15 +45,18 @@
     <message><source>Start dictation</source><translation>받아쓰기 시작</translation></message>
     <message><source>Stop dictation</source><translation>받아쓰기 중지</translation></message>
     <message><source>Settings</source><translation>설정</translation></message>
-    <message><source>Ready to dictate</source><translation>받아쓰기 준비됨</translation></message>
-    <message><source>Starting speech recognition…</source><translation>음성 인식 시작 중…</translation></message>
-    <message><source>Loading speech model…</source><translation>음성 모델 로드 중…</translation></message>
-    <message><source>Downloading speech model…</source><translation>음성 모델 다운로드 중…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>음성 인식 모델 다운로드 중…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>음성 인식 시작 중…</translation></message>
+    <message><source>Downloading speech model…</source><translation>음성 모델 다운로드 중…</translation></message>
+    <message><source>Loading speech model…</source><translation>음성 모델 로드 중…</translation></message>
     <message><source>No speech model</source><translation>음성 모델 없음</translation></message>
+    <message><source>Ready to dictate</source><translation>받아쓰기 준비됨</translation></message>
+    <message><source>Listening</source><translation>듣는 중</translation></message>
     <message><source>Transcribing…</source><translation>변환 중…</translation></message>
     <message><source>Injecting…</source><translation>입력 중…</translation></message>
-    <message><source>Listening</source><translation>듣는 중</translation></message>
     <message><source>Paused (engine warm)</source><translation>일시중지됨 (엔진 준비됨)</translation></message>
 </context>
 <context>

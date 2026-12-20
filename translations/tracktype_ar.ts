@@ -49,15 +49,18 @@
     <message><source>Close application</source><translation>إغلاق التطبيق</translation></message>
     <message><source>Start dictation</source><translation>بدء الإملاء</translation></message>
     <message><source>Stop dictation</source><translation>إيقاف الإملاء</translation></message>
-    <message><source>Ready to dictate</source><translation>جاهز للإملاء</translation></message>
-    <message><source>Starting speech recognition…</source><translation>جارٍ بدء التعرف على الكلام…</translation></message>
-    <message><source>Loading speech model…</source><translation>جارٍ تحميل نموذج الكلام…</translation></message>
-    <message><source>Downloading speech model…</source><translation>جارٍ تنزيل نموذج الكلام…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>جارٍ تنزيل نموذج التعرف على الكلام…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>جارٍ بدء التعرف على الكلام…</translation></message>
+    <message><source>Downloading speech model…</source><translation>جارٍ تنزيل نموذج الكلام…</translation></message>
+    <message><source>Loading speech model…</source><translation>جارٍ تحميل نموذج الكلام…</translation></message>
     <message><source>No speech model</source><translation>لا يوجد نموذج كلام</translation></message>
+    <message><source>Ready to dictate</source><translation>جاهز للإملاء</translation></message>
+    <message><source>Listening</source><translation>جارٍ الاستماع</translation></message>
     <message><source>Transcribing…</source><translation>جارٍ النسخ…</translation></message>
     <message><source>Injecting…</source><translation>جارٍ الإدخال…</translation></message>
-    <message><source>Listening</source><translation>جارٍ الاستماع</translation></message>
     <message><source>Paused (engine warm)</source><translation>متوقف مؤقتًا (المحرك جاهز)</translation></message>
 </context>
 <context>

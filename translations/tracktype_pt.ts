@@ -49,15 +49,18 @@
     <message><source>Close application</source><translation>Fechar aplicação</translation></message>
     <message><source>Start dictation</source><translation>Iniciar ditado</translation></message>
     <message><source>Stop dictation</source><translation>Parar ditado</translation></message>
-    <message><source>Ready to dictate</source><translation>Pronto para ditar</translation></message>
-    <message><source>Starting speech recognition…</source><translation>Iniciando reconhecimento de fala…</translation></message>
-    <message><source>Loading speech model…</source><translation>Carregando modelo de fala…</translation></message>
-    <message><source>Downloading speech model…</source><translation>Baixando modelo de fala…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Baixando modelo de reconhecimento de fala…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>Iniciando reconhecimento de fala…</translation></message>
+    <message><source>Downloading speech model…</source><translation>Baixando modelo de fala…</translation></message>
+    <message><source>Loading speech model…</source><translation>Carregando modelo de fala…</translation></message>
     <message><source>No speech model</source><translation>Sem modelo de fala</translation></message>
+    <message><source>Ready to dictate</source><translation>Pronto para ditar</translation></message>
+    <message><source>Listening</source><translation>Ouvindo</translation></message>
     <message><source>Transcribing…</source><translation>Transcrevendo…</translation></message>
     <message><source>Injecting…</source><translation>Inserindo…</translation></message>
-    <message><source>Listening</source><translation>Ouvindo</translation></message>
     <message><source>Paused (engine warm)</source><translation>Pausado (motor pronto)</translation></message>
 </context>
 <context>

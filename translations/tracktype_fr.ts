@@ -45,15 +45,18 @@
     <message><source>Start dictation</source><translation>Démarrer la dictée</translation></message>
     <message><source>Stop dictation</source><translation>Arrêter la dictée</translation></message>
     <message><source>Settings</source><translation>Paramètres</translation></message>
-    <message><source>Ready to dictate</source><translation>Prêt à dicter</translation></message>
-    <message><source>Starting speech recognition…</source><translation>Démarrage de la reconnaissance vocale…</translation></message>
-    <message><source>Loading speech model…</source><translation>Chargement du modèle vocal…</translation></message>
-    <message><source>Downloading speech model…</source><translation>Téléchargement du modèle vocal…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Téléchargement du modèle de reconnaissance vocale…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>Démarrage de la reconnaissance vocale…</translation></message>
+    <message><source>Downloading speech model…</source><translation>Téléchargement du modèle vocal…</translation></message>
+    <message><source>Loading speech model…</source><translation>Chargement du modèle vocal…</translation></message>
     <message><source>No speech model</source><translation>Aucun modèle vocal</translation></message>
+    <message><source>Ready to dictate</source><translation>Prêt à dicter</translation></message>
+    <message><source>Listening</source><translation>Écoute</translation></message>
     <message><source>Transcribing…</source><translation>Transcription…</translation></message>
     <message><source>Injecting…</source><translation>Insertion…</translation></message>
-    <message><source>Listening</source><translation>Écoute</translation></message>
     <message><source>Paused (engine warm)</source><translation>En pause (moteur prêt)</translation></message>
 </context>
 <context>

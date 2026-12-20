@@ -20,26 +20,71 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
     , m_dictation(new DictationController(source, engine, sink, this))
     , m_settings(AppSettings::load(*store).normalized())
 {
-    connect(m_models, &ModelProvisioner::downloadStarted,
-            this, &AppController::modelDownloadStarted);
+    connect(m_models, &ModelProvisioner::downloadStarted, this, [this]{
+        setModelPhase(ModelPhase::Downloading);
+        emit modelDownloadStarted();
+    });
     connect(m_models, &ModelProvisioner::progress,
             this, &AppController::modelDownloadProgress);
     connect(m_models, &ModelProvisioner::ready, this, [this](const QString& path){
+        m_modelPhase = ModelPhase::Loading;   // loadModel()'s status change sends it
         emit modelLoading();
         m_dictation->loadModel(path);
     });
     connect(m_models, &ModelProvisioner::failed, this, [this](const QString& error){
-        m_downloadFailed = true;
+        setModelPhase(ModelPhase::Failed);
         emit modelDownloadFailed(error);
     });
+
+    connect(m_dictation, &DictationController::statusChanged, this, &AppController::notify);
+    connect(m_dictation, &DictationController::undoAvailableChanged,
+            this, &AppController::notify);
+    connect(m_dictation, &DictationController::errorOccurred, this, &AppController::setError);
 
     pushSettings(nullptr);
 }
 
-bool AppController::modelMissing() const
+AppController::Status AppController::status() const
 {
-    return m_downloadFailed
-        || m_dictation->status() == DictationController::Status::NoModel;
+    using D = DictationController::Status;
+    const bool downloading = m_modelPhase == ModelPhase::Downloading;
+    switch (m_dictation->status()) {
+    case D::Listening:    return Status::Listening;
+    case D::Transcribing: return Status::Transcribing;
+    case D::Injecting:    return Status::Injecting;
+    case D::Paused:       return Status::Paused;
+    case D::Ready:        return downloading ? Status::Downloading : Status::Ready;
+    case D::NoModel:      return downloading ? Status::Downloading : Status::NoModel;
+    case D::Unavailable:  break;   // no model yet: how far it has come
+    }
+    switch (m_modelPhase) {
+    case ModelPhase::NotStarted:  return Status::Starting;
+    case ModelPhase::Downloading: return Status::Downloading;
+    case ModelPhase::Loading:     return Status::Loading;
+    case ModelPhase::Failed:      return Status::NoModel;
+    }
+    return Status::Starting;
+}
+
+void AppController::setModelPhase(ModelPhase phase)
+{
+    m_modelPhase = phase;
+    notify();
+}
+
+void AppController::setError(const QString& message)
+{
+    m_error       = message;
+    m_errorStatus = status();
+    notify();
+    emit errorOccurred(message);
+}
+
+void AppController::notify()
+{
+    if (!m_error.isEmpty() && status() != m_errorStatus)
+        m_error.clear();
+    emit stateChanged();
 }
 
 void AppController::start()
@@ -51,7 +96,6 @@ void AppController::start()
 // request is answered).
 void AppController::provisionModel()
 {
-    m_downloadFailed = false;
     m_models->provision(ModelManager::modelInfo(m_settings.sttModel));
 }
 
@@ -105,8 +149,11 @@ void AppController::setDictating(bool on)
         m_dictation->start();
     else
         m_dictation->stop();
-    // Not when it did not happen (the microphone failed to open).
-    if (m_dictation->isDictating() == on && m_settings.audioFeedback)
+    if (m_dictation->isDictating() != on) {
+        notify();   // it did not happen (the microphone failed to open): show that
+        return;
+    }
+    if (m_settings.audioFeedback)
         emit cue();
 }
 

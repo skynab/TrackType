@@ -30,8 +30,13 @@ class TextSink;
 //  and the rules around it: which model to provision and load, what a hotkey
 //  press does, when the start/stop cue sounds.
 //
-//  No widgets and no user-visible text: MainWindow shows the state, the
-//  download dialog and the messages.  The source, engine, sink, provisioner
+//  Everything a window shows of the app is read here: status() and error()
+//  (StatusDisplay turns them into the status dot and its text), the session's
+//  controls through dictation(), and stateChanged() whenever any of it may
+//  have changed.
+//
+//  No widgets and no user-visible text of its own: MainWindow shows the
+//  state, the download dialog and the messages.  The source, engine, sink, provisioner
 //  and settings file are borrowed and must outlive the controller; tests pass
 //  fakes and a temporary file.  Application builds the real ones.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -47,11 +52,31 @@ public:
     // The settings in use (normalized).
     const AppSettings& settings() const { return m_settings; }
 
-    // The session, for its state and signals (status, errors, preview, undo).
-    DictationController* dictation() const { return m_dictation; }
+    // What the app is doing: the model's way in, then the session's status.
+    enum class Status {
+        Starting,      // start() has not been called yet
+        Downloading,   // the model file is being downloaded
+        Loading,       // the recognizer is loading the model
+        NoModel,       // no model: the download or the load failed
+        Ready,         // a model is loaded, not dictating
+        Listening,     // dictating, waiting for speech
+        Transcribing,  // dictating, an utterance is being recognized
+        Injecting,     // dictating, text was just typed (briefly)
+        Paused,        // dictating, but recognized text is not typed
+    };
+    Q_ENUM(Status)
 
-    // No model is loaded or on its way: the last download or load failed.
-    bool modelMissing() const;
+    // A session in progress shows as itself, even while a new model downloads.
+    // Otherwise a download shows over a loaded model, which still dictates.
+    Status status() const;
+
+    // The last problem reported (microphone, model or recognizer), until the
+    // status changes; empty when there is none.  Human-readable, as it came.
+    QString error() const { return m_error; }
+
+    // The session, for its controls' state (ready, dictating, paused, undo)
+    // and the preview.  stateChanged() covers its changes too.
+    DictationController* dictation() const { return m_dictation; }
 
     // Find or download the chosen model, then load it.  Call once the UI can
     // show a download (MainWindow defers it until its window is up).
@@ -93,13 +118,27 @@ signals:
     void modelLoading();
     // Dictation just started or stopped and the user wants to hear it.
     void cue();
+    // status(), error() or the session's controls (dictation()) may have
+    // changed.  Also sent after a request that did nothing (dictating could not
+    // start), so whatever showed the request shows what happened instead.
+    void stateChanged();
+    // A problem to show the user; error() holds it until the status changes.
+    void errorOccurred(const QString& message);
     // applySettings() saved and applied settings(); `previous` were in use
     // before.  Sent even when nothing changed, so what must match a setting
     // outside the app (launch at login) can be put right.
     void settingsApplied(const AppSettings& previous);
 
 private:
+    // How far the chosen model has come; status() combines it with the session's.
+    enum class ModelPhase { NotStarted, Downloading, Loading, Failed };
+
     void provisionModel();
+    void setModelPhase(ModelPhase phase);
+    void setError(const QString& message);
+    // The one place stateChanged() is sent from; drops an error the status has
+    // moved on from.
+    void notify();
     // Hand `m_settings` to the parts: everything, or what differs from `old`.
     void pushSettings(const AppSettings* old);
 
@@ -110,5 +149,7 @@ private:
     QSettings*           m_store;
     DictationController* m_dictation;
     AppSettings          m_settings;
-    bool                 m_downloadFailed = false;
+    ModelPhase           m_modelPhase  = ModelPhase::NotStarted;
+    QString              m_error;
+    Status               m_errorStatus = Status::Starting;   // status when m_error came
 };

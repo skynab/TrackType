@@ -29,7 +29,11 @@ private slots:
     void hotkeyPushToTalkHoldsToDictate();
     void hotkeyIgnoredUntilReady();
     void cueOnlyWhenEnabledAndItHappened();
-    void modelMissingAfterLoadFailure();
+    void statusFollowsTheModelThenTheSession();
+    void noModelAfterLoadFailure();
+    void downloadShowsOverALoadedModel();
+    void failedStartIsReportedWithItsError();
+    void errorLastsUntilTheStatusChanges();
     void settingsAreLoadedFromTheStore();
     void applySavesAndReportsTheSettings();
     void windowStateIsSavedApart();
@@ -228,21 +232,95 @@ void AppControllerTest::cueOnlyWhenEnabledAndItHappened()
     QCOMPARE(cue.count(), 2);
 }
 
-void AppControllerTest::modelMissingAfterLoadFailure()
+void AppControllerTest::statusFollowsTheModelThenTheSession()
 {
+    using Status = AppController::Status;
+    makeController();
+    QSignalSpy changed(m_app, &AppController::stateChanged);
+    QCOMPARE(m_app->status(), Status::Starting);
+
+    m_app->start();                       // on disk: straight to loading
+    QCOMPARE(m_app->status(), Status::Loading);
+    m_engine->finishLoading();
+    QCOMPARE(m_app->status(), Status::Ready);
+
+    m_app->setDictating(true);
+    QCOMPARE(m_app->status(), Status::Listening);
+    m_app->dictation()->togglePause();
+    QCOMPARE(m_app->status(), Status::Paused);
+    m_app->setDictating(false);
+    QCOMPARE(m_app->status(), Status::Ready);
+    QVERIFY(changed.count() >= 5);        // every step was announced
+}
+
+void AppControllerTest::noModelAfterLoadFailure()
+{
+    using Status = AppController::Status;
     makeController();
     m_app->start();
-    QVERIFY(!m_app->modelMissing());   // loading
-
     emit m_engine->modelLoadFailed(QStringLiteral("Failed to load speech model: x"));
-    QVERIFY(m_app->modelMissing());
+    QCOMPARE(m_app->status(), Status::NoModel);
+    QCOMPARE(m_app->error(), QStringLiteral("Failed to load speech model: x"));
 
     AppSettings s = m_app->settings();
     s.sttModel = "ggml-tiny.en.bin";
     m_app->applySettings(s);
-    QVERIFY(!m_app->modelMissing());   // another one is loading
+    QCOMPARE(m_app->status(), Status::Loading);   // another one is on its way
+    QVERIFY(m_app->error().isEmpty());
     m_engine->finishLoading();
-    QVERIFY(m_app->dictation()->isReady());
+    QCOMPARE(m_app->status(), Status::Ready);
+}
+
+void AppControllerTest::downloadShowsOverALoadedModel()
+{
+    using Status = AppController::Status;
+    makeController();
+    emit m_models->downloadStarted(QStringLiteral("ggml-base.en.bin"));
+    QCOMPARE(m_app->status(), Status::Downloading);
+    emit m_models->failed(QStringLiteral("offline"));
+    QCOMPARE(m_app->status(), Status::NoModel);   // nothing loaded: cannot dictate
+
+    m_app->start();
+    m_engine->finishLoading();
+    QCOMPARE(m_app->status(), Status::Ready);
+    emit m_models->downloadStarted(QStringLiteral("ggml-small.en.bin"));
+    QCOMPARE(m_app->status(), Status::Downloading);
+    m_app->setDictating(true);                    // the loaded model still dictates
+    QCOMPARE(m_app->status(), Status::Listening);
+    m_app->setDictating(false);
+    emit m_models->failed(QStringLiteral("offline"));
+    QCOMPARE(m_app->status(), Status::Ready);     // the old model is still there
+}
+
+void AppControllerTest::failedStartIsReportedWithItsError()
+{
+    makeReady();
+    m_source->failToOpen = true;
+    QSignalSpy changed(m_app, &AppController::stateChanged);
+    QSignalSpy errors(m_app, &AppController::errorOccurred);
+
+    m_app->setDictating(true);
+    QVERIFY(!m_app->dictation()->isDictating());
+    QCOMPARE(m_app->status(), AppController::Status::Ready);
+    QCOMPARE(m_app->error(), QStringLiteral("No microphone found."));
+    QCOMPARE(errors.count(), 1);
+    // After the error, so a window that showed "dictating" shows it did not.
+    QVERIFY(changed.count() >= 2);
+}
+
+void AppControllerTest::errorLastsUntilTheStatusChanges()
+{
+    makeReady();
+    emit m_engine->errorOccurred(QStringLiteral("Speech recognition failed."));
+    QCOMPARE(m_app->error(), QStringLiteral("Speech recognition failed."));
+
+    emit m_app->dictation()->undoAvailableChanged(false);   // not a status change
+    QCOMPARE(m_app->error(), QStringLiteral("Speech recognition failed."));
+
+    m_app->setDictating(true);
+    QVERIFY(m_app->error().isEmpty());
+    m_app->setDictating(false);                  // back to Ready: still gone
+    QVERIFY(m_app->error().isEmpty());
 }
 
 void AppControllerTest::settingsAreLoadedFromTheStore()

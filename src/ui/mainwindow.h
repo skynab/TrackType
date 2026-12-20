@@ -2,10 +2,8 @@
 #include <QWidget>
 #include <QPointer>
 #include <QSystemTrayIcon>
-#include <functional>
 
 #include "appsettings.h"
-#include "dictationcontroller.h"
 
 QT_BEGIN_NAMESPACE
 class QLabel;
@@ -53,25 +51,13 @@ private:
     void connectTray();
     void applyWindowFlags();     // frameless / always-on-top (+ macOS behaviour)
     void buildUi();
-    // Dictate button (checked/enabled/tooltip) and the tray's Start/Stop and
-    // Pause/Resume, from the controller's state.
-    void updateDictationUi();
+    // Everything that follows AppController's state, from it alone: the
+    // status dot and its text, the Dictate button, the tray's items.  Runs on
+    // every AppController::stateChanged() and language change.
+    void showState();
     QString exitButtonToolTip() const;   // depends on "Top X minimizes app"
     void showDownloadDialog();
     void closeDownloadDialog();
-
-    // The user asked to start or stop (button or tray); the controls then show
-    // what actually happened.
-    void requestDictating(bool on);
-
-    // STT status surfaced in the toolbar (a coloured dot + tooltip) and tray.
-    // `text` is asked again when the UI language changes, so a status shown
-    // with tr() follows the language; an error message is shown as it came.
-    enum class SttState { Idle, Busy, Listening, Transcribing, Injecting, Paused, Error };
-    using StatusText = std::function<QString()>;
-    void setSttStatus(SttState state, StatusText text);
-    void showStatus();   // the current status, in the current language
-    void onDictationStatus(DictationController::Status status);
 
     void onSettingsClicked();
     void onExitClicked();
@@ -98,8 +84,6 @@ private:
     TranscriptPreview*        m_preview = nullptr;
     QPointer<QProgressDialog> m_downloadDialog;
     QSoundEffect* m_clickSound = nullptr;
-    SttState      m_sttState   = SttState::Busy;
-    StatusText    m_statusText;
 
     // ── Borrowed from Application ─────────────────────────────
     AppController* m_app;        // settings + the dictation session

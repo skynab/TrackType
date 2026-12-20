@@ -141,6 +141,7 @@ target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
 # same folder, builds the real parts and is built into the app below.)
 add_library(tracktype_app STATIC
     src/app/appcontroller.cpp        src/app/appcontroller.h
+    src/app/statusdisplay.cpp        src/app/statusdisplay.h
 )
 target_include_directories(tracktype_app PUBLIC src/app)
 target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models)

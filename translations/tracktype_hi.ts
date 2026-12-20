@@ -49,15 +49,18 @@
     <message><source>Close application</source><translation>एप्लिकेशन बंद करें</translation></message>
     <message><source>Start dictation</source><translation>श्रुतलेखन शुरू करें</translation></message>
     <message><source>Stop dictation</source><translation>श्रुतलेखन रोकें</translation></message>
-    <message><source>Ready to dictate</source><translation>श्रुतलेखन के लिए तैयार</translation></message>
-    <message><source>Starting speech recognition…</source><translation>वाक् पहचान शुरू हो रही है…</translation></message>
-    <message><source>Loading speech model…</source><translation>वाक् मॉडल लोड हो रहा है…</translation></message>
-    <message><source>Downloading speech model…</source><translation>वाक् मॉडल डाउनलोड हो रहा है…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>वाक् पहचान मॉडल डाउनलोड हो रहा है…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>वाक् पहचान शुरू हो रही है…</translation></message>
+    <message><source>Downloading speech model…</source><translation>वाक् मॉडल डाउनलोड हो रहा है…</translation></message>
+    <message><source>Loading speech model…</source><translation>वाक् मॉडल लोड हो रहा है…</translation></message>
     <message><source>No speech model</source><translation>कोई वाक् मॉडल नहीं</translation></message>
+    <message><source>Ready to dictate</source><translation>श्रुतलेखन के लिए तैयार</translation></message>
+    <message><source>Listening</source><translation>सुन रहा है</translation></message>
     <message><source>Transcribing…</source><translation>लिप्यंतरण हो रहा है…</translation></message>
     <message><source>Injecting…</source><translation>इनपुट हो रहा है…</translation></message>
-    <message><source>Listening</source><translation>सुन रहा है</translation></message>
     <message><source>Paused (engine warm)</source><translation>रुका हुआ (इंजन तैयार)</translation></message>
 </context>
 <context>

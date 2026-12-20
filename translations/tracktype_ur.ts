@@ -49,15 +49,18 @@
     <message><source>Close application</source><translation>ایپلیکیشن بند کریں</translation></message>
     <message><source>Start dictation</source><translation>املا شروع کریں</translation></message>
     <message><source>Stop dictation</source><translation>املا روکیں</translation></message>
-    <message><source>Ready to dictate</source><translation>املا کے لیے تیار</translation></message>
-    <message><source>Starting speech recognition…</source><translation>تقریر کی شناخت شروع ہو رہی ہے…</translation></message>
-    <message><source>Loading speech model…</source><translation>تقریری ماڈل لوڈ ہو رہا ہے…</translation></message>
-    <message><source>Downloading speech model…</source><translation>تقریری ماڈل ڈاؤن لوڈ ہو رہا ہے…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>تقریر شناخت ماڈل ڈاؤن لوڈ ہو رہا ہے…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>تقریر کی شناخت شروع ہو رہی ہے…</translation></message>
+    <message><source>Downloading speech model…</source><translation>تقریری ماڈل ڈاؤن لوڈ ہو رہا ہے…</translation></message>
+    <message><source>Loading speech model…</source><translation>تقریری ماڈل لوڈ ہو رہا ہے…</translation></message>
     <message><source>No speech model</source><translation>کوئی تقریری ماڈل نہیں</translation></message>
+    <message><source>Ready to dictate</source><translation>املا کے لیے تیار</translation></message>
+    <message><source>Listening</source><translation>سن رہا ہے</translation></message>
     <message><source>Transcribing…</source><translation>نقل کیا جا رہا ہے…</translation></message>
     <message><source>Injecting…</source><translation>اِندراج ہو رہا ہے…</translation></message>
-    <message><source>Listening</source><translation>سن رہا ہے</translation></message>
     <message><source>Paused (engine warm)</source><translation>رکا ہوا (انجن تیار)</translation></message>
 </context>
 <context>

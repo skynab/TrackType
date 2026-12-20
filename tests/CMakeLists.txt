@@ -41,8 +41,11 @@ tracktype_test(ModelProvisioner tst_modelprovisioner.cpp tracktype_models)
 
 # The app without its windows: settings reach the pipeline only when they
 # change, the model is provisioned and loaded, hotkey toggle / push-to-talk,
-# the start/stop cue.
+# the start/stop cue, one status from the model's download to the session.
 tracktype_test(AppController tst_appcontroller.cpp tracktype_app)
+
+# How the app's status shows: the status dot's colour and text, errors first.
+tracktype_test(StatusDisplay tst_statusdisplay.cpp tracktype_app)
 
 # Clipboard paste mode: the user's clipboard comes back, once, in full.
 tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)

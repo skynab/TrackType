@@ -45,15 +45,18 @@
     <message><source>Start dictation</source><translation>Iniciar dictado</translation></message>
     <message><source>Stop dictation</source><translation>Detener dictado</translation></message>
     <message><source>Settings</source><translation>Configuración</translation></message>
-    <message><source>Ready to dictate</source><translation>Listo para dictar</translation></message>
-    <message><source>Starting speech recognition…</source><translation>Iniciando reconocimiento de voz…</translation></message>
-    <message><source>Loading speech model…</source><translation>Cargando modelo de voz…</translation></message>
-    <message><source>Downloading speech model…</source><translation>Descargando modelo de voz…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Descargando modelo de reconocimiento de voz…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>Iniciando reconocimiento de voz…</translation></message>
+    <message><source>Downloading speech model…</source><translation>Descargando modelo de voz…</translation></message>
+    <message><source>Loading speech model…</source><translation>Cargando modelo de voz…</translation></message>
     <message><source>No speech model</source><translation>Sin modelo de voz</translation></message>
+    <message><source>Ready to dictate</source><translation>Listo para dictar</translation></message>
+    <message><source>Listening</source><translation>Escuchando</translation></message>
     <message><source>Transcribing…</source><translation>Transcribiendo…</translation></message>
     <message><source>Injecting…</source><translation>Insertando…</translation></message>
-    <message><source>Listening</source><translation>Escuchando</translation></message>
     <message><source>Paused (engine warm)</source><translation>En pausa (motor listo)</translation></message>
 </context>
 <context>

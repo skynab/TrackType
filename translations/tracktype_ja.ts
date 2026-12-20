@@ -45,15 +45,18 @@
     <message><source>Start dictation</source><translation>ディクテーション開始</translation></message>
     <message><source>Stop dictation</source><translation>ディクテーション停止</translation></message>
     <message><source>Settings</source><translation>設定</translation></message>
-    <message><source>Ready to dictate</source><translation>ディクテーション準備完了</translation></message>
-    <message><source>Starting speech recognition…</source><translation>音声認識を開始しています…</translation></message>
-    <message><source>Loading speech model…</source><translation>音声モデルを読み込んでいます…</translation></message>
-    <message><source>Downloading speech model…</source><translation>音声モデルをダウンロードしています…</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>音声認識モデルをダウンロードしています…</translation></message>
+</context>
+<context>
+    <name>StatusDisplay</name>
+    <message><source>Starting speech recognition…</source><translation>音声認識を開始しています…</translation></message>
+    <message><source>Downloading speech model…</source><translation>音声モデルをダウンロードしています…</translation></message>
+    <message><source>Loading speech model…</source><translation>音声モデルを読み込んでいます…</translation></message>
     <message><source>No speech model</source><translation>音声モデルなし</translation></message>
+    <message><source>Ready to dictate</source><translation>ディクテーション準備完了</translation></message>
+    <message><source>Listening</source><translation>聞き取り中</translation></message>
     <message><source>Transcribing…</source><translation>文字起こし中…</translation></message>
     <message><source>Injecting…</source><translation>入力中…</translation></message>
-    <message><source>Listening</source><translation>聞き取り中</translation></message>
     <message><source>Paused (engine warm)</source><translation>一時停止中（エンジン待機）</translation></message>
 </context>
 <context>
