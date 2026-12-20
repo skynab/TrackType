@@ -1,14 +1,17 @@
 #include <QtTest>
 #include <QFile>
+#include <QSettings>
 #include <QTemporaryDir>
+
+#include <memory>
 
 #include "appcontroller.h"
 #include "fakes.h"
 #include "modelprovisioner.h"
 
 // AppController with fakes for the microphone, the recognizer and the focused
-// window, and a real ModelProvisioner over a folder that already holds the
-// model files (so nothing is downloaded).
+// window, a real ModelProvisioner over a folder that already holds the model
+// files (so nothing is downloaded), and a new settings file for each test.
 class AppControllerTest : public QObject
 {
     Q_OBJECT
@@ -27,13 +30,22 @@ private slots:
     void hotkeyIgnoredUntilReady();
     void cueOnlyWhenEnabledAndItHappened();
     void modelMissingAfterLoadFailure();
+    void settingsAreLoadedFromTheStore();
+    void applySavesAndReportsTheSettings();
+    void windowStateIsSavedApart();
 
 private:
-    // A controller over the fakes with `settings`, started and its model loaded.
+    // A controller over the fakes, with `settings` saved in its settings file.
+    void makeController(const AppSettings& settings = AppSettings{});
+    // The same, started and its model loaded.
     void makeReady(const AppSettings& settings = AppSettings{});
     QString modelPath(const QString& name) const { return m_dir.filePath(name); }
 
     QTemporaryDir     m_dir;
+    // A new file per test: QSettings caches an open file per process, so
+    // reusing one path is not a clean slate.
+    std::unique_ptr<QSettings> m_store;
+    int               m_storeCount = 0;
     FakeSource*       m_source = nullptr;
     FakeEngine*       m_engine = nullptr;
     FakeSink*         m_sink   = nullptr;
@@ -58,6 +70,9 @@ void AppControllerTest::init()
     m_engine = new FakeEngine;
     m_sink   = new FakeSink;
     m_models = new ModelProvisioner(m_dir.path());
+    m_store  = std::make_unique<QSettings>(
+        m_dir.filePath(QStringLiteral("settings-%1.ini").arg(++m_storeCount)),
+        QSettings::IniFormat);
 }
 
 void AppControllerTest::cleanup()
@@ -68,11 +83,18 @@ void AppControllerTest::cleanup()
     delete m_sink;
     delete m_engine;
     delete m_source;
+    m_store.reset();
+}
+
+void AppControllerTest::makeController(const AppSettings& settings)
+{
+    settings.save(*m_store);
+    m_app = new AppController(m_source, m_engine, m_sink, m_models, m_store.get());
 }
 
 void AppControllerTest::makeReady(const AppSettings& settings)
 {
-    m_app = new AppController(m_source, m_engine, m_sink, m_models, settings);
+    makeController(settings);
     m_app->start();
     m_engine->finishLoading();
     QVERIFY(m_app->dictation()->isReady());
@@ -88,7 +110,7 @@ void AppControllerTest::settingsAreNormalizedAndHandedOn()
     s.injectPartials = true;              // cannot be retracted when pasting
     s.windowOpacity  = 0.0;
 
-    m_app = new AppController(m_source, m_engine, m_sink, m_models, s);
+    makeController(s);
     QCOMPARE(m_app->settings().injectPartials, false);
     QCOMPARE(m_app->settings().windowOpacity, AppSettings::kMinOpacity);
     QCOMPARE(m_source->device, QStringLiteral("mic-2"));
@@ -99,7 +121,7 @@ void AppControllerTest::settingsAreNormalizedAndHandedOn()
 
 void AppControllerTest::startLoadsTheChosenModel()
 {
-    m_app = new AppController(m_source, m_engine, m_sink, m_models, AppSettings{});
+    makeController();
     QSignalSpy loading(m_app, &AppController::modelLoading);
     QSignalSpy download(m_app, &AppController::modelDownloadStarted);
 
@@ -177,7 +199,7 @@ void AppControllerTest::hotkeyPushToTalkHoldsToDictate()
 
 void AppControllerTest::hotkeyIgnoredUntilReady()
 {
-    m_app = new AppController(m_source, m_engine, m_sink, m_models, AppSettings{});
+    makeController();
     m_app->start();   // loading, not loaded
     m_app->hotkeyPressed();
     QVERIFY(!m_app->dictation()->isDictating());
@@ -208,7 +230,7 @@ void AppControllerTest::cueOnlyWhenEnabledAndItHappened()
 
 void AppControllerTest::modelMissingAfterLoadFailure()
 {
-    m_app = new AppController(m_source, m_engine, m_sink, m_models, AppSettings{});
+    makeController();
     m_app->start();
     QVERIFY(!m_app->modelMissing());   // loading
 
@@ -221,6 +243,59 @@ void AppControllerTest::modelMissingAfterLoadFailure()
     QVERIFY(!m_app->modelMissing());   // another one is loading
     m_engine->finishLoading();
     QVERIFY(m_app->dictation()->isReady());
+}
+
+void AppControllerTest::settingsAreLoadedFromTheStore()
+{
+    m_store->setValue("stt/language", "de");
+    m_store->setValue("window/opacity", 5.0);   // out of range
+    m_app = new AppController(m_source, m_engine, m_sink, m_models, m_store.get());
+    // English-only default model: decodes English whatever was stored.
+    QCOMPARE(m_app->settings().sttLanguage, QStringLiteral("en"));
+    QCOMPARE(m_app->settings().windowOpacity, 1.0);
+}
+
+void AppControllerTest::applySavesAndReportsTheSettings()
+{
+    makeReady();
+    QList<AppSettings> reported;
+    connect(m_app, &AppController::settingsApplied,
+            this, [&](const AppSettings& previous){
+        reported << previous;
+        // Saved before anyone hears of it.
+        QCOMPARE(AppSettings::load(*m_store).hotkey, m_app->settings().hotkey);
+    });
+
+    AppSettings s = m_app->settings();
+    s.hotkey         = "Ctrl+Alt+D";
+    s.windowOpacity  = 0.0;                          // saved normalized
+    s.injectionMode  = InjectionMode::ClipboardPaste;
+    s.injectPartials = true;
+    m_app->applySettings(s);
+
+    QCOMPARE(reported.size(), 1);
+    QCOMPARE(reported[0].hotkey, QString());         // what was in use before
+    const AppSettings saved = AppSettings::load(*m_store);
+    QCOMPARE(saved.hotkey, QStringLiteral("Ctrl+Alt+D"));
+    QCOMPARE(saved.windowOpacity, AppSettings::kMinOpacity);
+    QCOMPARE(saved.injectPartials, false);
+
+    m_app->applySettings(m_app->settings());   // nothing changed: still reported
+    QCOMPARE(reported.size(), 2);
+}
+
+void AppControllerTest::windowStateIsSavedApart()
+{
+    makeController();
+    QVERIFY(!m_app->windowState().position.has_value());
+    const QStringList before = m_store->allKeys();
+
+    WindowState w;
+    w.position = QPoint(310, 75);
+    m_app->saveWindowState(w);
+    QCOMPARE(m_app->windowState().position, std::optional<QPoint>(QPoint(310, 75)));
+    // Only the position is written: no preference is saved with it.
+    QCOMPARE(m_store->allKeys().size(), before.size() + 1);
 }
 
 QTEST_GUILESS_MAIN(AppControllerTest)

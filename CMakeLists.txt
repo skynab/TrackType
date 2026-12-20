@@ -134,10 +134,11 @@ add_library(tracktype_inject STATIC
 target_include_directories(tracktype_inject PUBLIC src/inject)
 target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
 
-# The app without its windows: settings applied to the pipeline, the model to
-# provision and load, what the controls do.  Talks to the microphone,
-# recognizer and focused window through core's interfaces, so it is tested
-# with the same fakes as the dictation session.
+# The app without its windows: settings loaded, applied to the pipeline and
+# saved, the model to provision and load, what the controls do.  Talks to the
+# microphone, recognizer and focused window through core's interfaces, so it is
+# tested with the same fakes as the dictation session.  (Application, in the
+# same folder, builds the real parts and is built into the app below.)
 add_library(tracktype_app STATIC
     src/app/appcontroller.cpp        src/app/appcontroller.h
 )
@@ -156,6 +157,7 @@ target_link_libraries(tracktype_ui PUBLIC tracktype_core Qt6::Widgets)
 # ── The app ───────────────────────────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
+    src/app/application.cpp
     src/inject/textinjector.cpp
     src/platform/globalhotkey.cpp
     src/ui/edgedock.cpp
@@ -169,6 +171,7 @@ set(SOURCES
 )
 
 set(HEADERS
+    src/app/application.h
     src/inject/textinjector.h
     src/platform/globalhotkey.h
     src/platform/launchonstartup.h

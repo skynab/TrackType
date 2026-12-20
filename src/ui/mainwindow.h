@@ -3,48 +3,42 @@
 #include <QPointer>
 #include <QSystemTrayIcon>
 #include <functional>
-#include <memory>
 
 #include "appsettings.h"
 #include "dictationcontroller.h"
-#include "textinjector.h"
 
 QT_BEGIN_NAMESPACE
 class QLabel;
 class QProgressDialog;
 class QPushButton;
-class QSettings;
 class QSoundEffect;
 QT_END_NAMESPACE
 
 class AppController;
 class AudioCapture;
 class EdgeDock;
-class GlobalHotkey;
 class LevelMeter;
 class TranscriptPreview;
 class TrayMenu;
 class UiLanguage;
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  MainWindow — the floating toolbar, and the app's composition root.
+//  MainWindow — the floating toolbar: what the user sees of AppController.
 //
-//  It builds the pipeline parts (microphone, recognizer, text injector, model
-//  provisioner) and hands them to AppController, which applies the settings
-//  and runs dictation.  What stays here is what the user sees: the toolbar
-//  and its status dot, the tray (TrayMenu), the download dialog and messages,
-//  the window's own settings (opacity, always on top, edge dock, language),
-//  the global hotkey's registration, and saving settings.
+//  The toolbar and its status dot, the tray (TrayMenu), the download dialog
+//  and messages, the Settings dialog, and the window's own settings (opacity,
+//  always on top, edge dock, where it was left).  AppController runs
+//  dictation and keeps the settings; Application builds both.
 // ─────────────────────────────────────────────────────────────────────────────
 class MainWindow : public QWidget
 {
     Q_OBJECT
 public:
-    // `settings` are the persisted preferences, and `language` shows the UI
-    // in settings.language already (main() sets it before any window exists).
-    explicit MainWindow(const AppSettings& settings, UiLanguage* language,
-                        QWidget* parent = nullptr);
-    ~MainWindow() override;
+    // `app`, `audio` (for the level meter) and `language` are borrowed and
+    // must outlive the window.  `language` already shows the UI in the
+    // settings' language; Settings previews others with it.
+    MainWindow(AppController* app, AudioCapture* audio, UiLanguage* language,
+               QWidget* parent = nullptr);
 
 protected:
     void paintEvent(QPaintEvent*)  override;
@@ -55,7 +49,6 @@ protected:
 private:
     const AppSettings& settings() const;
 
-    void initPipeline(const AppSettings& settings);
     void connectApp();
     void connectTray();
     void applyWindowFlags();     // frameless / always-on-top (+ macOS behaviour)
@@ -83,17 +76,13 @@ private:
     void onSettingsClicked();
     void onExitClicked();
     void toggleVisible();
-    // Save `requested` and apply it: the pipeline through AppController, the
-    // window's own settings here, each only if it changed.
-    void applySettings(const AppSettings& requested);
+    // AppController applied new settings: follow the window's own, each only
+    // if it changed.
+    void onSettingsApplied(const AppSettings& previous);
 
-    void registerHotkey();       // (re)register the global dictation hotkey
     void saveWindowPosition();
     void restoreWindowPosition();
     void retranslateUi();
-    // Re-assert the launch-on-startup registration at launch so it self-heals if
-    // the entry was removed externally or the executable path changed.
-    void syncLaunchOnStartup();
 
     // ── UI elements ───────────────────────────────────────────
     QWidget*      m_titleBar   = nullptr;
@@ -109,15 +98,11 @@ private:
     TranscriptPreview*        m_preview = nullptr;
     QPointer<QProgressDialog> m_downloadDialog;
     QSoundEffect* m_clickSound = nullptr;
-    UiLanguage*   m_language   = nullptr;   // borrowed from main()
     SttState      m_sttState   = SttState::Busy;
     StatusText    m_statusText;
 
-    // ── The app ───────────────────────────────────────────────
-    // AppController borrows the pipeline parts; ~MainWindow deletes it first.
-    AudioCapture*  m_audio    = nullptr;    // the microphone (for the level meter)
-    TextInjector   m_injector;              // types into the focused window
-    AppController* m_app      = nullptr;    // settings + the dictation session
-    GlobalHotkey*  m_hotkey   = nullptr;
-    std::unique_ptr<QSettings> m_store;     // saves the settings and WindowState
+    // ── Borrowed from Application ─────────────────────────────
+    AppController* m_app;        // settings + the dictation session
+    AudioCapture*  m_audio;      // the microphone (for the level meter)
+    UiLanguage*    m_language;   // previewed by the Settings dialog
 };

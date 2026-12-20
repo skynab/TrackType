@@ -6,16 +6,19 @@
 #include "sttengine.h"
 #include "textsink.h"
 
+#include <QSettings>
+
 AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sink,
-                             ModelProvisioner* models, const AppSettings& settings,
+                             ModelProvisioner* models, QSettings* store,
                              QObject* parent)
     : QObject(parent)
     , m_source(source)
     , m_engine(engine)
     , m_sink(sink)
     , m_models(models)
+    , m_store(store)
     , m_dictation(new DictationController(source, engine, sink, this))
-    , m_settings(settings.normalized())
+    , m_settings(AppSettings::load(*store).normalized())
 {
     connect(m_models, &ModelProvisioner::downloadStarted,
             this, &AppController::modelDownloadStarted);
@@ -56,7 +59,19 @@ void AppController::applySettings(const AppSettings& settings)
 {
     const AppSettings old = m_settings;
     m_settings = settings.normalized();
+    m_settings.save(*m_store);
     pushSettings(&old);
+    emit settingsApplied(old);
+}
+
+WindowState AppController::windowState() const
+{
+    return WindowState::load(*m_store);
+}
+
+void AppController::saveWindowState(const WindowState& state)
+{
+    state.save(*m_store);
 }
 
 void AppController::pushSettings(const AppSettings* old)

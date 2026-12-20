@@ -1,11 +1,8 @@
 #include <QApplication>
 #include <QIcon>
 #include <QMessageBox>
-#include <QSettings>
 #include <QSystemTrayIcon>
-#include "appsettings.h"
-#include "mainwindow.h"
-#include "uilanguage.h"
+#include "application.h"
 
 int main(int argc, char* argv[])
 {
@@ -26,15 +23,11 @@ int main(int argc, char* argv[])
     app.setDesktopFileName("TrackType");
 #endif
 
-    const AppSettings settings = AppSettings::load(*AppSettings::openStore()).normalized();
-
-    // The saved UI language, before any text is shown.  It outlives the
-    // window, which switches it (and previews others) from Settings.
-    UiLanguage uiLanguage(&app);
-    uiLanguage.setLanguage(settings.language);
-
     // Don't quit when last window is hidden (keep tray alive)
     app.setQuitOnLastWindowClosed(false);
+
+    // The settings, the UI in their language, the pipeline and the window.
+    Application tracktype;
 
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
         QMessageBox::warning(nullptr,
@@ -44,12 +37,6 @@ int main(int argc, char* argv[])
                 "but you won't be able to hide it to the tray."));
     }
 
-    MainWindow w(settings, &uiLanguage);
-
-    // Honour "start minimized to tray" by not showing the window at all, so it
-    // never flashes on screen and then hides.
-    if (!settings.startMinimized)
-        w.show();
-
+    tracktype.start();
     return app.exec();
 }

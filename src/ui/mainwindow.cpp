@@ -4,33 +4,23 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
-#include <QKeySequence>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QScreen>
-#include <QSettings>
 #include <QSize>
 #include <QSoundEffect>
-#include <QTimer>
 #include <QVBoxLayout>
 #include "appcontroller.h"
 #include "audiocapture.h"
 #include "edgedock.h"
-#include "globalhotkey.h"
-#include "languages.h"
-#include "launchonstartup.h"
 #include "levelmeter.h"
-#include "modelmanager.h"
-#include "modelprovisioner.h"
 #include "settingsdialog.h"
 #include "theme.h"
 #include "transcriptpreview.h"
 #include "traymenu.h"
-#include "uilanguage.h"
-#include "whisperengine.h"
 #include "windowdragresize.h"
 #ifdef Q_OS_MACOS
 #  include "macos_utils.h"
@@ -68,13 +58,13 @@ QToolTip {
 // ─────────────────────────────────────────────────────────────
 //  MainWindow
 // ─────────────────────────────────────────────────────────────
-MainWindow::MainWindow(const AppSettings& initial, UiLanguage* language, QWidget* parent)
+MainWindow::MainWindow(AppController* app, AudioCapture* audio, UiLanguage* language,
+                       QWidget* parent)
     : QWidget(parent)
+    , m_app(app)
+    , m_audio(audio)
     , m_language(language)
-    , m_store(AppSettings::openStore())
 {
-    initPipeline(initial);
-
     applyWindowFlags();
     setAttribute(Qt::WA_TranslucentBackground, false);
     setStyleSheet(Theme::css(BASE_STYLE));
@@ -99,38 +89,11 @@ MainWindow::MainWindow(const AppSettings& initial, UiLanguage* language, QWidget
     connectApp();
     setSttStatus(SttState::Busy, []{ return tr("Starting speech recognition…"); });
     retranslateUi();   // texts that follow state: tooltips, tray items
-    registerHotkey();
-
-    // If launch-on-startup is enabled, make sure the OS registration still
-    // exists and points at the current executable (self-heals after updates).
-    syncLaunchOnStartup();
-
-    // Find or download the model once the event loop is running, so the
-    // window is up before any download dialog appears.
-    QTimer::singleShot(0, m_app, &AppController::start);
-}
-
-MainWindow::~MainWindow()
-{
-    // Before the parts it borrows (the injector above all, a member).
-    delete m_app;
-    m_app = nullptr;
 }
 
 const AppSettings& MainWindow::settings() const
 {
     return m_app->settings();
-}
-
-// The pipeline: microphone → recognizer → focused window, plus the model
-// files, all driven by AppController.  The microphone is opened only while
-// dictating, not at launch.
-void MainWindow::initPipeline(const AppSettings& initial)
-{
-    m_audio = new AudioCapture(this);
-    auto* stt    = new WhisperSttEngine(this);
-    auto* models = new ModelProvisioner(ModelManager::modelsDir(), this);
-    m_app = new AppController(m_audio, stt, &m_injector, models, initial, this);
 }
 
 void MainWindow::connectApp()
@@ -154,6 +117,7 @@ void MainWindow::connectApp()
             this, &MainWindow::updateDictationUi);
 
     connect(m_app, &AppController::cue, this, [this]{ m_clickSound->play(); });
+    connect(m_app, &AppController::settingsApplied, this, &MainWindow::onSettingsApplied);
 
     connect(m_app, &AppController::modelDownloadStarted, this, [this]{
         setSttStatus(SttState::Busy, []{ return tr("Downloading speech model…"); });
@@ -431,19 +395,6 @@ void MainWindow::requestDictating(bool on)
     updateDictationUi();   // e.g. un-check the button after a failed start
 }
 
-void MainWindow::registerHotkey()
-{
-    if (!m_hotkey) {
-        m_hotkey = new GlobalHotkey(this);
-        connect(m_hotkey, &GlobalHotkey::pressed,  m_app, &AppController::hotkeyPressed);
-        connect(m_hotkey, &GlobalHotkey::released, m_app, &AppController::hotkeyReleased);
-        // A press or release can change the session; show it.
-        connect(m_hotkey, &GlobalHotkey::pressed,  this, &MainWindow::updateDictationUi);
-        connect(m_hotkey, &GlobalHotkey::released, this, &MainWindow::updateDictationUi);
-    }
-    m_hotkey->setShortcut(QKeySequence(settings().hotkey));
-}
-
 void MainWindow::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
@@ -487,27 +438,14 @@ void MainWindow::showEvent(QShowEvent* ev)
 void MainWindow::onSettingsClicked()
 {
     SettingsDialog dlg(settings(), m_language, this);
-    if (dlg.exec() == QDialog::Accepted) {
-        applySettings(dlg.settings());
-    }
+    if (dlg.exec() == QDialog::Accepted)
+        m_app->applySettings(dlg.settings());   // saves; onSettingsApplied() follows
 }
 
-void MainWindow::syncLaunchOnStartup()
+// The language, the hotkey and launch at login are Application's.
+void MainWindow::onSettingsApplied(const AppSettings& old)
 {
-    // Only re-assert when enabled; disabling is handled in applySettings so we
-    // never touch the OS registration on launch for users who opted out.
-    if (settings().launchOnStartup)
-        LaunchOnStartup::set(true);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-
-void MainWindow::applySettings(const AppSettings& requested)
-{
-    const AppSettings old = settings();
-    m_app->applySettings(requested);   // normalizes, and applies the pipeline's part
     const AppSettings& s = settings();
-    s.save(*m_store);
 
     if (s.windowOpacity != old.windowOpacity)
         setWindowOpacity(s.windowOpacity);
@@ -521,20 +459,8 @@ void MainWindow::applySettings(const AppSettings& requested)
             show();
     }
 
-    // Usually already shown: the dialog previewed it.  Windows retranslate on
-    // the LanguageChange this sends, if any.
-    m_language->setLanguage(s.language);
     if (s.xMinimizesApp != old.xMinimizesApp)
         m_exitBtn->setToolTip(exitButtonToolTip());
-
-    // Reconcile unconditionally: the registry/autostart entry must match the
-    // setting even when it is unchanged here but was lost externally, never
-    // written by an older build, or points at a stale executable path.
-    LaunchOnStartup::set(s.launchOnStartup);
-
-    // Push-to-talk is read at each press; only the key needs registering.
-    if (s.hotkey != old.hotkey)
-        registerHotkey();
 
     // setLock() moves the window to the edge, so only when the lock changed.
     if (s.edgeLock != old.edgeLock || s.edgeHide != old.edgeHide)
@@ -563,14 +489,14 @@ void MainWindow::saveWindowPosition()
 {
     WindowState state;
     state.position = pos();
-    state.save(*m_store);
+    m_app->saveWindowState(state);
 }
 
 void MainWindow::restoreWindowPosition()
 {
     // The saved position, if it is still on a screen (monitors can be unplugged
     // or rearranged); otherwise the top-right of the primary screen.
-    const WindowState state = WindowState::load(*m_store);
+    const WindowState state = m_app->windowState();
     if (state.position && QGuiApplication::screenAt(*state.position)) {
         move(*state.position);
     } else {

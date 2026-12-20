@@ -162,6 +162,9 @@ TrackType/
     │   ├── languages           — The UI and speech languages the settings offer
     │   ├── theme               — The colour palette and style-sheet colour tokens
     │   └── …                   — speech detection, PCM conversion, transcript processing
+    ├── app/              — AppController: the settings (loaded, applied, saved) and
+    │                       what the controls do, with no GUI (tracktype_app);
+    │                       Application: builds the real parts and the window
     ├── audio/            — Microphone capture (AudioCapture)
     ├── stt/              — whisper.cpp speech recognition (WhisperSttEngine)
     ├── models/           — ModelProvisioner: finds the speech model or downloads and
