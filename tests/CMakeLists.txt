@@ -3,15 +3,32 @@ cmake_minimum_required(VERSION 3.16)
 # Qt 6, as for the app (see the top-level CMakeLists.txt).
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Test)
 
-# tracktype_test(<ctest name> <source> [libraries...])
+# Every test that does not link whisper, so CI (and anyone) can build them all
+# without compiling whisper.cpp:  cmake --build <dir> --target tracktype_fast_tests
+add_custom_target(tracktype_fast_tests)
+
 # One QtTest executable, named after its source file, registered with ctest.
 # The code under test comes from the libraries the top-level CMakeLists.txt
 # defines (tracktype_core, tracktype_audio, tracktype_stt, ...), sources under src/.
-function(tracktype_test test_name source)
+function(tracktype_add_test test_name source)
     get_filename_component(target ${source} NAME_WE)
     add_executable(${target} ${source})
     target_link_libraries(${target} PRIVATE Qt6::Test ${ARGN})
     add_test(NAME ${test_name} COMMAND ${target})
+endfunction()
+
+# tracktype_test(<ctest name> <source> [libraries...]): a fast test, part of
+# tracktype_fast_tests.
+function(tracktype_test test_name source)
+    tracktype_add_test(${test_name} ${source} ${ARGN})
+    get_filename_component(target ${source} NAME_WE)
+    add_dependencies(tracktype_fast_tests ${target})
+endfunction()
+
+# tracktype_whisper_test(<ctest name> <source> [libraries...]): a test that
+# links whisper (tracktype_stt), left out of tracktype_fast_tests.
+function(tracktype_whisper_test test_name source)
+    tracktype_add_test(${test_name} ${source} ${ARGN})
 endfunction()
 
 # ── Fast, headless tests (Qt Core only; no whisper) ───────────────────────────
@@ -77,13 +94,13 @@ tracktype_test(AudioCapture tst_audiocapture.cpp tracktype_audio)
 # Whisper end-to-end integration test.  Runs only when TRACKTYPE_TEST_MODEL
 # points at a real model (otherwise it skips), so the binary always builds but
 # inference runs only where a model is provided (Linux CI).
-tracktype_test(Whisper tst_whisperengine.cpp tracktype_stt)
+tracktype_whisper_test(Whisper tst_whisperengine.cpp tracktype_stt)
 target_compile_definitions(tst_whisperengine PRIVATE
     TT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 # Dictation accuracy eval: word error rate of a model over a folder of recorded
 # clips, fed through the engine's live VAD/segmentation path.  Skips unless
 # TRACKTYPE_TEST_MODEL and TRACKTYPE_EVAL_DIR are set — see tests/eval/README.md.
-tracktype_test(DictationEval tst_dictationeval.cpp tracktype_stt)
+tracktype_whisper_test(DictationEval tst_dictationeval.cpp tracktype_stt)
 target_sources(tst_dictationeval PRIVATE wer.cpp)
 set_tests_properties(DictationEval PROPERTIES TIMEOUT 14400)

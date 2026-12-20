@@ -22,64 +22,65 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Qt (Linux)
-        if: matrix.name == 'Linux'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y \
-            qt6-base-dev \
-            qt6-tools-dev \
-            qt6-tools-dev-tools \
-            qt6-l10n-tools \
-            qt6-qpa-plugins \
-            libqt6svg6-dev \
-            qt6-multimedia-dev \
-            libgl1-mesa-dev \
-            libx11-dev \
-            libxtst-dev
-
-      - name: Install Qt (macOS)
-        if: matrix.name == 'macOS'
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_REQUIRE_TAP_TRUST: 1
-        run: |
-          brew install qt
-          echo "$(brew --prefix qt)/bin" >> "$GITHUB_PATH"
-
-      - name: Install Qt (Windows)
-        if: matrix.name == 'Windows'
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.7.*'
-          arch: win64_msvc2019_64
-          modules: 'qtmultimedia'
-          cache: true
+      - uses: ./.github/actions/install-qt
 
       - name: Configure
         run: cmake -B build-tests -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
 
       - name: Build tests
-        # Fast tests only — they don't link whisper, so this avoids compiling the
-        # fetched whisper.cpp/ggml on every platform.  The whisper integration
-        # test is built/run in a Linux-only step below.
-        run: >-
-          cmake --build build-tests --config Debug --parallel --target
-          tst_audiocapture tst_textnormalizer tst_transcriptprocessor
-          tst_pcmconverter tst_speechdetector tst_nonspeechfilter tst_languagepolicy tst_wer
-          tst_appsettings tst_theme tst_dictationcontroller tst_clipboardpaste
-          tst_modelprovisioner tst_utterancesegmenter tst_languages tst_commandseditor
+        # Every test that does not link whisper (tests/CMakeLists.txt keeps the
+        # list), so this job never compiles whisper.cpp.  The whisper
+        # integration test runs in the Linux build job, on its Release build.
+        run: cmake --build build-tests --config Debug --parallel --target tracktype_fast_tests
 
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen
-        # Exclude the tests that link whisper: the integration test runs in the
-        # Linux step below, and DictationEval needs a recorded clip set
-        # (tests/eval/README.md), so it would only skip.
+        # Exclude the tests that link whisper (not built here): the integration
+        # test runs in the Linux build job, and DictationEval needs a recorded
+        # clip set (tests/eval/README.md), so it would only skip.
         run: ctest --test-dir build-tests -C Debug -E "Whisper|DictationEval" --output-on-failure
 
-      # ── Whisper end-to-end integration test (Linux only) ───────────────────────
-      # Compiles whisper once here and runs real recognition against a small model.
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: Linux
+          - os: macos-15   # macos-14 runners are no longer supported
+            name: macOS
+          - os: windows-latest
+            name: Windows
+
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/install-qt
+
+      # ── WiX v4: Windows ──────────────────────────────────────────────────────
+      - name: Install WiX (Windows)
+        if: matrix.name == 'Windows'
+        run: |
+          dotnet tool install --global wix --version "4.*"
+          wix extension add --global WixToolset.UI.wixext/4.0.5
+          wix extension add --global WixToolset.Bal.wixext/4.0.5
+
+      # ── Build ─────────────────────────────────────────────────────────────────
+      # BUILD_TESTS: the whisper integration test below builds on this Release
+      # build, so whisper.cpp is compiled once per run, not again for the test.
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DBUILD_NUMBER=${{ github.run_number }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel --target TrackType
+
+      # ── Whisper end-to-end integration test (Linux only) ─────────────────────
+      # Real recognition against a small model (the unit-test job leaves out
+      # everything that links whisper).
       - name: Cache whisper test model (Linux)
         if: matrix.name == 'Linux'
         uses: actions/cache@v4
@@ -107,79 +108,8 @@ jobs:
           TRACKTYPE_TEST_MODEL: ${{ github.workspace }}/test-assets/ggml-tiny.en.bin
           TRACKTYPE_TEST_WAV: ${{ github.workspace }}/test-assets/jfk.wav
         run: |
-          cmake --build build-tests --config Debug --parallel --target tst_whisperengine
-          ctest --test-dir build-tests -C Debug -R Whisper --output-on-failure
-
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            name: Linux
-          - os: macos-15   # macos-14 runners are no longer supported
-            name: macOS
-          - os: windows-latest
-            name: Windows
-
-    runs-on: ${{ matrix.os }}
-    name: ${{ matrix.name }}
-
-    steps:
-      - uses: actions/checkout@v4
-
-      # ── Qt: Linux ────────────────────────────────────────────────────────────
-      - name: Install Qt (Linux)
-        if: matrix.name == 'Linux'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y \
-            qt6-base-dev \
-            qt6-tools-dev \
-            qt6-tools-dev-tools \
-            qt6-l10n-tools \
-            libqt6svg6-dev \
-            qt6-multimedia-dev \
-            libgl1-mesa-dev \
-            libx11-dev \
-            libxtst-dev
-          # uinput is needed at runtime on Wayland; ensure the header is present for the build
-          sudo modprobe uinput || true
-
-      # ── Qt: macOS ────────────────────────────────────────────────────────────
-      - name: Install Qt (macOS)
-        if: matrix.name == 'macOS'
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_REQUIRE_TAP_TRUST: 1
-        run: |
-          brew install qt
-          echo "$(brew --prefix qt)/bin" >> "$GITHUB_PATH"
-
-      # ── Qt: Windows ──────────────────────────────────────────────────────────
-      - name: Install Qt (Windows)
-        if: matrix.name == 'Windows'
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.7.*'
-          arch: win64_msvc2019_64
-          modules: 'qtmultimedia'
-          cache: true
-
-      # ── WiX v4: Windows ──────────────────────────────────────────────────────
-      - name: Install WiX (Windows)
-        if: matrix.name == 'Windows'
-        run: |
-          dotnet tool install --global wix --version "4.*"
-          wix extension add --global WixToolset.UI.wixext/4.0.5
-          wix extension add --global WixToolset.Bal.wixext/4.0.5
-
-      # ── Build ─────────────────────────────────────────────────────────────────
-      - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_NUMBER=${{ github.run_number }}
-
-      - name: Build
-        run: cmake --build build --config Release --parallel
+          cmake --build build --config Release --parallel --target tst_whisperengine
+          ctest --test-dir build -C Release -R Whisper --output-on-failure
 
       # ── Package: Linux ────────────────────────────────────────────────────────
       - name: Package (Linux)

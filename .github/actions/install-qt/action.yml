@@ -1,0 +1,46 @@
+name: Install Qt
+description: >-
+  Qt 6 and the system libraries TrackType builds against, for the runner's OS:
+  apt packages on Linux, Homebrew on macOS, install-qt-action on Windows.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Qt (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        # qt6-qpa-plugins: the offscreen platform the widget tests run on.
+        sudo apt-get install -y \
+          qt6-base-dev \
+          qt6-tools-dev \
+          qt6-tools-dev-tools \
+          qt6-l10n-tools \
+          qt6-qpa-plugins \
+          libqt6svg6-dev \
+          qt6-multimedia-dev \
+          libgl1-mesa-dev \
+          libx11-dev \
+          libxtst-dev
+        # uinput is the text injector's fallback on Wayland (at runtime).
+        sudo modprobe uinput || true
+
+    - name: Install Qt (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: 1
+        HOMEBREW_NO_REQUIRE_TAP_TRUST: 1
+      run: |
+        brew install qt
+        echo "$(brew --prefix qt)/bin" >> "$GITHUB_PATH"
+
+    - name: Install Qt (Windows)
+      if: runner.os == 'Windows'
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '6.7.*'
+        arch: win64_msvc2019_64
+        modules: 'qtmultimedia'
+        cache: true
