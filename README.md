@@ -157,6 +157,8 @@ TrackType/
     │   ├── dictationcontroller — The dictation session (mic → speech recognition →
     │   │                         typed text), with no GUI; driven by the toolbar/tray/hotkey
     │   ├── utterancesegmenter  — Splits the audio stream into utterances; paces previews
+    │   ├── recognitionsession  — What is decoded and how (language, beam, prompt), over
+    │   │                         any SpeechDecoder; unit-tested with a fake one
     │   ├── appsettings         — Every preference, its default and its saved key;
     │   │                         the window position (WindowState)
     │   ├── languages           — The UI and speech languages the settings offer
@@ -167,7 +169,8 @@ TrackType/
     │                       GUI (tracktype_app); StatusDisplay: how the status shows;
     │                       Application: builds the real parts and the window
     ├── audio/            — Microphone capture (AudioCapture)
-    ├── stt/              — whisper.cpp speech recognition (WhisperSttEngine)
+    ├── stt/              — whisper.cpp speech recognition: WhisperDecoder (the whisper
+    │                       calls), WhisperSttEngine (runs it on a worker thread)
     ├── models/           — ModelProvisioner: finds the speech model or downloads and
     │                       verifies it
     ├── inject/           — Typing into the focused window: TextInjector, with one

@@ -7,8 +7,8 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  UtteranceSegmenter — turns the contiguous capture stream into utterances,
-//  and decides when to preview one and when to finalize it.  The recognizer
-//  (WhisperWorker) does the decoding through the handlers below.
+//  and decides when to preview one and when to finalize it.  RecognitionSession
+//  does the decoding through the handlers below.
 //
 //   * SpeechDetector marks 20 ms frames as speech against an adaptive noise
 //     floor.  The 300 ms before speech is detected is kept as a lead-in, so a

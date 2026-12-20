@@ -1,5 +1,6 @@
 #pragma once
 
+#include "recognitionsession.h"   // DecodeOptions
 #include "sttengine.h"
 #include <QString>
 #include <atomic>
@@ -10,20 +11,8 @@ QT_END_NAMESPACE
 
 class WhisperWorker;   // defined in whisperengine.cpp
 
-// How whisper decodes; tests/tst_dictationeval can override both to compare.
-//
-// Beam search for the final text was never worse than greedy in the eval and
-// was somewhat better with background noise, for ~4% more CPU and ~0.3 s more
-// before the last text after stopping.  Prompting with the session's earlier
-// text made casing more consistent but sometimes copied words from the
-// previous utterance into the next, so it is off.
-struct WhisperDecodeOptions
-{
-    int  beamSize   = 5;       // final text only; 1 = greedy (with temperature fallback)
-    bool useContext = false;   // prompt each decode with this session's earlier text
-};
-
-// SttEngine backed by whisper.cpp.  All model loading and inference run on a
+// SttEngine backed by whisper.cpp.  A RecognitionSession over a WhisperDecoder
+// does the recognizing; all model loading and inference run on a
 // dedicated worker thread so neither audio capture nor the UI ever block on the
 // (CPU-heavy) recognizer.  feedAudio() hands PCM to the worker via a queued
 // connection; transcripts come back as queued signals on the owning thread.
@@ -39,8 +28,9 @@ public:
     bool isRunning() const override     { return m_running.load(); }
     void setLanguage(const QString& lang) override;
 
-    void setDecodeOptions(const WhisperDecodeOptions& options);
-    WhisperDecodeOptions decodeOptions() const { return m_decode; }
+    // How utterances are decoded (the dictation eval compares settings).
+    void setDecodeOptions(const DecodeOptions& options);
+    DecodeOptions decodeOptions() const { return m_decode; }
 
     // Audio handed to the worker and not yet processed, in milliseconds.  Lets a
     // caller (the dictation eval) feed faster than real time without dropping.
@@ -71,5 +61,5 @@ private:
     std::atomic<qint64>  m_droppedBytes{0};
     bool                 m_warnedDropThisSession = false;
     int                  m_loadGeneration = 0;   // the latest loadModel() request
-    WhisperDecodeOptions m_decode;
+    DecodeOptions        m_decode;
 };

@@ -1,0 +1,84 @@
+#include "whisperdecoder.h"
+
+#include "nonspeechfilter.h"
+#include "whisper.h"
+
+#include <QByteArray>
+#include <QThread>
+
+namespace {
+// CPU threads for one whisper call: all cores, up to 8 (more stops helping).
+int decodeThreads()
+{
+    return qBound(1, QThread::idealThreadCount(), 8);
+}
+} // namespace
+
+std::unique_ptr<WhisperDecoder> WhisperDecoder::load(const QString& path)
+{
+    whisper_context_params cparams = whisper_context_default_params();
+    cparams.use_gpu = false;   // CPU-only build
+
+    whisper_context* ctx = whisper_init_from_file_with_params(path.toUtf8().constData(), cparams);
+    if (!ctx)
+        return nullptr;
+    return std::unique_ptr<WhisperDecoder>(new WhisperDecoder(ctx));
+}
+
+WhisperDecoder::~WhisperDecoder()
+{
+    whisper_free(m_ctx);
+}
+
+bool WhisperDecoder::isMultilingual() const
+{
+    return whisper_is_multilingual(m_ctx);
+}
+
+SpeechDecoder::Detection WhisperDecoder::detectLanguage(const std::vector<float>& samples)
+{
+    const int threads = decodeThreads();
+    if (whisper_pcm_to_mel(m_ctx, samples.data(), int(samples.size()), threads) != 0)
+        return {};
+    std::vector<float> probs(size_t(whisper_lang_max_id()) + 1, 0.0f);
+    const int id = whisper_lang_auto_detect(m_ctx, 0, threads, probs.data());
+    if (id < 0)
+        return {};
+    return { QString::fromLatin1(whisper_lang_str(id)), probs[size_t(id)] };
+}
+
+std::optional<QString> WhisperDecoder::transcribe(const std::vector<float>& samples,
+                                                  const Request& request)
+{
+    const bool beam = request.beamSize > 1;
+    whisper_full_params p = whisper_full_default_params(
+        beam ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
+    if (beam)
+        p.beam_search.beam_size = request.beamSize;
+    p.n_threads        = decodeThreads();
+    p.print_progress   = false;
+    p.print_realtime   = false;
+    p.print_special    = false;
+    p.print_timestamps = false;
+    p.no_timestamps    = true;
+    p.single_segment   = request.preview;
+    p.no_context       = true;     // context comes only from the prompt below
+    p.translate        = false;
+    p.suppress_blank   = true;
+
+    // Kept alive for the duration of the call: whisper holds the pointers.
+    const QByteArray lang   = request.language.toUtf8();
+    const QByteArray prompt = request.prompt.toUtf8();
+    p.language = lang.constData();
+    if (!prompt.isEmpty())
+        p.initial_prompt = prompt.constData();
+
+    if (whisper_full(m_ctx, p, samples.data(), int(samples.size())) != 0)
+        return std::nullopt;
+
+    QString text;
+    const int segs = whisper_full_n_segments(m_ctx);
+    for (int i = 0; i < segs; ++i)
+        text += QString::fromUtf8(whisper_full_get_segment_text(m_ctx, i));
+    return NonSpeechFilter::clean(text);
+}

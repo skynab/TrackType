@@ -92,7 +92,9 @@ add_library(tracktype_core STATIC
     src/core/pcmconverter.cpp        src/core/pcmconverter.h
                                      src/core/pcmformat.h
                                      src/core/pcmsource.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
+    src/core/recognitionsession.cpp  src/core/recognitionsession.h
     src/core/speechdetector.cpp      src/core/speechdetector.h
+                                     src/core/speechdecoder.h
                                      src/core/sttengine.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
                                      src/core/textsink.h
     src/core/textnormalizer.cpp      src/core/textnormalizer.h
@@ -110,8 +112,10 @@ add_library(tracktype_audio STATIC
 target_include_directories(tracktype_audio PUBLIC src/audio)
 target_link_libraries(tracktype_audio PUBLIC tracktype_core Qt6::Multimedia)
 
-# Speech recognition: whisper.cpp behind the SttEngine interface (in core).
+# Speech recognition: whisper.cpp behind the SttEngine and SpeechDecoder
+# interfaces (in core); RecognitionSession (core) decides what to decode.
 add_library(tracktype_stt STATIC
+    src/stt/whisperdecoder.cpp       src/stt/whisperdecoder.h
     src/stt/whisperengine.cpp        src/stt/whisperengine.h
 )
 target_include_directories(tracktype_stt PUBLIC src/stt)

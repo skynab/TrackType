@@ -22,6 +22,7 @@ tracktype_test(LanguagePolicy      tst_languagepolicy.cpp      tracktype_core)  
 tracktype_test(Languages           tst_languages.cpp           tracktype_core)  # language tables; UI list = translation files
 tracktype_test(NonSpeechFilter     tst_nonspeechfilter.cpp     tracktype_core)  # drops whisper's captions for non-speech sounds
 tracktype_test(PcmConverter        tst_pcmconverter.cpp        tracktype_core)  # device format → 16 kHz mono 16-bit
+tracktype_test(RecognitionSession  tst_recognitionsession.cpp  tracktype_core)  # what is decoded, how: beam, language, prompt, pacing
 tracktype_test(SpeechDetector      tst_speechdetector.cpp      tracktype_core)  # framing + adaptive speech/silence decisions
 tracktype_test(TextNormalizer      tst_textnormalizer.cpp      tracktype_core)  # spacing/capitalization
 tracktype_test(Theme               tst_theme.cpp               tracktype_core)  # style-sheet colour tokens

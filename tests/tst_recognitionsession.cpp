@@ -1,0 +1,300 @@
+#include <QtTest>
+#include <QtEndian>
+#include <cmath>
+
+#include "pcmformat.h"
+#include "recognitionsession.h"
+#include "speechdecoder.h"
+
+// RecognitionSession over a fake decoder with synthetic audio (a 440 Hz tone
+// is speech, zeros are silence): what each decode is asked for (preview or
+// final, beam, language, prompt), when partials are skipped, and how failures
+// are reported.  No whisper.
+
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+
+QByteArray speech(int ms)
+{
+    const int n = int(PcmFormat::bytesForMs(ms) / PcmFormat::kBytesPerSample);
+    QByteArray pcm(n * PcmFormat::kBytesPerSample, Qt::Uninitialized);
+    for (int i = 0; i < n; ++i) {
+        const double v = 0.4 * std::sin(2.0 * kPi * 440.0 * i / PcmFormat::kSampleRate);
+        qToLittleEndian<qint16>(qint16(v * 32767), pcm.data() + i * PcmFormat::kBytesPerSample);
+    }
+    return pcm;
+}
+
+QByteArray silence(int ms)
+{
+    return QByteArray(int(PcmFormat::bytesForMs(ms)), '\0');
+}
+
+// Records every request; finals answer "final 1", "final 2", ...
+class FakeDecoder : public SpeechDecoder
+{
+public:
+    bool      multilingual = false;
+    Detection detection{QStringLiteral("de"), 0.9f};
+    bool      fail = false;
+    int       detections = 0;
+    QList<Request> requests;
+
+    bool isMultilingual() const override { return multilingual; }
+    Detection detectLanguage(const std::vector<float>&) override
+    {
+        ++detections;
+        return detection;
+    }
+    std::optional<QString> transcribe(const std::vector<float>& samples,
+                                      const Request& request) override
+    {
+        requests << request;
+        if (fail || samples.empty())
+            return std::nullopt;
+        if (request.preview)
+            return QStringLiteral("partial");
+        return QStringLiteral("final %1").arg(++m_finals);
+    }
+
+    QList<Request> finals() const
+    {
+        QList<Request> out;
+        for (const Request& r : requests)
+            if (!r.preview)
+                out << r;
+        return out;
+    }
+    QList<Request> previews() const
+    {
+        QList<Request> out;
+        for (const Request& r : requests)
+            if (r.preview)
+                out << r;
+        return out;
+    }
+
+private:
+    int m_finals = 0;
+};
+
+// A session over a FakeDecoder whose handlers record what came out.
+struct Harness
+{
+    FakeDecoder decoder;
+    QStringList partials;
+    QStringList finals;
+    int         failures = 0;
+    int         lag = 0;   // what lagMs() answers
+
+    RecognitionSession session{{
+        [this]{ return lag; },
+        [this](const QString& t){ partials << t; },
+        [this](const QString& t){ finals << t; },
+        [this]{ ++failures; },
+    }};
+
+    Harness() { session.setDecoder(&decoder); }
+
+    // One utterance: `ms` of speech, then enough silence to finalize it.
+    void say(int ms = 2000)
+    {
+        session.push(speech(ms));
+        session.push(silence(UtteranceSegmenter::kFinalizeSilenceMs + 200));
+    }
+};
+
+} // namespace
+
+class RecognitionSessionTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void finalsUseBeamPartialsArePreviews();
+    void englishOnlyModelDecodesEnglish();
+    void fixedLanguageIsUsedAsIs();
+    void autoDetectsOnceThenLocksForTheSession();
+    void contextPromptsTheNextDecode();
+    void contextIsCutAtAWordBoundary();
+    void partialsSkippedWhileBehindOrEnding();
+    void failureReportedOncePerSession();
+    void withoutDecoderAudioIsIgnored();
+    void newDecoderDropsTheOpenUtterance();
+    void endSessionFinalizesTheOpenUtterance();
+    void beamSizeIsBounded();
+};
+
+void RecognitionSessionTest::finalsUseBeamPartialsArePreviews()
+{
+    Harness h;
+    h.say();
+    QCOMPARE(h.finals, QStringList{"final 1"});
+    QVERIFY(!h.partials.isEmpty());
+
+    const auto finals = h.decoder.finals();
+    QCOMPARE(finals.size(), 1);
+    QCOMPARE(finals[0].beamSize, DecodeOptions{}.beamSize);
+    for (const SpeechDecoder::Request& r : h.decoder.previews())
+        QCOMPARE(r.beamSize, 1);   // greedy: quick enough to keep up
+}
+
+void RecognitionSessionTest::englishOnlyModelDecodesEnglish()
+{
+    Harness h;
+    h.session.setLanguage("fr");   // the model cannot
+    h.say();
+    for (const SpeechDecoder::Request& r : h.decoder.requests)
+        QCOMPARE(r.language, QStringLiteral("en"));
+    QCOMPARE(h.decoder.detections, 0);
+}
+
+void RecognitionSessionTest::fixedLanguageIsUsedAsIs()
+{
+    Harness h;
+    h.decoder.multilingual = true;
+    h.session.setLanguage("fr");
+    h.say();
+    for (const SpeechDecoder::Request& r : h.decoder.requests)
+        QCOMPARE(r.language, QStringLiteral("fr"));
+    QCOMPARE(h.decoder.detections, 0);
+}
+
+void RecognitionSessionTest::autoDetectsOnceThenLocksForTheSession()
+{
+    Harness h;
+    h.decoder.multilingual = true;
+    h.session.setLanguage("auto");
+
+    h.say();   // nothing known yet: previews let the decoder detect
+    QCOMPARE(h.decoder.previews().first().language, QStringLiteral("auto"));
+    QCOMPARE(h.decoder.detections, 1);
+    QCOMPARE(h.decoder.finals().last().language, QStringLiteral("de"));
+
+    h.say();   // locked: no detection, previews and finals in German
+    QCOMPARE(h.decoder.detections, 1);
+    QCOMPARE(h.decoder.requests.last().language, QStringLiteral("de"));
+
+    h.session.endSession();   // the lock ends with the session
+    h.say();
+    QCOMPARE(h.decoder.detections, 2);
+}
+
+void RecognitionSessionTest::contextPromptsTheNextDecode()
+{
+    Harness h;
+    h.say();
+    h.say();
+    for (const SpeechDecoder::Request& r : h.decoder.requests)
+        QVERIFY(r.prompt.isEmpty());   // off by default
+
+    Harness c;
+    DecodeOptions o;
+    o.useContext = true;
+    c.session.setOptions(o);
+    c.say();
+    QVERIFY(c.decoder.finals().last().prompt.isEmpty());
+    c.say();
+    QCOMPARE(c.decoder.finals().last().prompt, QStringLiteral("final 1"));
+    c.say();
+    QCOMPARE(c.decoder.finals().last().prompt, QStringLiteral("final 1 final 2"));
+
+    c.session.endSession();   // the next session may be in another document
+    c.say();
+    QVERIFY(c.decoder.finals().last().prompt.isEmpty());
+}
+
+void RecognitionSessionTest::contextIsCutAtAWordBoundary()
+{
+    Harness h;
+    DecodeOptions o;
+    o.useContext = true;
+    h.session.setOptions(o);
+    // Enough utterances to pass the limit several times over.
+    for (int i = 0; i < 60; ++i)
+        h.say(600);
+    // The last decode was prompted with the text before it: its tail, cut
+    // just after a space (a whole word), within the limit.
+    const QString prompt = h.decoder.finals().last().prompt;
+    const QString before = h.finals.mid(0, h.finals.size() - 1).join(QLatin1Char(' '));
+    QVERIFY(before.size() > RecognitionSession::kMaxContextChars);
+    QVERIFY(prompt.size() <= RecognitionSession::kMaxContextChars);
+    QVERIFY2(before.endsWith(QLatin1Char(' ') + prompt), qPrintable(prompt));
+}
+
+void RecognitionSessionTest::partialsSkippedWhileBehindOrEnding()
+{
+    Harness h;
+    h.lag = RecognitionSession::kMaxPartialLagMs + 1;   // behind
+    h.say();
+    QCOMPARE(h.decoder.previews().size(), 0);
+    QCOMPARE(h.finals.size(), 1);   // the final is never skipped
+
+    h.lag = -1;   // ending
+    h.say();
+    QCOMPARE(h.decoder.previews().size(), 0);
+
+    h.lag = RecognitionSession::kMaxPartialLagMs;   // just keeping up
+    h.say();
+    QVERIFY(h.decoder.previews().size() > 0);
+}
+
+void RecognitionSessionTest::failureReportedOncePerSession()
+{
+    Harness h;
+    h.decoder.fail = true;
+    h.say();
+    h.say();
+    QCOMPARE(h.failures, 1);
+    QVERIFY(h.finals.isEmpty());
+    QVERIFY(h.partials.isEmpty());
+
+    h.session.endSession();
+    h.say();
+    QCOMPARE(h.failures, 2);
+}
+
+void RecognitionSessionTest::withoutDecoderAudioIsIgnored()
+{
+    Harness h;
+    h.session.setDecoder(nullptr);
+    QVERIFY(!h.session.hasDecoder());
+    h.say();
+    h.session.endSession();
+    QVERIFY(h.decoder.requests.isEmpty());
+}
+
+void RecognitionSessionTest::newDecoderDropsTheOpenUtterance()
+{
+    Harness h;
+    h.lag = -1;   // no partials: only the final would decode
+    h.session.push(speech(1500));   // open, not finalized
+    FakeDecoder other;
+    h.session.setDecoder(&other);
+    h.session.endSession();
+    QVERIFY(h.decoder.requests.isEmpty());
+    QVERIFY(other.requests.isEmpty());
+    QVERIFY(h.finals.isEmpty());
+}
+
+void RecognitionSessionTest::endSessionFinalizesTheOpenUtterance()
+{
+    Harness h;
+    h.session.push(speech(1500));   // the user stops mid-sentence
+    QVERIFY(h.finals.isEmpty());
+    h.session.endSession();
+    QCOMPARE(h.finals, QStringList{"final 1"});
+}
+
+void RecognitionSessionTest::beamSizeIsBounded()
+{
+    RecognitionSession session({});
+    session.setOptions({20, false});
+    QCOMPARE(session.options().beamSize, RecognitionSession::kMaxBeamSize);
+    session.setOptions({0, false});
+    QCOMPARE(session.options().beamSize, 1);
+}
+
+QTEST_GUILESS_MAIN(RecognitionSessionTest)
+#include "tst_recognitionsession.moc"

@@ -1,18 +1,14 @@
 #include "whisperengine.h"
 
-#include "languagepolicy.h"
-#include "nonspeechfilter.h"
 #include "pcmformat.h"
-#include "utterancesegmenter.h"
-#include "whisper.h"
+#include "recognitionsession.h"
+#include "whisperdecoder.h"
 
-#include <QElapsedTimer>
 #include <QThread>
 #include <QString>
 #include <climits>
-#include <cmath>
+#include <memory>
 #include <utility>
-#include <vector>
 
 namespace {
 // Milliseconds of pipeline-format audio in `bytes`, capped to fit an int.
@@ -20,26 +16,17 @@ int msIn(qint64 bytes)
 {
     return int(qMin<qint64>(PcmFormat::msForBytes(bytes), INT_MAX));
 }
-
-// CPU threads for one whisper call: all cores, up to 8 (more stops helping).
-int decodeThreads()
-{
-    return qBound(1, QThread::idealThreadCount(), 8);
-}
 } // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  WhisperWorker — lives on the worker QThread; owns the whisper_context and runs
-//  all blocking whisper.cpp calls.
+//  WhisperWorker — lives on the worker QThread: owns the loaded WhisperDecoder
+//  and the RecognitionSession that decodes with it, so every blocking whisper
+//  call runs here.  The session decides what to decode and when; the worker
+//  loads models, hands audio on and reports the text back as signals.
 //
-//  UtteranceSegmenter decides what to decode and when (utterances, partial
-//  previews, finals); the worker decodes, picks the language, keeps the
-//  session's prompt context and reports the text.
-//
-//  Keeping up: a decode blocks the worker for a while (whisper always encodes a
-//  full 30 s window), and audio queues up meanwhile.  The segmenter asks
-//  partialsAllowed() before each preview, which says no while the worker is
-//  behind or the session is ending: only the final text matters then.
+//  Keeping up: a decode blocks the worker for a while (whisper always encodes
+//  a full 30 s window), and audio queues up meanwhile.  lagMs() tells the
+//  session how far behind that leaves it, so it can skip partials.
 // ─────────────────────────────────────────────────────────────────────────────
 class WhisperWorker : public QObject
 {
@@ -49,20 +36,13 @@ public:
     WhisperWorker(const std::atomic<bool>* running, const std::atomic<qint64>* queuedBytes)
         : m_running(running)
         , m_queuedBytes(queuedBytes)
-        , m_segmenter({
-              [this]{ return partialsAllowed(); },
-              [this](const QByteArray& pcm){ return decodePartial(pcm); },
-              [this](const QByteArray& pcm, int voicedMs){ decodeFinal(pcm, voicedMs); },
+        , m_session({
+              [this]{ return lagMs(); },
+              [this](const QString& text){ emit partialTranscript(text); },
+              [this](const QString& text){ emit finalTranscript(text); },
+              [this]{ emit errorOccurred(tr("Speech recognition failed.")); },
           })
     {
-    }
-
-    ~WhisperWorker() override
-    {
-        if (m_ctx) {
-            whisper_free(m_ctx);
-            m_ctx = nullptr;
-        }
     }
 
 public slots:
@@ -70,46 +50,25 @@ public slots:
     // the engine can ignore a load that a newer one superseded.
     void loadModel(const QString& modelPath, int generation)
     {
-        if (m_ctx) {
-            whisper_free(m_ctx);
-            m_ctx = nullptr;
-        }
-        m_segmenter.discardUtterance();
-        m_context.clear();
+        m_session.setDecoder(nullptr);   // before the old model goes
+        m_decoder = WhisperDecoder::load(modelPath);
+        m_session.setDecoder(m_decoder.get());
 
-        whisper_context_params cparams = whisper_context_default_params();
-        cparams.use_gpu = false;   // CPU-only build
-
-        m_ctx = whisper_init_from_file_with_params(
-            modelPath.toUtf8().constData(), cparams);
-
-        if (m_ctx)
+        if (m_decoder)
             emit modelLoaded(generation);
         else
             emit modelLoadFailed(generation,
                                  tr("Failed to load speech model: %1").arg(modelPath));
     }
 
-    void setLanguage(const QString& lang)
-    {
-        m_language.setSetting(lang);
-    }
-
-    void setDecodeOptions(const WhisperDecodeOptions& options)
-    {
-        m_decode = options;
-        m_decode.beamSize = qBound(1, options.beamSize, 8);
-        if (!m_decode.useContext)
-            m_context.clear();
-    }
+    void setLanguage(const QString& lang)                   { m_session.setLanguage(lang); }
+    void setDecodeOptions(const DecodeOptions& options)     { m_session.setOptions(options); }
 
     // A buffer of contiguous mono / 16 kHz / 16-bit PCM from AudioCapture.
     void process(const QByteArray& pcm)
     {
-        if (m_ctx) {
-            m_currentBytes = int(pcm.size());
-            m_segmenter.push(pcm);
-        }
+        m_currentBytes = int(pcm.size());
+        m_session.push(pcm);   // ignored while no model is loaded
         // Always: keeps the engine's in-flight byte count honest.
         emit chunkDone(int(pcm.size()));
     }
@@ -119,9 +78,7 @@ public slots:
     // silence gap would have finalized it), then start clean.
     void flush()
     {
-        m_segmenter.endSession();
-        m_context.clear();         // the next session may be in another document
-        m_language.endSession();   // ...or in another language
+        m_session.endSession();
         emit flushed();
     }
 
@@ -135,144 +92,22 @@ signals:
     void flushed();
 
 private:
-    static constexpr int kMaxPartialLagMs = 300;   // skip partials when further behind
-    static constexpr int kMaxContextChars = 300;   // ≈ 70 tokens of earlier text as prompt
-
-    // Whether to spend a decode on a partial now.  m_currentBytes is the buffer
-    // being processed; anything queued beyond it is audio we are behind on.
-    bool partialsAllowed() const
+    // Audio queued beyond the buffer being processed, in ms; -1 once the
+    // session is ending (only the final matters then).
+    int lagMs() const
     {
         if (!m_running->load())
-            return false;   // session ending: only the final matters
+            return -1;
         const qint64 behind = m_queuedBytes->load() - m_currentBytes;
-        return behind <= 0 || msIn(behind) <= kMaxPartialLagMs;
-    }
-
-    // Returns the decode time in ms, which spaces the segmenter's partials.
-    int decodePartial(const QByteArray& pcm)
-    {
-        QElapsedTimer cost;
-        cost.start();
-        const QString t = transcribe(pcm, /*partial*/ true, 0);
-        if (!t.isEmpty())
-            emit partialTranscript(t);
-        return int(cost.elapsed());
-    }
-
-    void decodeFinal(const QByteArray& pcm, int voicedMs)
-    {
-        const QString t = transcribe(pcm, /*partial*/ false, voicedMs);
-        if (!t.isEmpty()) {
-            emit finalTranscript(t);
-            rememberContext(t);
-        }
-    }
-
-    // Keep the session's most recent text, cut at a word boundary, to prompt
-    // the next decode: whisper then continues the same sentence, names and
-    // style instead of starting each utterance cold.
-    void rememberContext(const QString& text)
-    {
-        if (!m_decode.useContext)
-            return;
-        m_context = m_context.isEmpty() ? text : m_context + QLatin1Char(' ') + text;
-        if (m_context.size() > kMaxContextChars) {
-            const int cut   = int(m_context.size()) - kMaxContextChars;
-            const int space = int(m_context.indexOf(QLatin1Char(' '), cut));
-            m_context = m_context.mid(space >= 0 ? space + 1 : cut);
-        }
-    }
-
-    // Language for this decode (see LanguagePolicy).  Returns a whisper code, or
-    // "auto" to let whisper detect when nothing is known yet.
-    QString chooseLanguage(const std::vector<float>& samples, bool partial, int voicedMs)
-    {
-        if (!whisper_is_multilingual(m_ctx))
-            return QStringLiteral("en");          // English-only model
-        if (partial || !m_language.needsDetection()) {
-            const QString lang = m_language.current();
-            return lang.isEmpty() ? QStringLiteral("auto") : lang;
-        }
-        float probability = 0.0f;
-        const QString detected = detectLanguage(samples, &probability);
-        const QString lang = m_language.chooseForFinal(detected, probability, voicedMs);
-        return lang.isEmpty() ? QStringLiteral("auto") : lang;
-    }
-
-    // Whisper's most likely language for `samples`, or empty on failure.
-    QString detectLanguage(const std::vector<float>& samples, float* probability)
-    {
-        const int threads = decodeThreads();
-        if (whisper_pcm_to_mel(m_ctx, samples.data(), int(samples.size()), threads) != 0)
-            return {};
-        std::vector<float> probs(size_t(whisper_lang_max_id()) + 1, 0.0f);
-        const int id = whisper_lang_auto_detect(m_ctx, 0, threads, probs.data());
-        if (id < 0)
-            return {};
-        *probability = probs[size_t(id)];
-        return QString::fromLatin1(whisper_lang_str(id));
-    }
-
-    // `partial`: a quick single-segment preview; otherwise the final text, for
-    // an utterance with `voicedMs` of speech.
-    QString transcribe(const QByteArray& pcm, bool partial, int voicedMs)
-    {
-        const int n = int(pcm.size() / PcmFormat::kBytesPerSample);
-        if (n <= 0 || !m_ctx)
-            return {};
-
-        // int16 LE → float32 in [-1, 1].
-        std::vector<float> f(n);
-        for (int i = 0; i < n; ++i)
-            f[i] = PcmFormat::sampleAt(pcm.constData(), i);
-
-        // Beam search only for finals: partials are a throwaway preview, and
-        // decoding them quickly is what keeps the worker from falling behind.
-        const bool beam = !partial && m_decode.beamSize > 1;
-        whisper_full_params p = whisper_full_default_params(
-            beam ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
-        if (beam)
-            p.beam_search.beam_size = m_decode.beamSize;
-        p.n_threads        = decodeThreads();
-        p.print_progress   = false;
-        p.print_realtime   = false;
-        p.print_special    = false;
-        p.print_timestamps = false;
-        p.no_timestamps    = true;
-        p.single_segment   = partial;
-        p.no_context       = true;     // context comes only from the prompt below
-        p.translate        = false;
-        p.suppress_blank   = true;
-
-        // Keep the language bytes alive for the duration of the call.
-        const QByteArray lang = chooseLanguage(f, partial, voicedMs).toUtf8();
-        p.language = lang.constData();
-        const QByteArray prompt = m_decode.useContext ? m_context.toUtf8() : QByteArray();
-        if (!prompt.isEmpty())
-            p.initial_prompt = prompt.constData();
-
-        if (whisper_full(m_ctx, p, f.data(), n) != 0) {
-            emit errorOccurred(tr("Speech recognition failed."));
-            return {};
-        }
-
-        QString text;
-        const int segs = whisper_full_n_segments(m_ctx);
-        for (int i = 0; i < segs; ++i)
-            text += QString::fromUtf8(whisper_full_get_segment_text(m_ctx, i));
-        // Drop captions whisper writes for non-speech sounds ("(clapping)").
-        return NonSpeechFilter::clean(text);
+        return behind <= 0 ? 0 : msIn(behind);
     }
 
     const std::atomic<bool>*   m_running;       // engine's session flag
     const std::atomic<qint64>* m_queuedBytes;   // engine's in-flight audio
 
-    whisper_context*     m_ctx = nullptr;
-    LanguagePolicy       m_language;      // fixed setting, or per-session detection
-    WhisperDecodeOptions m_decode;
-    QString              m_context;       // this session's recent final text
-    int                  m_currentBytes = 0;   // size of the buffer being processed
-    UtteranceSegmenter   m_segmenter;     // after the members its handlers use
+    std::unique_ptr<WhisperDecoder> m_decoder;  // the loaded model, if any
+    int                m_currentBytes = 0;      // size of the buffer being processed
+    RecognitionSession m_session;               // after m_decoder: destroyed first
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -355,7 +190,7 @@ void WhisperSttEngine::setLanguage(const QString& lang)
     onWorker(m_worker, [w = m_worker, lang] { w->setLanguage(lang); });
 }
 
-void WhisperSttEngine::setDecodeOptions(const WhisperDecodeOptions& options)
+void WhisperSttEngine::setDecodeOptions(const DecodeOptions& options)
 {
     m_decode = options;
     onWorker(m_worker, [w = m_worker, options] { w->setDecodeOptions(options); });
