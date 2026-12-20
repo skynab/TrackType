@@ -5,6 +5,7 @@
 #include "modelmanager.h"
 #include "theme.h"
 #include "uilanguage.h"
+#include "version.h"
 #include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
@@ -210,13 +211,9 @@ QWidget* makeBrandHeader()
     nameLay->setSpacing(1);
     auto* appNameLbl = new QLabel("TrackType");
     appNameLbl->setObjectName("brandName");
-#ifdef BUILD_NUMBER
-#  define TC_STR_(x) #x
-#  define TC_STR(x) TC_STR_(x)
-    const QString build = QString::fromLatin1(" (build " TC_STR(BUILD_NUMBER) ")");
-#else
-    const QString build;
-#endif
+    // A local build has no build number to show.
+    const QString build = Version::kBuildNumber > 0
+        ? QStringLiteral(" (build %1)").arg(Version::kBuildNumber) : QString();
     auto* versionLbl = new QLabel(QStringLiteral("Version %1%2")
                                       .arg(QCoreApplication::applicationVersion(), build));
     versionLbl->setObjectName("brandVersion");

@@ -7,6 +7,22 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
+# ── Version ───────────────────────────────────────────────────────────────────
+# The version is project(VERSION) above; BUILD_NUMBER is CI's run number
+# (-DBUILD_NUMBER=<n>), 0 for a local build.  The code reads both from the
+# generated version.h (tracktype_version), rewritten only when they change, so
+# a new build number rebuilds only what includes it.  app.rc and the macOS
+# bundle take them below, and <build>/VERSION carries the version to the
+# Windows installer (installer/*.wxs take it as the WiX variable Version; see
+# the CI workflow).
+if(NOT DEFINED BUILD_NUMBER)
+    set(BUILD_NUMBER 0)
+endif()
+configure_file(src/version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/version.h" @ONLY)
+add_library(tracktype_version INTERFACE)
+target_include_directories(tracktype_version INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+file(WRITE "${CMAKE_BINARY_DIR}/VERSION" "${PROJECT_VERSION}\n")
+
 # ── Qt ────────────────────────────────────────────────────────────────────────
 # Qt 6 only: audio capture needs QAudioSource / QMediaDevices (Qt 6.2+).
 # LinguistTools: lrelease compiles the UI translations (see Translations below).
@@ -160,9 +176,7 @@ add_library(tracktype_ui STATIC
 target_include_directories(tracktype_ui PUBLIC src/ui)
 # Settings lists the microphones (audio) and draws the logo (Svg).
 target_link_libraries(tracktype_ui PUBLIC tracktype_core tracktype_audio Qt6::Widgets Qt6::Svg)
-if(DEFINED BUILD_NUMBER)
-    target_compile_definitions(tracktype_ui PRIVATE BUILD_NUMBER=${BUILD_NUMBER})   # Settings' version line
-endif()
+target_link_libraries(tracktype_ui PRIVATE tracktype_version)   # Settings' version line
 
 # The global hotkey and launch at login, one file per OS (<name>_win.cpp,
 # <name>_mac.mm, <name>_linux.cpp) behind a shared header; only the target
@@ -235,9 +249,6 @@ else()   # Linux (anything else stopped at tracktype_platform)
 endif()
 
 if(WIN32)
-    if(NOT DEFINED BUILD_NUMBER)
-        set(BUILD_NUMBER 0)
-    endif()
     configure_file(app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
     add_executable(TrackType WIN32 ${SOURCES} ${HEADERS} "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
 elseif(APPLE)
@@ -269,6 +280,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_models
     tracktype_platform
     tracktype_ui
+    tracktype_version
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
@@ -276,17 +288,6 @@ target_link_libraries(TrackType PRIVATE
     Qt6::Network
     Qt6::Multimedia   # the start/stop cue (QSoundEffect)
 )
-
-# The app's version comes from project(VERSION) above: main() hands it to Qt
-# (QCoreApplication::applicationVersion), and app.rc and the macOS bundle use
-# PROJECT_VERSION too.  <build>/VERSION carries it to the Windows installer
-# (installer/*.wxs take it as the WiX variable Version; see the CI workflow).
-target_compile_definitions(TrackType PRIVATE TRACKTYPE_VERSION="${PROJECT_VERSION}")
-file(WRITE "${CMAKE_BINARY_DIR}/VERSION" "${PROJECT_VERSION}\n")
-
-if(DEFINED BUILD_NUMBER)
-    target_compile_definitions(TrackType PRIVATE BUILD_NUMBER=${BUILD_NUMBER})
-endif()
 
 if(WIN32)
     target_link_libraries(TrackType PRIVATE user32)

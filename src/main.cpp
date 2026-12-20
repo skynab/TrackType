@@ -3,12 +3,13 @@
 #include <QMessageBox>
 #include <QSystemTrayIcon>
 #include "application.h"
+#include "version.h"
 
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);   // Qt 6 always enables high-DPI scaling
     app.setApplicationName("TrackType");
-    app.setApplicationVersion(QStringLiteral(TRACKTYPE_VERSION));   // from CMake
+    app.setApplicationVersion(QString::fromLatin1(Version::kVersion));
     app.setOrganizationName("TrackType");
     app.setOrganizationDomain("tracktype.app");
 
