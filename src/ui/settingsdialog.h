@@ -1,23 +1,33 @@
 #pragma once
-#include <QComboBox>
-#include <QDialog>
-#include <QCheckBox>
-#include <QKeySequenceEdit>
-#include <QMap>
 
-QT_BEGIN_NAMESPACE
-class QTabWidget;
-QT_END_NAMESPACE
-class CommandsEditor;
-class UiLanguage;
-#include <QDialogButtonBox>
-#include <QGroupBox>
-#include <QLabel>
-#include <QPushButton>
-#include <QSlider>
+#include <QDialog>
 
 #include "appsettings.h"
 
+QT_BEGIN_NAMESPACE
+class QCheckBox;
+class QComboBox;
+class QDialogButtonBox;
+class QKeySequenceEdit;
+class QLabel;
+class QPushButton;
+class QSlider;
+class QTabWidget;
+QT_END_NAMESPACE
+
+class CommandsEditor;
+class UiLanguage;
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  SettingsDialog — every preference, on three tabs (Window, Dictation, Voice
+//  commands) under the UI language picker.
+//
+//  Each setting has a control, and goes through the dialog in three places:
+//  loadFrom() shows it, readUi() reads it back, retranslateUi() writes its
+//  text (the controls are built without any, so the text is in one place and
+//  follows a language preview).  AppSettings' rules decide which controls are
+//  enabled (updateEnabled()) and normalized() what is returned.
+// ─────────────────────────────────────────────────────────────────────────────
 class SettingsDialog : public QDialog
 {
     Q_OBJECT
@@ -26,6 +36,8 @@ public:
     // in use on Cancel; on OK the caller commits settings().language to it.
     explicit SettingsDialog(const AppSettings& current, UiLanguage* language,
                             QWidget* parent = nullptr);
+
+    // What the user accepted (normalized); the settings it opened with until then.
     AppSettings settings() const { return m_settings; }
 
 protected:
@@ -39,52 +51,49 @@ private:
     void loadFrom(const AppSettings& s);
     AppSettings readUi() const;
     void retranslateUi();
+    // Enable only the controls whose value AppSettings' rules would keep.
+    void updateEnabled();
 
     AppSettings  m_settings;
-    UiLanguage*  m_language;   // borrowed from MainWindow
+    UiLanguage*  m_language;   // borrowed from the caller
 
-    // ── Settings tabs (tab labels need retranslation) ─────────
-    QTabWidget* m_tabs = nullptr;
-
-    // The "Voice commands" tab.
-    CommandsEditor* m_commands = nullptr;
-
-    // ── Form-row labels (need retranslation) ──────────────────
-    QLabel* m_lblOpacity  = nullptr;
-    QLabel* m_lblLanguage = nullptr;
-#ifdef Q_OS_MACOS
-    QLabel*      m_lblPermissions   = nullptr;
-    QPushButton* m_btnAccessibility = nullptr;
-#endif
+    QLabel*         m_lblLanguage = nullptr;
+    QComboBox*      m_cmbLanguage = nullptr;
+    QTabWidget*     m_tabs        = nullptr;
+    CommandsEditor* m_commands    = nullptr;   // the "Voice commands" tab
 
     // Window
-    QSlider*     m_opacitySlider;
-    QLabel*      m_opacityLabel;
-    QCheckBox*   m_chkAlwaysOnTop;
-    QCheckBox*   m_chkStartMinimized;
-    QCheckBox*   m_chkXMinimizesApp;
-    QCheckBox*   m_chkLaunchOnStartup;
-    QCheckBox*   m_chkAudio;
-    QLabel*      m_lblInputDevice = nullptr;
-    QComboBox*   m_cmbInputDevice = nullptr;
-    QLabel*      m_lblSttModel    = nullptr;
-    QComboBox*   m_cmbSttModel    = nullptr;
-    QLabel*      m_lblSttLanguage = nullptr;
-    QComboBox*   m_cmbSttLanguage = nullptr;
-    QLabel*      m_lblInjectMode  = nullptr;
-    QComboBox*   m_cmbInjectMode  = nullptr;
-    QCheckBox*   m_chkInjectPartials = nullptr;
-    QCheckBox*   m_chkAutoFormat     = nullptr;
-    QLabel*           m_lblHotkey      = nullptr;
-    QKeySequenceEdit* m_hotkeyEdit     = nullptr;
-    QCheckBox*        m_chkPushToTalk  = nullptr;
-    QComboBox*   m_cmbLanguage;
+    QLabel*      m_lblOpacity         = nullptr;
+    QSlider*     m_opacitySlider      = nullptr;
+    QLabel*      m_opacityLabel       = nullptr;
+    QLabel*      m_lblEdgeLock        = nullptr;
+    QComboBox*   m_cmbEdgeLock        = nullptr;
+    QCheckBox*   m_chkEdgeHide        = nullptr;
+    QCheckBox*   m_chkAlwaysOnTop     = nullptr;
+    QCheckBox*   m_chkStartMinimized  = nullptr;
+    QCheckBox*   m_chkXMinimizesApp   = nullptr;
+    QCheckBox*   m_chkLaunchOnStartup = nullptr;
+    QCheckBox*   m_chkAudio           = nullptr;
 
-    // Edge lock
-    QLabel*    m_lblEdgeLock = nullptr;
-    QComboBox* m_cmbEdgeLock = nullptr;
-    QCheckBox* m_chkEdgeHide = nullptr;
+    // Dictation
+    QLabel*           m_lblInputDevice    = nullptr;
+    QComboBox*        m_cmbInputDevice    = nullptr;
+    QLabel*           m_lblSttModel       = nullptr;
+    QComboBox*        m_cmbSttModel       = nullptr;
+    QLabel*           m_lblSttLanguage    = nullptr;
+    QComboBox*        m_cmbSttLanguage    = nullptr;
+    QLabel*           m_lblInjectMode     = nullptr;
+    QComboBox*        m_cmbInjectMode     = nullptr;
+    QCheckBox*        m_chkInjectPartials = nullptr;
+    QCheckBox*        m_chkAutoFormat     = nullptr;
+    QLabel*           m_lblHotkey         = nullptr;
+    QKeySequenceEdit* m_hotkeyEdit        = nullptr;
+    QCheckBox*        m_chkPushToTalk     = nullptr;
+#ifdef Q_OS_MACOS
+    QLabel*           m_lblPermissions    = nullptr;
+    QPushButton*      m_btnAccessibility  = nullptr;
+#endif
 
-    QDialogButtonBox* m_buttons;
-    QPushButton*      m_resetBtn       = nullptr;
+    QDialogButtonBox* m_buttons  = nullptr;
+    QPushButton*      m_resetBtn = nullptr;
 };

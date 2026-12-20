@@ -5,18 +5,23 @@
 #include "modelmanager.h"
 #include "theme.h"
 #include "uilanguage.h"
+#include <QAbstractButton>
 #include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialogButtonBox>
 #include <QEvent>
-#include <QFrame>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
 #include <QFormLayout>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QPainter>
-#include <QAbstractButton>
 #include <QPushButton>
+#include <QSlider>
 #include <QSvgRenderer>
 #include <QTabWidget>
+#include <QVBoxLayout>
 #ifdef Q_OS_MACOS
 #  include <QDesktopServices>
 #  include <QUrl>
@@ -106,6 +111,39 @@ QPushButton[flat=true] {
 QPushButton[flat=true]:hover { background: @flat-button-hover; }
 )";
 
+namespace {
+// Extra roles on the microphone items, so their text can be rebuilt in another
+// language: the device's own name, and whether it is the system default.
+constexpr int kDeviceNameRole    = Qt::UserRole + 1;
+constexpr int kDeviceDefaultRole = Qt::UserRole + 2;
+
+// Set the text of `combo`'s item holding `data`.
+void setItemText(QComboBox* combo, const QVariant& data, const QString& text)
+{
+    const int i = combo->findData(data);
+    if (i >= 0)
+        combo->setItemText(i, text);
+}
+
+// Select `combo`'s item holding `data`, or its first item if there is none.
+void selectData(QComboBox* combo, const QVariant& data)
+{
+    const int i = combo->findData(data);
+    combo->setCurrentIndex(i >= 0 ? i : 0);
+}
+
+// (Controls a rule enables or disables carry an object name, for the tests.)
+
+// A combo box as every settings page lays them out.
+QComboBox* makeCombo(int minimumWidth = 130)
+{
+    auto* combo = new QComboBox;
+    combo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    combo->setMinimumWidth(minimumWidth);
+    return combo;
+}
+} // namespace
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 SettingsDialog::SettingsDialog(const AppSettings& current,
@@ -113,10 +151,10 @@ SettingsDialog::SettingsDialog(const AppSettings& current,
                                QWidget* parent)
     : QDialog(parent), m_settings(current), m_language(language)
 {
-    setWindowTitle(tr("TrackType — Settings"));
     setModal(true);
     setStyleSheet(Theme::primaryButtonCss() + Theme::css(STYLE));
     buildUi();
+    retranslateUi();
     loadFrom(current);
 
     // Picking a language shows it at once, here and in the toolbar behind
@@ -145,7 +183,7 @@ void SettingsDialog::done(int result)
     QDialog::done(result);
 }
 
-// ── Retranslation ─────────────────────────────────────────────────────────────
+// ── Text ──────────────────────────────────────────────────────────────────────
 
 void SettingsDialog::changeEvent(QEvent* e)
 {
@@ -154,48 +192,62 @@ void SettingsDialog::changeEvent(QEvent* e)
         retranslateUi();
 }
 
+// Every text the dialog shows, in the current language.  The controls are
+// built without text, so this is the only place it is written.
 void SettingsDialog::retranslateUi()
 {
+    if (!m_tabs)
+        return;   // not built yet
+
     setWindowTitle(tr("TrackType — Settings"));
-
-#ifdef Q_OS_MACOS
-    m_lblPermissions->setText(tr("Permissions:"));
-    m_btnAccessibility->setText(tr("Open Accessibility Settings…"));
-#endif
-
-    if (m_tabs) {
-        m_tabs->setTabText(0, tr("Window"));
-        m_tabs->setTabText(1, tr("Dictation"));
-        m_tabs->setTabText(2, tr("Voice commands"));
-    }
+    m_lblLanguage->setText(tr("Language:"));
+    m_tabs->setTabText(0, tr("Window"));
+    m_tabs->setTabText(1, tr("Dictation"));
+    m_tabs->setTabText(2, tr("Voice commands"));
     m_commands->retranslateUi();
+
+    // Window
+    m_lblOpacity->setText(tr("Opacity:"));
     m_lblEdgeLock->setText(tr("Lock to screen edge:"));
-    m_cmbEdgeLock->setItemText(0, tr("None"));
-    m_cmbEdgeLock->setItemText(1, tr("Left edge"));
-    m_cmbEdgeLock->setItemText(2, tr("Right edge"));
+    setItemText(m_cmbEdgeLock, int(EdgeLock::None),  tr("None"));
+    setItemText(m_cmbEdgeLock, int(EdgeLock::Left),  tr("Left edge"));
+    setItemText(m_cmbEdgeLock, int(EdgeLock::Right), tr("Right edge"));
     m_chkEdgeHide->setText(tr("Slide off screen when idle"));
     m_chkAlwaysOnTop->setText(tr("Always on top"));
     m_chkStartMinimized->setText(tr("Start minimized to tray"));
     m_chkXMinimizesApp->setText(tr("Top X minimizes app"));
     m_chkLaunchOnStartup->setText(tr("Launch on system startup"));
     m_chkAudio->setText(tr("Audio feedback"));
+
+    // Dictation
     m_lblInputDevice->setText(tr("Microphone:"));
-    m_cmbInputDevice->setItemText(0, tr("System default"));
+    for (int i = 0; i < m_cmbInputDevice->count(); ++i) {
+        const QString name = m_cmbInputDevice->itemData(i, kDeviceNameRole).toString();
+        if (name.isEmpty())
+            m_cmbInputDevice->setItemText(i, tr("System default"));
+        else if (m_cmbInputDevice->itemData(i, kDeviceDefaultRole).toBool())
+            m_cmbInputDevice->setItemText(i, tr("%1 (default)").arg(name));
+        else
+            m_cmbInputDevice->setItemText(i, name);
+    }
     m_lblSttModel->setText(tr("Speech model:"));
-    m_lblSttLanguage->setText(tr("Speech language:"));
-    m_cmbSttLanguage->setItemText(0, tr("Auto-detect"));
     for (int i = 0; i < m_cmbSttModel->count(); ++i)
         m_cmbSttModel->setItemText(i, ModelManager::displayLabel(
             ModelManager::modelInfo(m_cmbSttModel->itemData(i).toString())));
+    m_lblSttLanguage->setText(tr("Speech language:"));
+    setItemText(m_cmbSttLanguage, QStringLiteral("auto"), tr("Auto-detect"));
     m_lblInjectMode->setText(tr("Type text by:"));
-    m_cmbInjectMode->setItemText(0, tr("Simulated keystrokes"));
-    m_cmbInjectMode->setItemText(1, tr("Clipboard paste"));
+    setItemText(m_cmbInjectMode, int(InjectionMode::Type),           tr("Simulated keystrokes"));
+    setItemText(m_cmbInjectMode, int(InjectionMode::ClipboardPaste), tr("Clipboard paste"));
     m_chkInjectPartials->setText(tr("Type partial results live"));
     m_chkAutoFormat->setText(tr("Auto spacing && capitalization"));
     m_lblHotkey->setText(tr("Dictation hotkey:"));
     m_chkPushToTalk->setText(tr("Hold to talk (push-to-talk)"));
-    m_lblOpacity->setText(tr("Opacity:"));
-    m_lblLanguage->setText(tr("Language:"));
+#ifdef Q_OS_MACOS
+    m_lblPermissions->setText(tr("Permissions:"));
+    m_btnAccessibility->setText(tr("Open Accessibility Settings…"));
+#endif
+
     m_resetBtn->setText(tr("Reset to Defaults"));
 }
 
@@ -214,26 +266,29 @@ QWidget* makeBrandHeader()
     hLay->setContentsMargins(14, 10, 14, 10);
     hLay->setSpacing(14);
 
-    // OptiTrack logo rendered from embedded SVG
+    // OptiTrack logo rendered from embedded SVG (absent where the app's
+    // resources are not linked in, e.g. the unit tests).
     QSvgRenderer svgRend(QString(":/icons/optitrack_logo.svg"));
-    const int logoH = 30;
-    const int logoW = qRound(svgRend.defaultSize().width()
-                             * logoH / double(svgRend.defaultSize().height()));
-    QPixmap logoPx(logoW, logoH);
-    logoPx.fill(Qt::transparent);
-    QPainter logoPainter(&logoPx);
-    svgRend.render(&logoPainter);
+    if (svgRend.isValid() && !svgRend.defaultSize().isEmpty()) {
+        const int logoH = 30;
+        const int logoW = qRound(svgRend.defaultSize().width()
+                                 * logoH / double(svgRend.defaultSize().height()));
+        QPixmap logoPx(logoW, logoH);
+        logoPx.fill(Qt::transparent);
+        QPainter logoPainter(&logoPx);
+        svgRend.render(&logoPainter);
 
-    auto* logoLbl = new QLabel;
-    logoLbl->setPixmap(logoPx);
-    logoLbl->setStyleSheet("background: transparent;");
-    hLay->addWidget(logoLbl);
+        auto* logoLbl = new QLabel;
+        logoLbl->setPixmap(logoPx);
+        logoLbl->setStyleSheet("background: transparent;");
+        hLay->addWidget(logoLbl);
 
-    // Vertical divider
-    auto* vSep = new QFrame;
-    vSep->setFrameShape(QFrame::VLine);
-    vSep->setStyleSheet(Theme::css("color: @divider;"));
-    hLay->addWidget(vSep);
+        // Vertical divider
+        auto* vSep = new QFrame;
+        vSep->setFrameShape(QFrame::VLine);
+        vSep->setStyleSheet(Theme::css("color: @divider;"));
+        hLay->addWidget(vSep);
+    }
 
     // App name + version
     auto* nameLay = new QVBoxLayout;
@@ -279,10 +334,8 @@ void SettingsDialog::buildUi()
 
     // Language is a global control: it sits above the tabs, not inside a page.
     // Language names are shown in their native script — intentionally not tr()
-    m_lblLanguage = new QLabel(tr("Language:"));
-    m_cmbLanguage = new QComboBox;
-    m_cmbLanguage->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    m_cmbLanguage->setMinimumWidth(130);
+    m_lblLanguage = new QLabel;
+    m_cmbLanguage = makeCombo();
     for (const Language& l : Languages::ui())
         m_cmbLanguage->addItem(l.nativeName, l.code);
     auto* langRow = new QHBoxLayout;
@@ -293,9 +346,9 @@ void SettingsDialog::buildUi()
 
     m_commands = new CommandsEditor;
     m_tabs = new QTabWidget;
-    m_tabs->addTab(buildWindowPage(),    tr("Window"));
-    m_tabs->addTab(buildDictationPage(), tr("Dictation"));
-    m_tabs->addTab(m_commands,           tr("Voice commands"));
+    m_tabs->addTab(buildWindowPage(),    QString());
+    m_tabs->addTab(buildDictationPage(), QString());
+    m_tabs->addTab(m_commands,           QString());
     root->addWidget(m_tabs);
 
     // ── Buttons ───────────────────────────────────────────────
@@ -305,7 +358,7 @@ void SettingsDialog::buildUi()
     for (QAbstractButton* btn : m_buttons->buttons())
         btn->setIcon(QIcon());
 #endif
-    m_resetBtn = m_buttons->addButton(tr("Reset to Defaults"), QDialogButtonBox::ResetRole);
+    m_resetBtn = m_buttons->addButton(QString(), QDialogButtonBox::ResetRole);
     root->addWidget(m_buttons);
 }
 
@@ -314,42 +367,40 @@ QWidget* SettingsDialog::buildWindowPage()
     auto* page = new QWidget;
     auto* form = makePageForm(page);
 
-    auto* opRow = new QHBoxLayout;
+    m_lblOpacity    = new QLabel;
     m_opacitySlider = new QSlider(Qt::Horizontal);
-    m_opacitySlider->setRange(20, 100);
+    m_opacitySlider->setRange(qRound(AppSettings::kMinOpacity * 100), 100);
     m_opacityLabel  = new QLabel("100%");
     m_opacityLabel->setFixedWidth(36);
-    opRow->addWidget(m_opacitySlider);
-    opRow->addWidget(m_opacityLabel);
     connect(m_opacitySlider, &QSlider::valueChanged, this, [this](int v){
         m_opacityLabel->setText(QString::number(v) + "%");
     });
+    auto* opRow = new QHBoxLayout;
+    opRow->addWidget(m_opacitySlider);
+    opRow->addWidget(m_opacityLabel);
 
-    m_lblEdgeLock = new QLabel(tr("Lock to screen edge:"));
-    m_cmbEdgeLock = new QComboBox;
-    m_cmbEdgeLock->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    m_cmbEdgeLock->setMinimumWidth(110);
-    m_cmbEdgeLock->addItem(tr("None"),       static_cast<int>(EdgeLock::None));
-    m_cmbEdgeLock->addItem(tr("Left edge"),  static_cast<int>(EdgeLock::Left));
-    m_cmbEdgeLock->addItem(tr("Right edge"), static_cast<int>(EdgeLock::Right));
-    m_chkEdgeHide = new QCheckBox(tr("Slide off screen when idle"));
-    connect(m_cmbEdgeLock, &QComboBox::currentIndexChanged,
-            this, [this](int idx){ m_chkEdgeHide->setEnabled(idx != 0); });
+    m_lblEdgeLock = new QLabel;
+    m_cmbEdgeLock = makeCombo(110);
+    m_cmbEdgeLock->setObjectName("edgeLock");
+    m_cmbEdgeLock->addItem(QString(), int(EdgeLock::None));
+    m_cmbEdgeLock->addItem(QString(), int(EdgeLock::Left));
+    m_cmbEdgeLock->addItem(QString(), int(EdgeLock::Right));
+    m_chkEdgeHide = new QCheckBox;
+    m_chkEdgeHide->setObjectName("edgeHide");
+    connect(m_cmbEdgeLock, &QComboBox::currentIndexChanged, this, &SettingsDialog::updateEnabled);
 
-    m_chkAlwaysOnTop    = new QCheckBox(tr("Always on top"));
-    m_chkStartMinimized = new QCheckBox(tr("Start minimized to tray"));
-    m_chkXMinimizesApp  = new QCheckBox(tr("Top X minimizes app"));
-    m_chkLaunchOnStartup= new QCheckBox(tr("Launch on system startup"));
-    m_chkAudio          = new QCheckBox(tr("Audio feedback"));
+    m_chkAlwaysOnTop     = new QCheckBox;
+    m_chkStartMinimized  = new QCheckBox;
+    m_chkStartMinimized->setObjectName("startMinimized");
+    m_chkXMinimizesApp   = new QCheckBox;
+    m_chkLaunchOnStartup = new QCheckBox;
+    m_chkAudio           = new QCheckBox;
 
-    m_lblOpacity  = new QLabel(tr("Opacity:"));
     form->addRow(m_lblOpacity, opRow);
     form->addRow(m_lblEdgeLock, m_cmbEdgeLock);
     form->addRow(m_chkEdgeHide);
     form->addRow(m_chkAlwaysOnTop);
-    // "Start minimized to tray" hidden from the UI — not added to the layout.
-    // The checkbox is still constructed above so load/save/retranslate refs stay valid.
-    // form->addRow(m_chkStartMinimized);
+    form->addRow(m_chkStartMinimized);
     form->addRow(m_chkXMinimizesApp);
     form->addRow(m_chkLaunchOnStartup);
     form->addRow(m_chkAudio);
@@ -364,72 +415,47 @@ QWidget* SettingsDialog::buildDictationPage()
 
     // Microphone selection — enumerated from AudioCapture; the first entry is the
     // system default (empty id) so the app follows OS default-device changes.
-    m_lblInputDevice = new QLabel(tr("Microphone:"));
-    m_cmbInputDevice = new QComboBox;
-    m_cmbInputDevice->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    m_cmbInputDevice->setMinimumWidth(130);
-    m_cmbInputDevice->addItem(tr("System default"), QString());
+    m_lblInputDevice = new QLabel;
+    m_cmbInputDevice = makeCombo();
+    m_cmbInputDevice->addItem(QString(), QString());
     for (const AudioInputDevice& dev : AudioCapture::availableDevices()) {
-        const QString label = dev.isDefault
-            ? tr("%1 (default)").arg(dev.name) : dev.name;
-        m_cmbInputDevice->addItem(label, dev.id);
+        m_cmbInputDevice->addItem(QString(), dev.id);
+        const int i = m_cmbInputDevice->count() - 1;
+        m_cmbInputDevice->setItemData(i, dev.name,      kDeviceNameRole);
+        m_cmbInputDevice->setItemData(i, dev.isDefault, kDeviceDefaultRole);
     }
 
     // Speech-to-text model selector (from the download catalog).
-    m_lblSttModel = new QLabel(tr("Speech model:"));
-    m_cmbSttModel = new QComboBox;
-    m_cmbSttModel->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    m_cmbSttModel->setMinimumWidth(130);
+    m_lblSttModel = new QLabel;
+    m_cmbSttModel = makeCombo();
+    m_cmbSttModel->setObjectName("sttModel");
     for (const ModelInfo& mi : ModelManager::catalog())
-        m_cmbSttModel->addItem(ModelManager::displayLabel(mi), mi.name);
+        m_cmbSttModel->addItem(QString(), mi.name);
+    connect(m_cmbSttModel, &QComboBox::currentIndexChanged, this, &SettingsDialog::updateEnabled);
 
-    // Speech recognition language.  Only meaningful for multilingual models, so
-    // it is disabled (forced to English) when an English-only model is selected.
-    m_lblSttLanguage = new QLabel(tr("Speech language:"));
-    m_cmbSttLanguage = new QComboBox;
-    m_cmbSttLanguage->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    m_cmbSttLanguage->setMinimumWidth(130);
-    m_cmbSttLanguage->addItem(tr("Auto-detect"), "auto");
+    // Speech recognition language (multilingual models only).
+    m_lblSttLanguage = new QLabel;
+    m_cmbSttLanguage = makeCombo();
+    m_cmbSttLanguage->setObjectName("sttLanguage");
+    m_cmbSttLanguage->addItem(QString(), QStringLiteral("auto"));
     for (const Language& l : Languages::speech())
-        m_cmbSttLanguage->addItem(l.nativeName, l.code);
-
-    // Disable the language picker for English-only (.en) models.
-    connect(m_cmbSttModel, &QComboBox::currentIndexChanged,
-            this, [this](int){
-        const ModelInfo mi = ModelManager::modelInfo(
-            m_cmbSttModel->currentData().toString());
-        m_cmbSttLanguage->setEnabled(mi.multilingual);
-        if (!mi.multilingual) {
-            const int en = m_cmbSttLanguage->findData("en");
-            if (en >= 0) m_cmbSttLanguage->setCurrentIndex(en);
-        }
-    });
+        m_cmbSttLanguage->addItem(l.nativeName, l.code);   // native script, not tr()
 
     // Text-injection mode + behaviour.
-    m_lblInjectMode = new QLabel(tr("Type text by:"));
-    m_cmbInjectMode = new QComboBox;
-    m_cmbInjectMode->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    m_cmbInjectMode->setMinimumWidth(130);
-    m_cmbInjectMode->addItem(tr("Simulated keystrokes"),
-                             int(InjectionMode::Type));
-    m_cmbInjectMode->addItem(tr("Clipboard paste"),
-                             int(InjectionMode::ClipboardPaste));
-    m_chkInjectPartials = new QCheckBox(tr("Type partial results live"));
-    m_chkAutoFormat     = new QCheckBox(tr("Auto spacing && capitalization"));
-
-    // Live partials only make sense with simulated keystrokes (paste cannot
-    // retract); disable the option in clipboard-paste mode.
-    connect(m_cmbInjectMode, &QComboBox::currentIndexChanged,
-            this, [this](int){
-        const bool typeMode = m_cmbInjectMode->currentData().toInt()
-                              == int(InjectionMode::Type);
-        m_chkInjectPartials->setEnabled(typeMode);
-    });
+    m_lblInjectMode = new QLabel;
+    m_cmbInjectMode = makeCombo();
+    m_cmbInjectMode->setObjectName("injectMode");
+    m_cmbInjectMode->addItem(QString(), int(InjectionMode::Type));
+    m_cmbInjectMode->addItem(QString(), int(InjectionMode::ClipboardPaste));
+    connect(m_cmbInjectMode, &QComboBox::currentIndexChanged, this, &SettingsDialog::updateEnabled);
+    m_chkInjectPartials = new QCheckBox;
+    m_chkInjectPartials->setObjectName("injectPartials");
+    m_chkAutoFormat     = new QCheckBox;
 
     // Global dictation hotkey.
-    m_lblHotkey = new QLabel(tr("Dictation hotkey:"));
-    m_hotkeyEdit = new QKeySequenceEdit;   // only the first chord is used
-    m_chkPushToTalk = new QCheckBox(tr("Hold to talk (push-to-talk)"));
+    m_lblHotkey     = new QLabel;
+    m_hotkeyEdit    = new QKeySequenceEdit;   // only the first chord is used
+    m_chkPushToTalk = new QCheckBox;
 
     form->addRow(m_lblInputDevice, m_cmbInputDevice);
     form->addRow(m_lblSttModel,    m_cmbSttModel);
@@ -442,8 +468,8 @@ QWidget* SettingsDialog::buildDictationPage()
 
 #ifdef Q_OS_MACOS
     // macOS needs Accessibility permission for TrackType to type into other apps.
-    m_lblPermissions   = new QLabel(tr("Permissions:"));
-    m_btnAccessibility = new QPushButton(tr("Open Accessibility Settings…"));
+    m_lblPermissions   = new QLabel;
+    m_btnAccessibility = new QPushButton;
     m_btnAccessibility->setProperty("flat", true);
     connect(m_btnAccessibility, &QPushButton::clicked, this, [](){
         QDesktopServices::openUrl(QUrl(
@@ -456,66 +482,67 @@ QWidget* SettingsDialog::buildDictationPage()
     return page;
 }
 
+// ── Settings ↔ controls ───────────────────────────────────────────────────────
+
+void SettingsDialog::updateEnabled()
+{
+    const bool multilingual =
+        AppSettings::speechLanguageSelectable(m_cmbSttModel->currentData().toString());
+    m_cmbSttLanguage->setEnabled(multilingual);
+    if (!multilingual)
+        selectData(m_cmbSttLanguage, QStringLiteral("en"));   // what it decodes
+
+    m_chkInjectPartials->setEnabled(AppSettings::partialsAvailable(
+        InjectionMode(m_cmbInjectMode->currentData().toInt())));
+    m_chkEdgeHide->setEnabled(AppSettings::edgeHideAvailable(
+        EdgeLock(m_cmbEdgeLock->currentData().toInt())));
+}
+
 void SettingsDialog::loadFrom(const AppSettings& s)
 {
-    m_cmbEdgeLock->setCurrentIndex(static_cast<int>(s.edgeLock));
+    m_opacitySlider->setValue(qRound(s.windowOpacity * 100));
+    selectData(m_cmbEdgeLock, int(s.edgeLock));
     m_chkEdgeHide->setChecked(s.edgeHide);
-    m_chkEdgeHide->setEnabled(s.edgeLock != EdgeLock::None);
-
-    m_opacitySlider->setValue(static_cast<int>(s.windowOpacity * 100));
     m_chkAlwaysOnTop->setChecked(s.alwaysOnTop);
     m_chkStartMinimized->setChecked(s.startMinimized);
     m_chkXMinimizesApp->setChecked(s.xMinimizesApp);
     m_chkLaunchOnStartup->setChecked(s.launchOnStartup);
     m_chkAudio->setChecked(s.audioFeedback);
 
-    // Fall back to "System default" (index 0) when the saved device is gone.
-    const int devIdx = m_cmbInputDevice->findData(s.inputDevice);
-    m_cmbInputDevice->setCurrentIndex(devIdx >= 0 ? devIdx : 0);
-
-    const int modIdx = m_cmbSttModel->findData(s.sttModel);
-    m_cmbSttModel->setCurrentIndex(modIdx >= 0 ? modIdx : 0);
-
-    const ModelInfo mi = ModelManager::modelInfo(s.sttModel);
-    m_cmbSttLanguage->setEnabled(mi.multilingual);
-    const int langIdx = m_cmbSttLanguage->findData(
-        mi.multilingual ? s.sttLanguage : QStringLiteral("en"));
-    m_cmbSttLanguage->setCurrentIndex(langIdx >= 0 ? langIdx : 0);
-
-    const int modeIdx = m_cmbInjectMode->findData(int(s.injectionMode));
-    m_cmbInjectMode->setCurrentIndex(modeIdx >= 0 ? modeIdx : 0);
+    selectData(m_cmbInputDevice, s.inputDevice);   // a device that is gone: system default
+    selectData(m_cmbSttModel, s.sttModel);
+    selectData(m_cmbSttLanguage, s.sttLanguage);
+    selectData(m_cmbInjectMode, int(s.injectionMode));
     m_chkInjectPartials->setChecked(s.injectPartials);
-    m_chkInjectPartials->setEnabled(s.injectionMode == InjectionMode::Type);
     m_chkAutoFormat->setChecked(s.autoFormat);
-
     m_hotkeyEdit->setKeySequence(QKeySequence(s.hotkey));
     m_chkPushToTalk->setChecked(s.hotkeyPushToTalk);
 
     m_commands->setCommands(s.commands);
 
-    for (int i = 0; i < m_cmbLanguage->count(); ++i) {
-        if (m_cmbLanguage->itemData(i).toString() == s.language) {
-            m_cmbLanguage->setCurrentIndex(i);
-            break;
-        }
-    }
+    const int lang = m_cmbLanguage->findData(s.language);
+    if (lang >= 0)
+        m_cmbLanguage->setCurrentIndex(lang);
+
+    updateEnabled();   // after the model: it may select the speech language
 }
 
-// What the dialog shows, on top of the settings it was opened with (so a
-// preference without a control here keeps its value), through normalized():
-// that, not the enabled state of a control, decides what goes together.
+// What the dialog shows, on top of the settings it was opened with, through
+// normalized(): that, not the enabled state of a control, decides what goes
+// together.
 AppSettings SettingsDialog::readUi() const
 {
     AppSettings s = m_settings;
-    s.edgeLock = static_cast<EdgeLock>(m_cmbEdgeLock->currentIndex());
-    s.edgeHide = m_chkEdgeHide->isChecked();
 
     s.windowOpacity    = m_opacitySlider->value() / 100.0;
+    s.edgeLock         = EdgeLock(m_cmbEdgeLock->currentData().toInt());
+    s.edgeHide         = m_chkEdgeHide->isChecked();
     s.alwaysOnTop      = m_chkAlwaysOnTop->isChecked();
     s.startMinimized   = m_chkStartMinimized->isChecked();
     s.xMinimizesApp    = m_chkXMinimizesApp->isChecked();
     s.launchOnStartup  = m_chkLaunchOnStartup->isChecked();
     s.audioFeedback    = m_chkAudio->isChecked();
+
     s.inputDevice      = m_cmbInputDevice->currentData().toString();
     s.sttModel         = m_cmbSttModel->currentData().toString();
     s.sttLanguage      = m_cmbSttLanguage->currentData().toString();

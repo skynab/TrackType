@@ -29,6 +29,7 @@ private slots:
     void normalizedEnglishOnlyModelDecodesEnglish();
     void normalizedPartialsOnlyWhenTyping();
     void normalizedEdgeHideOnlyWhenLocked();
+    void rulesForTheSettingsDialog();
 
 private:
     QString storePath() const { return m_path; }
@@ -308,6 +309,17 @@ void AppSettingsTest::normalizedEdgeHideOnlyWhenLocked()
     QCOMPARE(s.normalized().edgeHide, false);
     s.edgeLock = EdgeLock::Right;
     QCOMPARE(s.normalized().edgeHide, true);
+}
+
+void AppSettingsTest::rulesForTheSettingsDialog()
+{
+    QVERIFY(AppSettings::speechLanguageSelectable(QStringLiteral("ggml-base.bin")));
+    QVERIFY(!AppSettings::speechLanguageSelectable(QStringLiteral("ggml-base.en.bin")));
+    QVERIFY(!AppSettings::speechLanguageSelectable(QStringLiteral("unknown")));   // the default
+    QVERIFY(AppSettings::partialsAvailable(InjectionMode::Type));
+    QVERIFY(!AppSettings::partialsAvailable(InjectionMode::ClipboardPaste));
+    QVERIFY(AppSettings::edgeHideAvailable(EdgeLock::Left));
+    QVERIFY(!AppSettings::edgeHideAvailable(EdgeLock::None));
 }
 
 QTEST_MAIN(AppSettingsTest)

@@ -74,6 +74,15 @@ struct AppSettings {
     //   * sliding off screen only when locked to an edge.
     AppSettings normalized() const;
 
+    // The rules above that tie one preference to another, for normalized()
+    // and for the Settings dialog, which disables what they would undo:
+    //   * the speech language counts only with a multilingual model;
+    static bool speechLanguageSelectable(const QString& sttModel);
+    //   * live partials only when typing keystrokes;
+    static bool partialsAvailable(InjectionMode mode);
+    //   * sliding off screen only when locked to an edge.
+    static bool edgeHideAvailable(EdgeLock lock);
+
     static constexpr double kMinOpacity = 0.2;   // the Settings slider's minimum
 
     // Read every preference from `store`.  A missing value, or one that cannot

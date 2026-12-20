@@ -55,6 +55,11 @@ tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
 # phrases normalized, empty rows dropped.
 tracktype_test(CommandsEditor tst_commandseditor.cpp tracktype_ui)
 
+# The Settings dialog: every setting shown and read back unchanged, Reset and
+# Cancel, the controls AppSettings' rules disable, no control without text.
+tracktype_test(SettingsDialog tst_settingsdialog.cpp tracktype_ui)
+target_sources(tst_settingsdialog PRIVATE ../resources.qrc)   # the logo and toggle icons
+
 # The UI language: one translator at a time, previews that end, English as
 # no translator.
 tracktype_test(UiLanguage tst_uilanguage.cpp tracktype_ui)
