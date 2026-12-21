@@ -44,7 +44,7 @@ Recognized speech is typed into whatever window currently has focus
 |---|---|---|
 | Windows | `SendInput` with `KEYEVENTF_UNICODE` — layout-independent Unicode | none |
 | macOS | `CGEventKeyboardSetUnicodeString` + `CGEventPost` | **Accessibility permission is required** (System Settings → Privacy & Security → Accessibility). Without it, keystrokes are silently dropped. |
-| Linux (X11 / XWayland) | XTest, remapping a spare keycode per character for full Unicode | works for X11 apps and XWayland clients |
+| Linux (X11 / XWayland) | XTest: the keyboard's own keys where it has the character, spare keycodes remapped for the rest (full Unicode) | works for X11 apps and XWayland clients |
 | Linux (no X display) | uinput fallback (ASCII only), used only when no X display is available — Wayland blocks synthetic XTest input to native clients | needs **write access to `/dev/uinput`**, which most distributions give only to root, and TrackType does not set it up. Without it nothing is typed. With it, use **clipboard-paste** mode for full Unicode. |
 
 **Clipboard-paste mode** (Settings → *Type text by: Clipboard paste*) puts each

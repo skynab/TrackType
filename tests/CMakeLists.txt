@@ -71,6 +71,10 @@ tracktype_test(StatusDisplay tst_statusdisplay.cpp tracktype_app)
 # Clipboard paste mode: the user's clipboard comes back, once, in full.
 tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
 
+# Typing through X11: which keys type a text as they are, and which spares are
+# remapped, in how few round trips (no X server needed).
+tracktype_test(X11Typing tst_x11typing.cpp tracktype_inject)
+
 # The voice-commands editor: outputs shown escaped and read back unchanged,
 # phrases normalized, empty rows dropped.
 tracktype_test(CommandsEditor tst_commandseditor.cpp tracktype_ui)

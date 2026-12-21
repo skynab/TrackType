@@ -149,11 +149,13 @@ add_library(tracktype_models STATIC
 target_include_directories(tracktype_models PUBLIC src/models)
 target_link_libraries(tracktype_models PUBLIC tracktype_core Qt6::Network)
 
-# Text-injection pieces that need Qt Gui but no OS input APIs, so they are
-# tested on the offscreen platform.  (The keystroke backends, TextInjector in
-# the same folder, are built into the app.)
+# Text-injection pieces that need no OS input APIs, so they are tested on
+# every platform (the clipboard on the offscreen one): clipboard paste, and the
+# plan the X11 backend types by.  (The keystroke backends, TextInjector in the
+# same folder, are built into the app.)
 add_library(tracktype_inject STATIC
     src/inject/clipboardpaste.cpp    src/inject/clipboardpaste.h
+    src/inject/x11typing.cpp         src/inject/x11typing.h
 )
 target_include_directories(tracktype_inject PUBLIC src/inject)
 target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)

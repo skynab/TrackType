@@ -12,7 +12,10 @@
 #include <QList>
 #include <QString>
 
+#include "x11typing.h"
+
 #include <X11/Xlib.h>
+#include <X11/XKBlib.h>
 #include <X11/keysym.h>
 #include <X11/extensions/XTest.h>
 
@@ -22,6 +25,9 @@
 #include <sys/ioctl.h>
 #include <cerrno>
 #include <cstring>
+#include <type_traits>
+
+static_assert(std::is_same_v<X11Typing::KeySym, KeySym>, "X11Typing::KeySym must be X11's KeySym");
 
 namespace {
 
@@ -49,9 +55,10 @@ public:
     X11Keyboard& operator=(const X11Keyboard&) = delete;
     ~X11Keyboard() { if (m_dpy) XCloseDisplay(m_dpy); }
 
-    // Type via XTest by temporarily remapping a spare keycode to each keysym (so
-    // any character can be produced at modifier level 0).  Returns false if
-    // there is no X display or no spare keycode.
+    // Type via XTest: with the keys that type each character where the
+    // keyboard has them, otherwise through spare keycodes remapped to them
+    // (X11Typing plans which).  Returns false if there is no X display, or a
+    // character is not on the keyboard and there is no spare keycode.
     bool type(const QString& text);
 
     // Press `key` (with `mod` held, if non-zero) `repeat` times.  Returns false
@@ -99,24 +106,32 @@ bool X11Keyboard::type(const QString& text)
     if (!dpy)
         return false;
 
-    // Look for a spare keycode each time: the layout may have changed.
+    // The keyboard as it is now (one round trip): the layout may have changed.
     int minKc = 0, maxKc = 0;
     XDisplayKeycodes(dpy, &minKc, &maxKc);
     int per = 0;
     KeySym* map = XGetKeyboardMapping(dpy, KeyCode(minKc), maxKc - minKc + 1, &per);
+    if (!map)
+        return false;
+    const KeyCode shiftKc = XKeysymToKeycode(dpy, XK_Shift_L);
+    X11Typing::Keyboard keyboard = X11Typing::Keyboard::fromCoreMap(
+        map, minKc, maxKc, per, shiftKc != 0);
+    XFree(map);
 
-    int spare = 0;
-    if (map && per > 0) {
-        for (int kc = minKc; kc <= maxKc; ++kc) {
-            bool empty = true;
-            for (int j = 0; j < per; ++j)
-                if (map[(kc - minKc) * per + j] != NoSymbol) { empty = false; break; }
-            if (empty) { spare = kc; break; }
-        }
-    }
-    if (map)
-        XFree(map);
-    if (spare == 0) {
+    // Keys type what the map says only in the first layout group; in another
+    // one (a second layout switched to) everything goes through spares.
+    XkbStateRec state;
+    if (XkbGetState(dpy, XkbUseCoreKbd, &state) != Success || state.group != 0)
+        keyboard.keys.clear();
+
+    QList<X11Typing::KeySym> keysyms;
+    const auto ucs4 = text.toUcs4();
+    keysyms.reserve(ucs4.size());
+    for (uint cp : ucs4)
+        keysyms << keysymForCodepoint(cp);
+
+    const X11Typing::Plan plan = X11Typing::plan(keysyms, keyboard);
+    if (plan.dropped > 0) {   // only when there is no spare keycode
         if (!m_reportedNoSpare) {
             m_reportedNoSpare = true;
             qCWarning(lcInject, "no spare X keycode to type through; trying /dev/uinput");
@@ -124,17 +139,36 @@ bool X11Keyboard::type(const QString& text)
         return false;
     }
 
-    const auto ucs4 = text.toUcs4();
-    for (uint cp : ucs4) {
-        KeySym ks = keysymForCodepoint(cp);
-        XChangeKeyboardMapping(dpy, spare, 1, &ks, 1);
-        XSync(dpy, False);
-        XTestFakeKeyEvent(dpy, KeyCode(spare), True,  CurrentTime);
-        XTestFakeKeyEvent(dpy, KeyCode(spare), False, CurrentTime);
-        XFlush(dpy);
+    for (qsizetype i = 0; i < plan.steps.size(); ++i) {
+        const X11Typing::Step& step = plan.steps.at(i);
+        if (!step.remaps.isEmpty()) {
+            // The same keysym at both levels, so Shift (held or not) cannot
+            // change what the key types.
+            for (const auto& [keycode, keysym] : step.remaps) {
+                KeySym both[2] = { KeySym(keysym), KeySym(keysym) };
+                XChangeKeyboardMapping(dpy, keycode, 2, both, 1);
+            }
+            XSync(dpy, False);   // the server has the new keys before they are pressed
+        }
+        for (const X11Typing::Key& key : step.presses) {
+            if (key.shift) XTestFakeKeyEvent(dpy, shiftKc, True, CurrentTime);
+            XTestFakeKeyEvent(dpy, KeyCode(key.keycode), True,  CurrentTime);
+            XTestFakeKeyEvent(dpy, KeyCode(key.keycode), False, CurrentTime);
+            if (key.shift) XTestFakeKeyEvent(dpy, shiftKc, False, CurrentTime);
+        }
+        // Pressed before the next step remaps the same spares.
+        if (i + 1 < plan.steps.size())
+            XSync(dpy, False);
     }
-    KeySym none = NoSymbol;
-    XChangeKeyboardMapping(dpy, spare, 1, &none, 1);
+
+    if (plan.usedSpares.isEmpty()) {
+        XFlush(dpy);
+        return true;
+    }
+    for (int keycode : plan.usedSpares) {
+        KeySym none[2] = { NoSymbol, NoSymbol };
+        XChangeKeyboardMapping(dpy, keycode, 2, none, 1);
+    }
     XSync(dpy, False);
     return true;
 }
