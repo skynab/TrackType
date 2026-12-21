@@ -35,6 +35,10 @@ private slots:
     void finalFlushedAfterStopIsTyped();
     void finalFlushedAfterPausedStopIsNotTyped();
     void latePartialAfterStopIsIgnored();
+    void restartBeforeFlushRetractsTheEndedPartial();
+    void restartBeforeFlushKeepsTheEndedPause();
+    void restartBeforeFlushIgnoresStalePartials();
+    void severalEndedSessionsFlushInTurn();
     void injectingFallsBackToListening();
     void undoCountsUserVisibleCharacters();
     void livePartialRetractedByUserVisibleCharacters();
@@ -283,6 +287,7 @@ void DictationControllerTest::finalFlushedAfterPausedStopIsNotTyped()
 
     emit m_engine->finalTranscript(QStringLiteral("not for typing"));
     QVERIFY(m_sink->ops.isEmpty());
+    m_engine->finishStopping();
 
     // The next session starts unpaused.
     m_ctl->start();
@@ -303,6 +308,93 @@ void DictationControllerTest::latePartialAfterStopIsIgnored()
     QVERIFY(m_sink->ops.isEmpty());
     QCOMPARE(preview.count(), 0);
     QVERIFY(statuses().isEmpty());
+}
+
+// Dictation restarted (a quick push-to-talk tap) before the engine flushed
+// the utterance that was open: its final replaces the ended session's live
+// partial, and the new session starts formatting afresh.
+void DictationControllerTest::restartBeforeFlushRetractsTheEndedPartial()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_ctl->start();
+    emit m_engine->partialTranscript(QStringLiteral(" last wor"));
+    QCOMPARE(m_sink->text, QStringLiteral("Last wor"));
+    m_ctl->stop();
+    m_ctl->start();
+    QVERIFY(m_ctl->isDictating());
+    m_status->clear();
+
+    emit m_engine->finalTranscript(QStringLiteral(" last words"));
+    QCOMPARE(m_sink->text, QStringLiteral("Last words"));
+    QVERIFY(statuses().isEmpty());   // the new session's status is left alone
+    m_engine->finishStopping();
+
+    emit m_engine->partialTranscript(QStringLiteral(" next"));
+    emit m_engine->finalTranscript(QStringLiteral(" next one"));
+    QCOMPARE(m_sink->text, QStringLiteral("Last wordsNext one"));
+    QCOMPARE(m_ctl->status(), Status::Injecting);
+}
+
+void DictationControllerTest::restartBeforeFlushKeepsTheEndedPause()
+{
+    makeReady();
+    m_ctl->start();
+    m_ctl->togglePause();
+    m_ctl->stop();
+    m_ctl->start();
+    QVERIFY(!m_ctl->isPaused());
+
+    emit m_engine->finalTranscript(QStringLiteral("not for typing"));
+    QVERIFY(m_sink->ops.isEmpty());
+    m_engine->finishStopping();
+
+    emit m_engine->finalTranscript(QStringLiteral("typed"));
+    QCOMPARE(m_sink->text, QStringLiteral("Typed"));
+}
+
+// Partials before the ended session's stopped() come from audio it fed.
+void DictationControllerTest::restartBeforeFlushIgnoresStalePartials()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_ctl->start();
+    m_ctl->stop();
+    m_ctl->start();
+    QSignalSpy preview(m_ctl, &DictationController::previewChanged);
+
+    emit m_engine->partialTranscript(QStringLiteral("stale"));
+    QVERIFY(m_sink->ops.isEmpty());
+    QCOMPARE(preview.count(), 0);
+    m_engine->finishStopping();
+
+    emit m_engine->partialTranscript(QStringLiteral("fresh"));
+    QCOMPARE(m_sink->text, QStringLiteral("Fresh"));
+    QCOMPARE(preview.count(), 1);
+}
+
+// Each ended session's final goes by its own rules, in the order they ended.
+void DictationControllerTest::severalEndedSessionsFlushInTurn()
+{
+    makeReady();
+    m_ctl->start();
+    m_ctl->togglePause();   // first session: paused
+    m_ctl->stop();
+    m_ctl->start();         // second session: typing
+    m_ctl->stop();
+    m_ctl->start();         // third session: current
+
+    emit m_engine->finalTranscript(QStringLiteral("first"));
+    m_engine->finishStopping();
+    QVERIFY(m_sink->ops.isEmpty());
+
+    emit m_engine->finalTranscript(QStringLiteral("second"));
+    m_engine->finishStopping();
+    QCOMPARE(m_sink->text, QStringLiteral("Second"));
+
+    emit m_engine->finalTranscript(QStringLiteral("third"));
+    QCOMPARE(m_sink->text, QStringLiteral("SecondThird"));
+    QCOMPARE(m_ctl->status(), Status::Injecting);
 }
 
 void DictationControllerTest::injectingFallsBackToListening()

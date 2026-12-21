@@ -26,6 +26,7 @@ DictationController::DictationController(PcmSource* source, SttEngine* engine,
     connect(m_engine, &SttEngine::modelLoadFailed,   this, &DictationController::onModelLoadFailed);
     connect(m_engine, &SttEngine::partialTranscript, this, &DictationController::onPartial);
     connect(m_engine, &SttEngine::finalTranscript,   this, &DictationController::onFinal);
+    connect(m_engine, &SttEngine::stopped,           this, &DictationController::onStopped);
     connect(m_engine, &SttEngine::errorOccurred, this, [this](const QString& msg){
         qCWarning(lcStt, "recognition error: %s", qUtf8Printable(msg));
         emit errorOccurred(msg);
@@ -36,7 +37,7 @@ DictationController::Status DictationController::status() const
 {
     if (!m_dictating)
         return Status::Idle;
-    return m_paused ? Status::Paused : m_activity;
+    return m_session.paused ? Status::Paused : m_activity;
 }
 
 template <typename Change>
@@ -78,9 +79,10 @@ void DictationController::start()
         return;
 
     // Fresh session: formatting, partial bookkeeping and pause start over.
-    m_processor.reset();
-    m_pendingPartialLen = 0;
-    m_paused = false;
+    // A session still being flushed has its own copy (m_ending).
+    m_session.processor.reset();
+    m_session.pendingPartialLen = 0;
+    m_session.paused = false;
 
     m_source->start();                 // open the mic
     if (!m_source->isCapturing())      // captureError() was already emitted
@@ -104,13 +106,17 @@ void DictationController::stop()
 
 void DictationController::endSession()
 {
+    // The engine flushes the utterance that was still open: its final arrives
+    // after this returns, perhaps once a new session has started, and must
+    // retract this session's live partial and not be typed if this session
+    // was paused.  So the session is kept until the engine's stopped().  An
+    // engine that was not running flushes nothing and sends no stopped().
+    const bool flushing = m_engine->isRunning();
     m_engine->stop();
     m_source->stop();
+    if (flushing)
+        m_ending.push_back(m_session);
     changeStatus([this]{ m_dictating = false; });
-    // m_pendingPartialLen and m_paused are deliberately kept until the next
-    // session starts: the engine flushes the utterance that was still open,
-    // and that final must retract the live partial it replaces and must not
-    // be typed if typing was paused.
     emit previewChanged(QString());
 }
 
@@ -119,10 +125,10 @@ void DictationController::togglePause()
     if (!m_dictating)
         return;   // pause only matters during a session
     changeStatus([this]{
-        m_paused   = !m_paused;
-        m_activity = Status::Listening;   // on resuming
+        m_session.paused = !m_session.paused;
+        m_activity       = Status::Listening;   // on resuming
     });
-    if (m_paused)
+    if (m_session.paused)
         emit previewChanged(QString());
 }
 
@@ -162,23 +168,26 @@ void DictationController::onCaptureError(const QString& message)
 void DictationController::onPartial(const QString& raw)
 {
     qCInfo(lcTranscript, "partial > %s", qUtf8Printable(raw));
-    if (!m_dictating)
-        return;   // one already on its way when the session ended
+    // One already on its way when the session ended, or from audio an ended
+    // session fed (the engine decodes it before the flush that stopped()
+    // follows), even if a new session has started since.
+    if (!m_dictating || !m_ending.empty())
+        return;
 
     // Always preview the would-be-typed text, even while paused.
-    const QString shown = m_processor.previewPartial(raw);
+    const QString shown = m_session.processor.previewPartial(raw);
     emit previewChanged(shown);
-    if (m_paused)
+    if (m_session.paused)
         return;
     setActivity(Status::Transcribing);
 
     // Typing partials live is opt-in.
     if (!m_injectPartials)
         return;
-    if (m_pendingPartialLen > 0)
-        m_sink->sendBackspaces(m_pendingPartialLen);
+    if (m_session.pendingPartialLen > 0)
+        m_sink->sendBackspaces(m_session.pendingPartialLen);
     m_sink->typeText(shown);
-    m_pendingPartialLen = Keystrokes::count(shown);
+    m_session.pendingPartialLen = Keystrokes::count(shown);
 }
 
 void DictationController::onFinal(const QString& raw)
@@ -186,16 +195,21 @@ void DictationController::onFinal(const QString& raw)
     qCInfo(lcTranscript, "final > %s", qUtf8Printable(raw));
     emit previewChanged(QString());   // committed → drop the preview
 
+    // Until the engine's stopped(), a final is the ended session's, even if
+    // a new session has started since.
+    const bool current = m_ending.empty();
+    Session& session = current ? m_session : m_ending.front();
+
     // Retract any live partial before committing the finalized text.
-    if (m_pendingPartialLen > 0) {
-        m_sink->sendBackspaces(m_pendingPartialLen);
-        m_pendingPartialLen = 0;
+    if (session.pendingPartialLen > 0) {
+        m_sink->sendBackspaces(session.pendingPartialLen);
+        session.pendingPartialLen = 0;
     }
 
     // Processed even while paused, so formatting (capitalization, spacing)
     // follows what was said.
-    const TranscriptProcessor::Result r = m_processor.processFinal(raw);
-    if (m_paused || r.text.isEmpty())
+    const TranscriptProcessor::Result r = session.processor.processFinal(raw);
+    if (session.paused || r.text.isEmpty())
         return;
 
     m_sink->typeText(r.text);
@@ -206,14 +220,22 @@ void DictationController::onFinal(const QString& raw)
     setLastInjected(r.cursorBack == 0 ? Keystrokes::count(r.text) : 0);
 
     // The last utterance of a session arrives just after the user stopped
-    // (the engine flushes it on stop); leave the Idle/error status alone then.
-    if (m_dictating) {
+    // (the engine flushes it on stop); leave the status alone then, whether
+    // Idle, an error or a new session's.
+    if (m_dictating && current) {
         setActivity(Status::Injecting);
         QTimer::singleShot(kInjectingMs, this, [this]{
             if (m_activity == Status::Injecting)
                 setActivity(Status::Listening);
         });
     }
+}
+
+void DictationController::onStopped()
+{
+    // The oldest ended session's last final has come: it is done.
+    if (!m_ending.empty())
+        m_ending.pop_front();
 }
 
 void DictationController::setLastInjected(int length)

@@ -3,6 +3,7 @@
 #include <QMap>
 #include <QObject>
 #include <QString>
+#include <deque>
 
 #include "transcriptprocessor.h"
 
@@ -46,7 +47,7 @@ public:
 
     bool   isReady() const     { return m_modelReady; }   // a model is loaded: a session can start
     bool   isDictating() const { return m_dictating; }
-    bool   isPaused() const    { return m_dictating && m_paused; }
+    bool   isPaused() const    { return m_dictating && m_session.paused; }
     bool   canUndo() const     { return m_lastInjectedLen > 0; }
     // Worked out from the above, so it cannot disagree with them.
     Status status() const;
@@ -54,8 +55,8 @@ public:
     // Settings.  Live partials are typed only when the sink can retract them
     // reliably (keystroke mode), which the caller decides.
     void setInjectPartials(bool enabled)                 { m_injectPartials = enabled; }
-    void setAutoFormat(bool enabled)                     { m_processor.setAutoFormat(enabled); }
-    void setCommands(const QMap<QString, QString>& cmds) { m_processor.setCommands(cmds); }
+    void setAutoFormat(bool enabled)                     { m_session.processor.setAutoFormat(enabled); }
+    void setCommands(const QMap<QString, QString>& cmds) { m_session.processor.setCommands(cmds); }
 
     // Load (or switch to) the speech model at `path`.  A running session is
     // stopped first; isReady() is false until the engine reports the model
@@ -68,7 +69,8 @@ public slots:
     // errorOccurred() is emitted and the session does not start.
     void start();
     // End the session.  The engine still delivers the utterance that was open,
-    // and it is typed (unless paused) after stop() returns.
+    // and it is typed (unless paused) after stop() returns, by this session's
+    // rules even if start() is called again before the engine's stopped().
     void stop();
     // Stop typing recognized text, keeping recognition running.  Dictating only.
     void togglePause();
@@ -94,6 +96,7 @@ private:
     void onCaptureError(const QString& message);
     void onPartial(const QString& raw);
     void onFinal(const QString& raw);
+    void onStopped();
     void endSession();
     void setReady(bool ready);
     // Run `change`, then send statusChanged() if status() is not what it was.
@@ -108,15 +111,30 @@ private:
     SttEngine* m_engine;
     TextSink*  m_sink;
 
-    TranscriptProcessor m_processor;   // recognition → text to type
+    // What a session needs to type its finals: they go by its own formatting,
+    // retract its own live partial, and are not typed if it was paused.
+    struct Session
+    {
+        TranscriptProcessor processor;   // recognition → text to type
+        bool paused = false;
+        // In Backspace presses (Keystrokes::count), not QChars.
+        int  pendingPartialLen = 0;      // the live partial on screen
+    };
+
+    // The current session, or the last one while not dictating.
+    Session m_session;
+    // Sessions that ended while the engine was running, oldest first, each
+    // until its stopped().  The engine finalizes the utterance that was open
+    // after stop() returns, and a new session may have started by then: every
+    // final before a session's stopped() is that session's, and every partial
+    // before it is stale.
+    std::deque<Session> m_ending;
+
     bool   m_modelReady     = false;
     bool   m_dictating      = false;
-    bool   m_paused         = false;
     bool   m_injectPartials = false;
     // What recognition is doing while dictating and not paused: Listening,
     // Transcribing or Injecting.
     Status m_activity = Status::Listening;
-    // In Backspace presses (Keystrokes::count), not QChars.
-    int    m_pendingPartialLen = 0;    // the live partial on screen
-    int    m_lastInjectedLen   = 0;    // the last committed final
+    int    m_lastInjectedLen = 0;   // the last committed final, in Backspace presses
 };

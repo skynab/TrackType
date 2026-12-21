@@ -59,6 +59,9 @@ public:
 
     // What the real engine does when loading finishes.
     void finishLoading() { m_loaded = true; emit modelLoaded(); }
+    // What the real engine does once the session stop() ended is flushed:
+    // its last finalTranscript(), if any, was emitted before this.
+    void finishStopping() { emit stopped(); }
 
 private:
     bool m_loaded  = false;
