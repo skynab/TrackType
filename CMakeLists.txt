@@ -93,19 +93,17 @@ set(CMAKE_AUTORCC ON)
 # live under src/, one folder per area; each library exports its folder, so
 # includes are by file name.
 
-# Pure logic on Qt Core only: no GUI, audio devices or whisper, so the fast unit
-# tests build quickly and run headless.  Includes the dictation session, the
-# interfaces it drives (microphone, recognizer, text output) and the
-# recognizer's thread over any SpeechDecoder (ThreadedSttEngine), so all of it
-# is tested with fakes.
+# The dictation pipeline, as pure logic on Qt Core only: no GUI, audio
+# devices, whisper or settings, so the fast unit tests build quickly and run
+# headless.  Includes the dictation session, the interfaces it drives
+# (microphone, recognizer, text output) and the recognizer's thread over any
+# SpeechDecoder (ThreadedSttEngine), so all of it is tested with fakes.
 add_library(tracktype_core STATIC
-    src/core/appsettings.cpp         src/core/appsettings.h
     src/core/dictationcontroller.cpp src/core/dictationcontroller.h
     src/core/keystrokes.cpp          src/core/keystrokes.h
     src/core/languagepolicy.cpp      src/core/languagepolicy.h
     src/core/languages.cpp           src/core/languages.h
     src/core/logging.cpp             src/core/logging.h
-    src/core/modelmanager.cpp        src/core/modelmanager.h
     src/core/nonspeechfilter.cpp     src/core/nonspeechfilter.h
     src/core/pcmconverter.cpp        src/core/pcmconverter.h
                                      src/core/pcmformat.h
@@ -126,7 +124,7 @@ target_link_libraries(tracktype_core PUBLIC Qt6::Core)
 # TrackType's colours and style sheets (Theme): what the windows and the
 # status dot are drawn in.  Qt Core only (the sheets are resources), so the
 # app's status display uses it without widgets; kept out of core, which is the
-# dictation pipeline and the settings.
+# dictation pipeline.
 add_library(tracktype_theme STATIC
     src/theme/theme.cpp              src/theme/theme.h
 )
@@ -150,13 +148,27 @@ add_library(tracktype_stt STATIC
 target_include_directories(tracktype_stt PUBLIC src/stt)
 target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)
 
-# Speech model files: find one on disk or download and verify it (Qt Network).
+# Speech models: the catalog of those on offer (ModelCatalog), and finding a
+# model file on disk or downloading and verifying it (Qt Network, which only
+# the downloader's source uses, so it stays private).
 add_library(tracktype_models STATIC
+    src/models/modelcatalog.cpp      src/models/modelcatalog.h
     src/models/modeldownloader.cpp   src/models/modeldownloader.h
     src/models/modelprovisioner.cpp  src/models/modelprovisioner.h
 )
 target_include_directories(tracktype_models PUBLIC src/models)
-target_link_libraries(tracktype_models PUBLIC tracktype_core Qt6::Network)
+target_link_libraries(tracktype_models PUBLIC tracktype_core)   # logging
+target_link_libraries(tracktype_models PRIVATE Qt6::Network)
+
+# The user's preferences (AppSettings) and the window's saved state: what they
+# are, the rules that tie them together, and how they are stored.  Qt Core
+# only.  Built on the pipeline's types (injection mode, voice commands,
+# language tables) and the model catalog.
+add_library(tracktype_settings STATIC
+    src/settings/appsettings.cpp     src/settings/appsettings.h
+)
+target_include_directories(tracktype_settings PUBLIC src/settings)
+target_link_libraries(tracktype_settings PUBLIC tracktype_core tracktype_models)
 
 # Typing into the focused window, all but the OS's key presses, so it is
 # tested on every platform (the clipboard on the offscreen one): TextInjector
@@ -184,7 +196,7 @@ add_library(tracktype_app STATIC
 )
 target_include_directories(tracktype_app PUBLIC src/app)
 # Gui for QKeySequence (the hotkey SystemIntegration registers and names).
-target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models tracktype_theme Qt6::Gui)
+target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models tracktype_settings tracktype_theme Qt6::Gui)
 
 # UI pieces with logic worth testing (the Settings dialog and its widgets, the
 # UI language, docking the toolbar to a screen edge), run on the offscreen
@@ -198,7 +210,7 @@ add_library(tracktype_ui STATIC
 target_include_directories(tracktype_ui PUBLIC src/ui)
 # Settings draws the logo (Svg).  The microphones it lists are passed in, so
 # it needs no audio library.
-target_link_libraries(tracktype_ui PUBLIC tracktype_core tracktype_theme Qt6::Widgets Qt6::Svg)
+target_link_libraries(tracktype_ui PUBLIC tracktype_core tracktype_settings tracktype_theme Qt6::Widgets Qt6::Svg)
 target_link_libraries(tracktype_ui PRIVATE tracktype_version)   # Settings' version line
 
 # The global hotkey and launch at login, one file per OS (<name>_win.cpp,
@@ -298,6 +310,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_theme
     tracktype_inject
     tracktype_models
+    tracktype_settings
     tracktype_platform
     tracktype_ui
     tracktype_version

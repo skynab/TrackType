@@ -73,7 +73,7 @@ void AppControllerTest::initTestCase()
     QVERIFY(m_dir.isValid());
     // Stand-ins for downloaded models, and the "remote" copies to download.
     QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("remote")));
-    for (const ModelInfo& m : ModelManager::catalog()) {
+    for (const ModelInfo& m : ModelCatalog::all()) {
         for (const QString& path : {modelPath(m.name), m_dir.filePath("remote/" + m.name)}) {
             QFile f(path);
             QVERIFY(f.open(QIODevice::WriteOnly));
@@ -84,7 +84,7 @@ void AppControllerTest::initTestCase()
 
 ModelInfo AppControllerTest::standIn(const QString& name) const
 {
-    ModelInfo m = ModelManager::modelInfo(name);
+    ModelInfo m = ModelCatalog::modelInfo(name);
     m.url    = QUrl::fromLocalFile(m_dir.filePath("remote/" + m.name)).toString();
     m.sha256 = QString::fromLatin1(
         QCryptographicHash::hash("model", QCryptographicHash::Sha256).toHex());
@@ -158,7 +158,7 @@ void AppControllerTest::startLoadsTheChosenModel()
     m_app->start();
     QCOMPARE(loading.count(), 1);
     QCOMPARE(download.count(), 0);   // already on disk
-    QCOMPARE(m_engine->loadedPath, modelPath(ModelManager::defaultModelName()));
+    QCOMPARE(m_engine->loadedPath, modelPath(ModelCatalog::defaultModelName()));
     QVERIFY(!m_app->isReady());
 
     m_engine->finishLoading();

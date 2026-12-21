@@ -1,7 +1,7 @@
 #include "settingsdialog.h"
 #include "commandseditor.h"
 #include "languages.h"
-#include "modelmanager.h"
+#include "modelcatalog.h"
 #include "theme.h"
 #include "uilanguage.h"
 #include "version.h"
@@ -150,8 +150,8 @@ void SettingsDialog::retranslateUi()
     }
     m_lblSttModel->setText(tr("Speech model:"));
     for (int i = 0; i < m_cmbSttModel->count(); ++i)
-        m_cmbSttModel->setItemText(i, ModelManager::displayLabel(
-            ModelManager::modelInfo(m_cmbSttModel->itemData(i).toString())));
+        m_cmbSttModel->setItemText(i, ModelCatalog::displayLabel(
+            ModelCatalog::modelInfo(m_cmbSttModel->itemData(i).toString())));
     m_lblSttLanguage->setText(tr("Speech language:"));
     setItemText(m_cmbSttLanguage, QStringLiteral("auto"), tr("Auto-detect"));
     m_lblInjectMode->setText(tr("Type text by:"));
@@ -340,7 +340,7 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     m_lblSttModel = new QLabel;
     m_cmbSttModel = makeCombo();
     m_cmbSttModel->setObjectName("sttModel");
-    for (const ModelInfo& mi : ModelManager::catalog())
+    for (const ModelInfo& mi : ModelCatalog::all())
         m_cmbSttModel->addItem(QString(), mi.name);
     connect(m_cmbSttModel, &QComboBox::currentIndexChanged, this, &SettingsDialog::updateEnabled);
 

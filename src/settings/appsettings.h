@@ -7,7 +7,7 @@
 #include <memory>
 #include <optional>
 
-#include "modelmanager.h"
+#include "modelcatalog.h"
 #include "textsink.h"            // InjectionMode
 #include "transcriptprocessor.h"
 
@@ -39,7 +39,7 @@ struct AppSettings {
 
     // Speech-to-text: model file (catalog key) and recognition language
     // (whisper code such as "en"/"fr", or "auto").
-    QString sttModel    = ModelManager::defaultModelName();
+    QString sttModel    = ModelCatalog::defaultModelName();
     QString sttLanguage = "en";
 
     // Text injection of recognized speech.

@@ -2,7 +2,7 @@
 
 #include "launchonstartup.h"
 #include "mainwindow.h"
-#include "modelmanager.h"
+#include "modelcatalog.h"
 
 #include <QApplication>
 #include <QKeySequence>
@@ -13,7 +13,7 @@ Application::Application()
     : m_store(AppSettings::openStore())
     , m_language(qApp)
     , m_injector(KeyboardOutput::system())
-    , m_models(ModelManager::modelsDir())
+    , m_models(ModelCatalog::modelsDir())
     , m_app(&m_audio, &m_engine, &m_injector, &m_models, m_store.get())
     // Sets the saved UI language before the window shows any text; the
     // language outlives the window, which previews others from Settings.

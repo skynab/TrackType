@@ -156,7 +156,8 @@ TrackType/
 ├── tests/                — Unit tests (ctest)
 └── src/
     ├── main.cpp          — Entry point
-    ├── core/             — Logic on Qt Core only, unit-tested headless (tracktype_core)
+    ├── core/             — The dictation pipeline, on Qt Core only, unit-tested
+    │                       headless (tracktype_core)
     │   ├── dictationcontroller — The dictation session (mic → speech recognition →
     │   │                         typed text), with no GUI; driven by the toolbar/tray/hotkey
     │   ├── utterancesegmenter  — Splits the audio stream into utterances; paces previews
@@ -164,10 +165,11 @@ TrackType/
     │   │                         any SpeechDecoder; unit-tested with a fake one
     │   ├── threadedsttengine   — Runs a recognition session on its own thread: model
     │   │                         loads, backlog, stopping; unit-tested with a fake decoder
-    │   ├── appsettings         — Every preference, its default and its saved key;
-    │   │                         the window position (WindowState)
     │   ├── languages           — The UI and speech languages the settings offer
     │   └── …                   — speech detection, PCM conversion, transcript processing
+    ├── settings/         — AppSettings: every preference, its default, the rules
+    │                       that tie them together and its saved key; the window
+    │                       position (WindowState) (tracktype_settings)
     ├── app/              — AppController: the settings (loaded, applied, saved),
     │                       the app's one status, and what the controls do, with no
     │                       GUI (tracktype_app); StatusDisplay: how the status shows;
@@ -176,11 +178,11 @@ TrackType/
     │                       Application: builds the real parts and the window
     ├── theme/            — Theme: the colour palette and style-sheet colour tokens
     │                       (tracktype_theme, Qt Core only)
-    ├── audio/            — Microphone capture (AudioCapture)
+    ├── audio/            — Microphone capture on its own thread (AudioCapture)
     ├── stt/              — whisper.cpp speech recognition: WhisperDecoder (the whisper
     │                       calls), WhisperSttEngine (a ThreadedSttEngine that loads it)
-    ├── models/           — ModelProvisioner: finds the speech model or downloads and
-    │                       verifies it
+    ├── models/           — ModelCatalog: the models on offer; ModelProvisioner:
+    │                       finds the speech model or downloads and verifies it
     ├── inject/           — Typing into the focused window: TextInjector and
     │                       clipboard-paste mode (ClipboardPaste), over one
     │                       KeyboardOutput per OS in textinjector_<os> (Win SendInput /

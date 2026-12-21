@@ -4,7 +4,7 @@
 #include <QString>
 #include <functional>
 
-#include "modelmanager.h"
+#include "modelcatalog.h"
 
 class ModelDownloader;
 
@@ -32,11 +32,11 @@ public:
     // The catalog entry for a model name (URL, checksum, size).
     using Catalog = std::function<ModelInfo(const QString& name)>;
 
-    // `modelsDir` is where model files live (ModelManager::modelsDir() in the
+    // `modelsDir` is where model files live (ModelCatalog::modelsDir() in the
     // app); it is created when a download needs it.  `catalog` describes the
     // models asked for by name; tests pass stand-ins.
     explicit ModelProvisioner(const QString& modelsDir,
-                              Catalog catalog = &ModelManager::modelInfo,
+                              Catalog catalog = &ModelCatalog::modelInfo,
                               QObject* parent = nullptr);
     ~ModelProvisioner() override;
 

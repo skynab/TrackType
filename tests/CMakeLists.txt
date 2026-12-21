@@ -32,7 +32,6 @@ function(tracktype_whisper_test test_name source)
 endfunction()
 
 # ── Fast, headless tests (Qt Core only; no whisper) ───────────────────────────
-tracktype_test(AppSettings         tst_appsettings.cpp         tracktype_core)  # QSettings keys, defaults, round trip
 tracktype_test(DictationController tst_dictationcontroller.cpp tracktype_core)  # the session: typing, retracting, undo, pause
 tracktype_test(Keystrokes          tst_keystrokes.cpp          tracktype_core)  # Backspace counts and key-event chunks by grapheme
 tracktype_test(LanguagePolicy      tst_languagepolicy.cpp      tracktype_core)  # per-session language lock for auto-detect
@@ -53,6 +52,10 @@ target_sources(tst_theme PRIVATE ../resources.qrc)
 target_compile_definitions(tst_languages PRIVATE
     TT_TRANSLATIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../translations")
 
+# The preferences: QSettings keys, defaults, round trip, the rules that tie
+# them together.
+tracktype_test(AppSettings tst_appsettings.cpp tracktype_settings)
+
 # WER scorer used by the dictation eval.
 tracktype_test(Wer tst_wer.cpp)
 target_sources(tst_wer PRIVATE wer.cpp)
@@ -63,7 +66,7 @@ tracktype_test(ModelProvisioner tst_modelprovisioner.cpp tracktype_models)
 
 # One download: the file it replaces is kept unless a verified copy arrives,
 # and a server that stops sending fails it (a local server that goes quiet).
-tracktype_test(ModelDownloader tst_modeldownloader.cpp tracktype_models)
+tracktype_test(ModelDownloader tst_modeldownloader.cpp tracktype_models Qt6::Network)
 
 # The app without its windows: settings reach the pipeline only when they
 # change, the model is provisioned and loaded, hotkey toggle / push-to-talk,

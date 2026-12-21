@@ -12,7 +12,7 @@ on:
 # tools, which check what they download themselves.)
 env:
   # Whisper integration test model, at a fixed revision of the Hugging Face
-  # repo.  Its hash is the catalog's (src/core/modelmanager.cpp).
+  # repo.  Its hash is the catalog's (src/models/modelcatalog.cpp).
   TEST_MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en.bin
   TEST_MODEL_SHA256: 921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f
   # AppImage tools: tagged releases, not the moving "continuous" one.

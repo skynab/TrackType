@@ -306,7 +306,7 @@ void AppSettingsTest::normalizedFixesUnknownModelAndLanguages()
     AppSettings s;
     s.sttModel = "ggml-gone.bin";
     s.language = "xx";
-    QCOMPARE(s.normalized().sttModel, ModelManager::defaultModelName());
+    QCOMPARE(s.normalized().sttModel, ModelCatalog::defaultModelName());
     QCOMPARE(s.normalized().language, QStringLiteral("en"));
 
     s.sttModel    = "ggml-base.bin";   // multilingual
