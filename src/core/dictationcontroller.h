@@ -44,6 +44,7 @@ public:
 
     DictationController(PcmSource* source, SttEngine* engine, TextSink* sink,
                         QObject* parent = nullptr);
+    ~DictationController() override;   // closes the source if dictating
 
     bool   isReady() const     { return m_modelReady; }   // a model is loaded: a session can start
     bool   isDictating() const { return m_dictating; }

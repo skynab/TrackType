@@ -13,11 +13,11 @@ struct AppSettings;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  SystemIntegration — keeps what lies outside the app in step with the
-//  settings: the global hotkey's registration (and telling the user when the
-//  OS refuses it), launch at login and the UI language.
+//  settings: the global hotkey's registration, launch at login (telling the
+//  user when the OS refuses either) and the UI language.
 //
-//  It follows AppController's settings: at once when built, the hotkey at
-//  start(), and again each time settings are applied.  The OS calls are
+//  It follows AppController's settings: the language at once when built, the
+//  rest at start(), and all again each time settings are applied.  The OS calls are
 //  handed in (Os), so Application passes the real ones (GlobalHotkey,
 //  LaunchOnStartup, UiLanguage) and tests pass recorders.  What to tell the
 //  user comes out as warning(); the window shows it.
@@ -34,20 +34,21 @@ public:
         // Whether `seq`'s key can be a global hotkey here at all.
         std::function<bool(const QKeySequence& seq)> hotkeySupported;
         // Register the app to start at login, or remove the registration.
-        std::function<void(bool enable)> setLaunchOnStartup;
+        // Returns an empty string, or why it could not (for the user).
+        std::function<QString(bool enable)> setLaunchOnStartup;
         // Show the UI in `language` (a settings code).
         std::function<void(const QString& language)> setUiLanguage;
     };
 
     // `app` is borrowed and must outlive this.  Sets the UI language from its
-    // settings at once (before any text is shown), and re-asserts launch at
-    // login if it is enabled: rewriting the entry repairs one that was removed
-    // or points at an old executable.  An opted-out user's OS registration is
-    // never touched at launch.
+    // settings at once (before any text is shown).
     SystemIntegration(AppController* app, Os os, QObject* parent = nullptr);
 
-    // Register the saved hotkey.  A refusal is reported quietly (a tray
-    // notification), so call this once the window and its tray icon exist.
+    // Register the saved hotkey, and re-assert launch at login if it is
+    // enabled: that repairs an entry that was removed or points at an old
+    // executable.  An opted-out user's OS registration is not touched.  A
+    // refusal is reported quietly (a tray notification), so call this once the
+    // window and its tray icon exist.
     void start();
 
 signals:
@@ -58,6 +59,7 @@ signals:
 private:
     enum class Report { Quietly, Now };
     void registerHotkey(Report report);
+    void setLaunchOnStartup(bool enable, Report report);
     void onSettingsApplied(const AppSettings& previous);
 
     AppController* m_app;

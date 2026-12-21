@@ -18,17 +18,17 @@ class CaptureWorker;   // defined in audiocapture.cpp
 //  input level (PcmSource::levelChanged).  A device's id is the hex of its
 //  QAudioDevice::id().
 //
-//  The device is read, and its audio converted, on a thread of its own, so
-//  audio is never lost while the UI thread is busy (typing a long text, say):
-//  it waits in the UI thread's queue instead, and the signals come on the
-//  thread that owns the AudioCapture, in order.
+//  The device is read, and its audio converted, on a thread of its own, and
+//  bufferReady() is emitted there, so audio is neither lost nor late while the
+//  UI thread is busy (typing a long text, say).  The level is for the UI and
+//  comes on the thread that owns the AudioCapture.
 //
-//      device ─→ capture thread: read, convert, level ─queued─→ bufferReady()
-//                                                                levelChanged()
+//      device ─→ capture thread: read, convert ─┬─→ bufferReady()
+//                                               └─ level ─queued─→ levelChanged()
 //
 //  start() and stop() finish their work on the capture thread before they
-//  return, as PcmSource asks; a buffer already on its way when stop() was
-//  called is dropped, so it never reaches a session that started after.
+//  return, as PcmSource asks, so no buffer follows stop(); a level still on its
+//  way then is dropped.
 // ─────────────────────────────────────────────────────────────────────────────
 class AudioCapture : public PcmSource
 {
@@ -48,8 +48,9 @@ public:
     bool isCapturing() const override { return m_capturing; }
 
 public slots:
-    // bufferReady(), levelChanged() and captureError() (no input device, or the
-    // device/format could not be opened) come from PcmSource.
+    // bufferReady() (on the capture thread), levelChanged() and captureError()
+    // (no input device, or the device/format could not be opened) come from
+    // PcmSource.
     void start() override;
     void stop() override;
 
@@ -58,5 +59,5 @@ private:
     CaptureWorker* m_worker = nullptr;   // lives on m_thread
     QString        m_requestedId;        // persisted id ("" → system default)
     bool           m_capturing = false;
-    int            m_session   = 0;      // tags the buffers of each start()
+    int            m_session   = 0;      // tags the levels of each start()
 };

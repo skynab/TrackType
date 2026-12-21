@@ -15,8 +15,8 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  CaptureWorker — lives on AudioCapture's thread: owns the QAudioSource and
-//  the converter, reads the device as soon as it has audio, and sends each
-//  converted buffer (with its level and session tag) back to AudioCapture.
+//  the converter, reads the device as soon as it has audio, and sends out each
+//  converted buffer, and its level (with the session's tag).
 // ─────────────────────────────────────────────────────────────────────────────
 class CaptureWorker : public QObject
 {
@@ -27,12 +27,13 @@ public:
     ~CaptureWorker() override { close(); }
 
     // Open the device with persisted id `deviceId` ("" or unknown: the system
-    // default); its buffers carry `session`.
+    // default); its levels carry `session`.
     Opened open(const QString& deviceId, int session);
     void   close();
 
 signals:
-    void captured(const QByteArray& pcm, qreal level, int session);
+    void captured(const QByteArray& pcm);
+    void measured(qreal level, int session);
 
 private:
     // How much audio can wait in the device to be read.  This thread does
@@ -180,7 +181,8 @@ void CaptureWorker::onReadyRead()
     const QByteArray pcm = m_converter.convert(raw);
     if (pcm.isEmpty())
         return;   // e.g. only part of a frame, or filling the resampler
-    emit captured(pcm, PcmFormat::rms(pcm), m_session);
+    emit captured(pcm);
+    emit measured(PcmFormat::rms(pcm), m_session);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -206,12 +208,14 @@ AudioCapture::AudioCapture(QObject* parent)
     // device there, if still open).
     connect(m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
 
-    connect(m_worker, &CaptureWorker::captured, this,
-            [this](const QByteArray& pcm, qreal level, int session){
-        if (!m_capturing || session != m_session)
-            return;   // read before stop(): no longer anyone's
-        emit bufferReady(pcm);
-        emit levelChanged(level);
+    // On the capture thread, as it is read.  stop() waits for that thread to
+    // close the device, so none comes later.
+    connect(m_worker, &CaptureWorker::captured, this, &PcmSource::bufferReady,
+            Qt::DirectConnection);
+    // On this one: it is only shown.
+    connect(m_worker, &CaptureWorker::measured, this, [this](qreal level, int session){
+        if (m_capturing && session == m_session)   // not from before stop()
+            emit levelChanged(level);
     });
 
     m_thread->start();
@@ -280,7 +284,7 @@ void AudioCapture::stop()
 {
     if (!m_capturing)
         return;
-    m_capturing = false;   // from here on, buffers still on their way are dropped
+    m_capturing = false;   // from here on, levels still on their way are dropped
     onWorkerAndWait(m_worker, [w = m_worker]{ w->close(); });
 }
 

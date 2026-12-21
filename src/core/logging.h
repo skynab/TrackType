@@ -20,5 +20,6 @@ Q_DECLARE_LOGGING_CATEGORY(lcWhisper)      // tracktype.whisper     warning: whi
 Q_DECLARE_LOGGING_CATEGORY(lcTranscript)   // tracktype.transcript  warning: what was dictated (private: off)
 Q_DECLARE_LOGGING_CATEGORY(lcModels)       // tracktype.models      info: model files found, downloaded, refused
 Q_DECLARE_LOGGING_CATEGORY(lcHotkey)       // tracktype.hotkey      info: the global hotkey's registration
+Q_DECLARE_LOGGING_CATEGORY(lcLogin)        // tracktype.login       info: launching at login
 Q_DECLARE_LOGGING_CATEGORY(lcInject)       // tracktype.inject      info: typing into other apps
 Q_DECLARE_LOGGING_CATEGORY(lcUi)           // tracktype.ui          info: style sheets, translations

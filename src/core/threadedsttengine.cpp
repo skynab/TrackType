@@ -34,7 +34,7 @@ class SttWorker : public QObject
 public:
     // `running` and `queuedBytes` belong to the engine, which outlives the worker.
     SttWorker(ThreadedSttEngine::DecoderLoader loader,
-              const std::atomic<bool>* running, const std::atomic<qint64>* queuedBytes)
+              const std::atomic<bool>* running, std::atomic<qint64>* queuedBytes)
         : m_loader(std::move(loader))
         , m_running(running)
         , m_queuedBytes(queuedBytes)
@@ -75,8 +75,10 @@ public slots:
     {
         m_currentBytes = int(pcm.size());
         m_session.push(pcm);   // ignored while no model is loaded
-        // Always: keeps the engine's in-flight byte count honest.
-        emit chunkDone(int(pcm.size()));
+        // Always: keeps the engine's in-flight byte count honest.  Here rather
+        // than through a signal, which would wait for the owner's thread: while
+        // that is busy, the backlog would seem to grow and audio be dropped.
+        m_queuedBytes->fetch_sub(pcm.size());
     }
 
     // End of a dictation session: finalize whatever utterance is still open
@@ -94,7 +96,6 @@ signals:
     void errorOccurred(const QString& message);
     void partialTranscript(const QString& text);
     void finalTranscript(const QString& text);
-    void chunkDone(int bytes);
     void flushed();
 
 private:
@@ -110,7 +111,7 @@ private:
 
     const ThreadedSttEngine::DecoderLoader m_loader;
     const std::atomic<bool>*   m_running;       // engine's session flag
-    const std::atomic<qint64>* m_queuedBytes;   // engine's in-flight audio
+    std::atomic<qint64>*       m_queuedBytes;   // engine's in-flight audio
 
     std::unique_ptr<SpeechDecoder> m_decoder;   // the loaded model, if any
     int                m_currentBytes = 0;      // size of the buffer being processed
@@ -164,9 +165,6 @@ ThreadedSttEngine::ThreadedSttEngine(DecoderLoader loader, QObject* parent)
             this, &ThreadedSttEngine::partialTranscript);
     connect(m_worker, &SttWorker::finalTranscript,
             this, &ThreadedSttEngine::finalTranscript);
-    connect(m_worker, &SttWorker::chunkDone, this, [this](int bytes){
-        m_queuedBytes.fetch_sub(bytes);
-    });
     // The session's trailing finalTranscript (if any) was queued before this,
     // so stopped() follows it, as the SttEngine contract promises.
     connect(m_worker, &SttWorker::flushed,
@@ -221,7 +219,7 @@ void ThreadedSttEngine::start()
     }
     if (m_running.exchange(true))
         return;   // already running
-    m_warnedDropThisSession = false;
+    m_warnedDropThisSession.store(false);
 }
 
 void ThreadedSttEngine::stop()
@@ -233,6 +231,7 @@ void ThreadedSttEngine::stop()
     onWorker(m_worker, [w = m_worker] { w->flush(); });
 }
 
+// Called on the thread that reads the microphone: only atomics and the queue.
 void ThreadedSttEngine::feedAudio(const QByteArray& pcm)
 {
     if (!m_running.load() || !m_modelLoaded.load())
@@ -245,8 +244,7 @@ void ThreadedSttEngine::feedAudio(const QByteArray& pcm)
     const qint64 queued = m_queuedBytes.load();
     if (queued > 0 && queued + pcm.size() > maxBytes) {
         m_droppedBytes.fetch_add(pcm.size());
-        if (!m_warnedDropThisSession) {
-            m_warnedDropThisSession = true;
+        if (!m_warnedDropThisSession.exchange(true)) {
             qCWarning(lcStt, "recognizer is more than %d s behind; dropping "
                       "audio. Try a smaller/faster speech model.", kMaxBacklogMs / 1000);
         }

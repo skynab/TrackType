@@ -1,4 +1,7 @@
 #include <QtTest>
+#include <QThread>
+#include <atomic>
+
 #include "audiocapture.h"
 
 // Tests for AudioCapture.
@@ -13,7 +16,7 @@ class AudioCaptureTest : public QObject
 
 private slots:
     void startStop_loopIsClean();
-    void buffersComeOnTheOwnersThreadAndStopAtStop();
+    void buffersDoNotWaitForTheOwnersThread();
 };
 
 void AudioCaptureTest::startStop_loopIsClean()
@@ -43,32 +46,47 @@ void AudioCaptureTest::startStop_loopIsClean()
     QVERIFY(!cap.isCapturing());
 }
 
-// The device is read on the capture thread, but the signals come on the
-// thread that owns the AudioCapture; once stop() returns, none come, even for
-// audio read just before.  Needs a microphone that delivers audio.
-void AudioCaptureTest::buffersComeOnTheOwnersThreadAndStopAtStop()
+// Buffers come on the capture thread, while the thread that owns the
+// AudioCapture is stuck; levels wait for that one.  Once stop() returns,
+// neither comes, even for audio read just before.  Needs a microphone that
+// delivers audio.
+void AudioCaptureTest::buffersDoNotWaitForTheOwnersThread()
 {
     AudioCapture cap;
-    QThread* signalThread = nullptr;
-    int buffers = 0;
+    std::atomic<QThread*> bufferThread{nullptr};
+    std::atomic<int>      buffers{0};
     connect(&cap, &PcmSource::bufferReady, this, [&](const QByteArray&){
-        signalThread = QThread::currentThread();
+        bufferThread = QThread::currentThread();
         ++buffers;
+    }, Qt::DirectConnection);
+    QThread* levelThread = nullptr;
+    int levels = 0;
+    connect(&cap, &PcmSource::levelChanged, this, [&](qreal){
+        levelThread = QThread::currentThread();
+        ++levels;
     }, Qt::DirectConnection);
 
     cap.start();
     if (!cap.isCapturing())
         QSKIP("no microphone");
-    if (!QTest::qWaitFor([&]{ return buffers > 0; }, 2000)) {
+    if (!QTest::qWaitFor([&]{ return levels > 0; }, 2000)) {
         cap.stop();
         QSKIP("the microphone delivered no audio");
     }
-    QCOMPARE(signalThread, QThread::currentThread());
+    QCOMPARE(levelThread, QThread::currentThread());
+    QVERIFY(bufferThread.load() && bufferThread.load() != QThread::currentThread());
+
+    // This thread stuck, no events handled: audio still flows, levels wait.
+    const int buffersBefore = buffers, levelsBefore = levels;
+    QTest::qSleep(500);
+    QVERIFY(buffers > buffersBefore);
+    QCOMPARE(levels, levelsBefore);
 
     cap.stop();
     const int atStop = buffers;
     QTest::qWait(200);   // anything already queued is delivered now, or never
-    QCOMPARE(buffers, atStop);
+    QCOMPARE(buffers.load(), atStop);
+    QCOMPARE(levels, levelsBefore);
 }
 
 QTEST_MAIN(AudioCaptureTest)

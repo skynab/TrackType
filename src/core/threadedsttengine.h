@@ -18,7 +18,8 @@ class SttWorker;   // defined in threadedsttengine.cpp
 // ─────────────────────────────────────────────────────────────────────────────
 //  ThreadedSttEngine — an SttEngine over any SpeechDecoder: a RecognitionSession
 //  run on a thread of its own, so neither audio capture nor the UI ever wait on
-//  a (CPU-heavy) decode.
+//  a (CPU-heavy) decode, nor the recognizer on a busy UI: feedAudio() takes audio
+//  from any thread, and hands it straight to the worker's.
 //
 //      feedAudio() ─queued─→ worker thread: RecognitionSession → SpeechDecoder
 //      signals    ←─queued─  partial / final text, model loaded or not
@@ -81,9 +82,9 @@ private:
     SttWorker*           m_worker = nullptr;
     std::atomic<bool>    m_modelLoaded{false};
     std::atomic<bool>    m_running{false};
-    std::atomic<qint64>  m_queuedBytes{0};    // read by the worker too
+    std::atomic<qint64>  m_queuedBytes{0};    // added to by feedAudio(), taken from by the worker
     std::atomic<qint64>  m_droppedBytes{0};
-    bool                 m_warnedDropThisSession = false;
+    std::atomic<bool>    m_warnedDropThisSession{false};
     int                  m_loadGeneration = 0;   // the latest loadModel() request
     DecodeOptions        m_decode;
 };

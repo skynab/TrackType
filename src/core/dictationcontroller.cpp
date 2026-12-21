@@ -18,8 +18,11 @@ DictationController::DictationController(PcmSource* source, SttEngine* engine,
     , m_modelReady(engine->isModelLoaded())
 {
     // The contiguous capture stream goes straight to the recognizer; its VAD
-    // splits utterances and decides when to finalize.
-    connect(m_source, &PcmSource::bufferReady, m_engine, &SttEngine::feedAudio);
+    // splits utterances and decides when to finalize.  Straight from the thread
+    // that reads the microphone (feedAudio() may be called from any), so
+    // recognition keeps up while this one is busy, typing say.
+    connect(m_source, &PcmSource::bufferReady, m_engine, &SttEngine::feedAudio,
+            Qt::DirectConnection);
     connect(m_source, &PcmSource::captureError, this, &DictationController::onCaptureError);
 
     connect(m_engine, &SttEngine::modelLoaded,       this, &DictationController::onModelLoaded);
@@ -31,6 +34,14 @@ DictationController::DictationController(PcmSource* source, SttEngine* engine,
         qCWarning(lcStt, "recognition error: %s", qUtf8Printable(msg));
         emit errorOccurred(msg);
     });
+}
+
+DictationController::~DictationController()
+{
+    // Audio reaches the engine on the source's thread, and the engine may go
+    // next: none may still be coming.
+    if (m_dictating)
+        m_source->stop();
 }
 
 DictationController::Status DictationController::status() const
@@ -91,12 +102,15 @@ void DictationController::start()
     m_session.pendingPartialLen = 0;
     m_session.paused = false;
 
-    m_source->start();                 // open the mic
-    if (!m_source->isCapturing())      // captureError() was already emitted
-        return;
+    // The engine first: the source's first buffers go straight to it, maybe
+    // before m_source->start() returns.
     m_engine->start();
-    if (!m_engine->isRunning()) {      // the engine reported why
-        m_source->stop();
+    if (!m_engine->isRunning())        // the engine reported why
+        return;
+    m_source->start();                 // open the mic
+    if (!m_source->isCapturing()) {    // captureError() was already emitted
+        m_engine->stop();
+        m_ending.push_back(m_session);   // until its stopped(), like any other
         return;
     }
     changeStatus([this]{
@@ -118,9 +132,11 @@ void DictationController::endSession()
     // retract this session's live partial and not be typed if this session
     // was paused.  So the session is kept until the engine's stopped().  An
     // engine that was not running flushes nothing and sends no stopped().
+    // The source goes first: all it read is with the engine by then, and none
+    // can come after the flush, where it would be the next session's.
+    m_source->stop();
     const bool flushing = m_engine->isRunning();
     m_engine->stop();
-    m_source->stop();
     if (flushing)
         m_ending.push_back(m_session);
     changeStatus([this]{ m_dictating = false; });

@@ -11,8 +11,6 @@ SystemIntegration::SystemIntegration(AppController* app, Os os, QObject* parent)
     , m_os(std::move(os))
 {
     m_os.setUiLanguage(m_app->settings().language);
-    if (m_app->settings().launchOnStartup)
-        m_os.setLaunchOnStartup(true);
 
     connect(m_app, &AppController::settingsApplied, this, &SystemIntegration::onSettingsApplied);
 }
@@ -20,6 +18,21 @@ SystemIntegration::SystemIntegration(AppController* app, Os os, QObject* parent)
 void SystemIntegration::start()
 {
     registerHotkey(Report::Quietly);
+    if (m_app->settings().launchOnStartup)
+        setLaunchOnStartup(true, Report::Quietly);
+}
+
+void SystemIntegration::setLaunchOnStartup(bool enable, Report report)
+{
+    const QString why = m_os.setLaunchOnStartup(enable);
+    if (why.isEmpty())
+        return;
+    qCWarning(lcLogin, "could not turn launching at login %s: %s",
+              enable ? "on" : "off", qUtf8Printable(why));
+    emit warning((enable ? tr("TrackType could not be set to launch at login.")
+                         : tr("TrackType could not be kept from launching at login."))
+                     + QLatin1String("\n\n") + why,
+                 report == Report::Now);
 }
 
 void SystemIntegration::registerHotkey(Report report)
@@ -55,7 +68,9 @@ void SystemIntegration::onSettingsApplied(const AppSettings& previous)
     // Reconciled unconditionally: the entry must match the setting even when
     // it is unchanged here but was lost externally, never written by an older
     // build, or points at a stale executable path.
-    m_os.setLaunchOnStartup(s.launchOnStartup);
+    // A message box only for what the user just changed.
+    setLaunchOnStartup(s.launchOnStartup, s.launchOnStartup != previous.launchOnStartup
+                                              ? Report::Now : Report::Quietly);
 
     // Push-to-talk is read at each press; only the key needs registering.
     if (s.hotkey != previous.hotkey)

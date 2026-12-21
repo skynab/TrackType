@@ -22,7 +22,8 @@
 //  Threading: an implementation may run recognition on a worker thread.  Signals
 //  are delivered to the thread that owns the SttEngine (normal Qt queued
 //  connections); the public methods are expected to be invoked from that same
-//  owning thread.
+//  owning thread, except feedAudio(), which may be called from any one thread,
+//  so audio need not pass through a busy UI thread.
 // ─────────────────────────────────────────────────────────────────────────────
 class SttEngine : public QObject
 {
@@ -61,7 +62,9 @@ public slots:
     virtual void stop() = 0;
 
     // Feed one buffer/window of PCM (mono / 16 kHz / 16-bit) into the recognizer.
-    // Ignored when the engine is not running.
+    // Ignored when the engine is not running.  Callable from another thread than
+    // the owner's, but not at the same time as stop(): silence the caller first,
+    // or a late buffer could land in the next session.
     virtual void feedAudio(const QByteArray& pcm) = 0;
 
 signals:

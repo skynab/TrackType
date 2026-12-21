@@ -2,31 +2,22 @@
 // CMake compiles the one launchonstartup_<os> file for the target platform.
 #include "launchonstartup.h"
 
+#include "loginentry.h"
+
 #include <QCoreApplication>
-#include <QDir>
-#include <QFile>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QString>
-#include <QTextStream>
 
-void LaunchOnStartup::set(bool enable)
+QString LaunchOnStartup::set(bool enable)
 {
-    const QString dir =
-        QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/autostart";
-    const QString path = dir + "/tracktype.desktop";
-    if (!enable) {
-        QFile::remove(path);
-        return;
-    }
-    QDir().mkpath(dir);
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Text))
-        return;
-    QTextStream out(&f);
-    out << "[Desktop Entry]\n"
-           "Type=Application\n"
-           "Name=TrackType\n"
-           "Exec=" << QCoreApplication::applicationFilePath() << "\n"
-           "Hidden=false\n"
-           "X-GNOME-Autostart-enabled=true\n";
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
+                       + "/autostart/tracktype.desktop";
+    if (!enable)
+        return LoginEntry::removeFile(path);
+
+    // Resolved, as applicationFilePath() is.
+    const QString appDir = QFileInfo(qEnvironmentVariable("APPDIR")).canonicalFilePath();
+    return LoginEntry::writeFile(path, LoginEntry::desktopEntry(LoginEntry::program(
+        QCoreApplication::applicationFilePath(), qEnvironmentVariable("APPIMAGE"), appDir)));
 }

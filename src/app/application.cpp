@@ -21,7 +21,7 @@ Application::Application()
     , m_system(&m_app, {
           [this](const QKeySequence& seq){ return m_hotkey.setShortcut(seq); },
           [](const QKeySequence& seq){ return GlobalHotkey::supportsKey(seq); },
-          [](bool enable){ LaunchOnStartup::set(enable); },
+          [](bool enable){ return LaunchOnStartup::set(enable); },
           [this](const QString& language){ m_language.setLanguage(language); },
       })
 {

@@ -24,6 +24,7 @@ struct FakeOs
     QStringList calls;
     bool acceptHotkey = true;   // what registering answers
     bool supported    = true;   // whether the key could be a hotkey at all
+    QString launchError;        // what setting launch at login answers
 
     SystemIntegration::Os os()
     {
@@ -35,6 +36,7 @@ struct FakeOs
             [this](const QKeySequence&){ return supported; },
             [this](bool enable){
                 calls << (enable ? QStringLiteral("launch:on") : QStringLiteral("launch:off"));
+                return launchError;
             },
             [this](const QString& language){ calls << QStringLiteral("language:") + language; },
         };
@@ -58,8 +60,10 @@ private slots:
     void init();
     void cleanup();
 
-    void launchSetsTheLanguageAndReassertsLaunchAtLogin();
-    void launchLeavesAnOptedOutLoginEntryAlone();
+    void languageIsSetAtOnce();
+    void startReassertsLaunchAtLogin();
+    void startLeavesAnOptedOutLoginEntryAlone();
+    void failedLoginEntryIsReported();
     void startRegistersTheSavedHotkey();
     void hotkeyRefusedAtLaunchIsReportedQuietly();
     void keyWithoutANativeKeyIsSaidSo();
@@ -120,19 +124,55 @@ QList<Warning> SystemIntegrationTest::warnings() const
     return out;
 }
 
-void SystemIntegrationTest::launchSetsTheLanguageAndReassertsLaunchAtLogin()
+void SystemIntegrationTest::languageIsSetAtOnce()
 {
     AppSettings s;
     s.language = QStringLiteral("fr");
-    s.launchOnStartup = true;
     make(s);
-    QCOMPARE(m_os.calls, (QStringList{QStringLiteral("language:fr"), QStringLiteral("launch:on")}));
+    QCOMPARE(m_os.calls, QStringList{QStringLiteral("language:fr")});
 }
 
-void SystemIntegrationTest::launchLeavesAnOptedOutLoginEntryAlone()
+void SystemIntegrationTest::startReassertsLaunchAtLogin()
+{
+    AppSettings s;
+    s.launchOnStartup = true;
+    make(s);
+    QVERIFY(!m_os.calls.contains(QStringLiteral("launch:on")));   // no window to report to yet
+    m_system->start();
+    QVERIFY(m_os.calls.contains(QStringLiteral("launch:on")));
+    QVERIFY(warnings().isEmpty());
+}
+
+void SystemIntegrationTest::startLeavesAnOptedOutLoginEntryAlone()
 {
     make(AppSettings{});
-    QCOMPARE(m_os.calls, QStringList{QStringLiteral("language:en")});
+    m_system->start();
+    QVERIFY(m_os.calls.filter(QStringLiteral("launch:")).isEmpty());
+}
+
+// Quietly, unless it is what the user just asked for.
+void SystemIntegrationTest::failedLoginEntryIsReported()
+{
+    AppSettings on;
+    on.launchOnStartup = true;
+    make(on);
+    m_os.launchError = QStringLiteral("Disk full.");
+    m_system->start();
+    QCOMPARE(warnings().size(), 1);
+    QVERIFY(!warnings()[0].interrupt);
+    QVERIFY(warnings()[0].text.contains(QStringLiteral("could not be set to launch")));
+    QVERIFY(warnings()[0].text.contains(QStringLiteral("Disk full.")));
+
+    m_app->applySettings(on);   // something else was changed, say
+    QCOMPARE(warnings().size(), 2);
+    QVERIFY(!warnings()[1].interrupt);
+
+    AppSettings off = on;
+    off.launchOnStartup = false;
+    m_app->applySettings(off);
+    QCOMPARE(warnings().size(), 3);
+    QVERIFY(warnings()[2].interrupt);
+    QVERIFY(warnings()[2].text.contains(QStringLiteral("kept from launching")));
 }
 
 void SystemIntegrationTest::startRegistersTheSavedHotkey()

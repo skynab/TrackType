@@ -118,6 +118,10 @@ tracktype_test(UiLanguage tst_uilanguage.cpp tracktype_ui)
 # OS is asked (no real hotkey is registered).
 tracktype_test(GlobalHotkey tst_globalhotkey.cpp tracktype_platform)
 
+# Launching at login: which program the macOS and Linux entries start (an
+# AppImage, not its mount), escaped as each format asks; written and removed.
+tracktype_test(LoginEntry tst_loginentry.cpp tracktype_platform)
+
 # AudioCapture: start/stop teardown, correct with or without a microphone.
 tracktype_test(AudioCapture tst_audiocapture.cpp tracktype_audio)
 

@@ -26,6 +26,9 @@ private slots:
     void startFailsWhenMicrophoneCannotOpen();
     void microphoneErrorEndsSession();
     void audioIsFedToEngine();
+    void audioReadUntilTheEndReachesTheSession();
+    void failedStartIsAnEndedSession();
+    void microphoneIsClosedWithTheController();
     void finalIsFormattedAndTyped();
     void commandPlacesCaretAndCannotBeUndone();
     void undoRemovesLastFinal();
@@ -174,6 +177,51 @@ void DictationControllerTest::audioIsFedToEngine()
     emit m_source->bufferReady(QByteArray(320, '\1'));
     QCOMPARE(m_engine->fed.size(), 2);
     QCOMPARE(m_engine->fed.at(1).size(), 320);
+}
+
+// What the microphone read just before it closed is this session's: the engine
+// has it before it is told to stop.
+void DictationControllerTest::audioReadUntilTheEndReachesTheSession()
+{
+    makeReady();
+    m_ctl->start();
+    m_source->lastRead = QByteArray(640, '\2');
+    m_ctl->stop();
+    QCOMPARE(m_engine->fed, QList<QByteArray>{m_source->lastRead});
+    QVERIFY(!m_engine->isRunning());
+}
+
+// The engine is started before the microphone, so one that cannot open leaves
+// a session for the engine to flush.  Its stopped() is not the next one's.
+void DictationControllerTest::failedStartIsAnEndedSession()
+{
+    makeReady();
+    m_source->failToOpen = true;
+    m_ctl->start();
+    QCOMPARE(m_engine->stops, 1);
+
+    m_source->failToOpen = false;
+    m_ctl->start();
+    m_ctl->togglePause();
+    m_ctl->stop();
+    m_engine->finishStopping();                              // the failed start's
+    m_ctl->start();
+    emit m_engine->finalTranscript(QStringLiteral("late"));   // the paused session's
+    QVERIFY(m_sink->text.isEmpty());
+    m_engine->finishStopping();
+    emit m_engine->finalTranscript(QStringLiteral("now"));
+    QCOMPARE(m_sink->text, QStringLiteral("Now"));
+}
+
+void DictationControllerTest::microphoneIsClosedWithTheController()
+{
+    makeReady();
+    m_ctl->start();
+    delete m_status;
+    m_status = nullptr;
+    delete m_ctl;
+    m_ctl = nullptr;
+    QVERIFY(!m_source->isCapturing());
 }
 
 void DictationControllerTest::finalIsFormattedAndTyped()

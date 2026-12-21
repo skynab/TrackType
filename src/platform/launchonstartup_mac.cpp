@@ -1,40 +1,26 @@
-// LaunchOnStartup on macOS: a LaunchAgent plist.
+// LaunchOnStartup on macOS: a LaunchAgent plist.  (Not SMAppService, which
+// identifies the app by its code signature: the builds are not signed with a
+// Developer ID.)
 // CMake compiles the one launchonstartup_<os> file for the target platform.
 #include "launchonstartup.h"
 
+#include "loginentry.h"
+
 #include <QCoreApplication>
 #include <QDir>
-#include <QFile>
-#include <QFileInfo>
 #include <QString>
-#include <QTextStream>
 
-void LaunchOnStartup::set(bool enable)
+QString LaunchOnStartup::set(bool enable)
 {
-    const QString plist =
-        QDir::homePath() + "/Library/LaunchAgents/com.optitrack.tracktype.plist";
-    if (!enable) {
-        QFile::remove(plist);
-        return;
-    }
-    QDir().mkpath(QFileInfo(plist).absolutePath());
-    QFile f(plist);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Text))
-        return;
-    QTextStream out(&f);
-    out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-           "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\""
-           " \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-           "<plist version=\"1.0\">\n"
-           "<dict>\n"
-           "    <key>Label</key>\n"
-           "    <string>com.optitrack.tracktype</string>\n"
-           "    <key>ProgramArguments</key>\n"
-           "    <array>\n"
-           "        <string>" << QCoreApplication::applicationFilePath() << "</string>\n"
-           "    </array>\n"
-           "    <key>RunAtLoad</key>\n"
-           "    <true/>\n"
-           "</dict>\n"
-           "</plist>\n";
+    const QString label = QStringLiteral("com.optitrack.tracktype");
+    const QString path  = QDir::homePath() + "/Library/LaunchAgents/" + label + ".plist";
+    if (!enable)
+        return LoginEntry::removeFile(path);
+
+    const QString program = QCoreApplication::applicationFilePath();
+    if (LoginEntry::isTranslocated(program))
+        return QCoreApplication::translate("LaunchOnStartup",
+            "macOS is running TrackType from a temporary copy. Move TrackType to the "
+            "Applications folder and open it from there.");
+    return LoginEntry::writeFile(path, LoginEntry::launchAgent(label, program));
 }

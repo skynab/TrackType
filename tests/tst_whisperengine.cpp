@@ -192,8 +192,8 @@ void WhisperEngineTest::burstOfSmallBuffersIsNotDropped()
     connect(&engine, &SttEngine::finalTranscript, &engine,
             [&](const QString& t){ finalText += t + ' '; });
 
-    // 5 s of speech as 500 × 10 ms buffers, handed over without letting the
-    // worker report progress in between (as during a long decode).
+    // 5 s of speech as 500 × 10 ms buffers, handed over at once, far
+    // faster than the worker takes them (as during a long decode).
     const int bytesPer10Ms = int(PcmFormat::bytesForMs(10));
     const QByteArray speech = m_pcm.left(qMin<qsizetype>(m_pcm.size(), 500 * bytesPer10Ms));
     engine.start();

@@ -18,6 +18,7 @@ class FakeSource : public PcmSource
 public:
     bool    failToOpen = false;
     int     starts = 0;
+    QByteArray lastRead;   // read, and sent, as stop() closes the input
     QString device;   // the last setInputDevice()
     QList<AudioInputDevice> devices;   // what inputDevices() lists
 
@@ -33,7 +34,12 @@ public:
         }
         m_capturing = true;
     }
-    void stop() override { m_capturing = false; }
+    void stop() override
+    {
+        if (m_capturing && !lastRead.isEmpty())
+            emit bufferReady(lastRead);
+        m_capturing = false;
+    }
 
 private:
     bool m_capturing = false;

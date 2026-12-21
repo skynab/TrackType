@@ -19,6 +19,9 @@ struct AudioInputDevice
 //  and what AppController passes on to the window (the input level and the
 //  inputs to choose from).
 //
+//  Threading: everything runs on the owner's thread but bufferReady(), which
+//  may come on a thread of the source's own (see there).
+//
 //  AudioCapture is the real one.  Tests use a fake that emits buffers, levels
 //  and errors on demand, so the app can be tested without a device.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -43,11 +46,14 @@ public slots:
     // Open the input.  On failure captureError() is emitted (before start()
     // returns) and isCapturing() stays false.  Idempotent.
     virtual void start() = 0;
-    // Close the input.  Idempotent.
+    // Close the input.  No bufferReady() comes once this returns.  Idempotent.
     virtual void stop() = 0;
 
 signals:
-    // Each buffer of audio in the pipeline format, in order.
+    // Each buffer of audio in the pipeline format, in order, one at a time.
+    // Emitted on whatever thread read it, so that a Qt::DirectConnection to a
+    // receiver that takes calls from any thread does not wait for the owner's.
+    // The first may come before start() returns.
     void bufferReady(const QByteArray& pcm);
     // The input level in [0, 1] (RMS of each buffer), for a live meter.
     void levelChanged(qreal level);

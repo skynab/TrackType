@@ -225,11 +225,13 @@ target_link_libraries(tracktype_ui PRIVATE
 
 # The global hotkey and launch at login, one file per OS (<name>_win.cpp,
 # <name>_mac.mm, <name>_linux.cpp) behind a shared header; only the target
-# platform's files are compiled.  The hotkey's key mapping is tested on each.
+# platform's files are compiled.  The hotkey's key mapping is tested on each,
+# and what launch at login writes (loginentry) on all.
 # On macOS also the toolbar's window behaviour (macos_utils).
 add_library(tracktype_platform STATIC
     src/platform/globalhotkey.cpp    src/platform/globalhotkey.h
                                      src/platform/launchonstartup.h
+    src/platform/loginentry.cpp      src/platform/loginentry.h
 )
 target_include_directories(tracktype_platform PUBLIC src/platform)
 target_link_libraries(tracktype_platform PUBLIC Qt6::Gui)

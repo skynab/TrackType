@@ -121,6 +121,7 @@ private slots:
     void audioOutsideASessionIsIgnored();
     void backlogIsBoundedByDuration();
     void emptyQueueTakesALongBuffer();
+    void audioFromAnotherThreadIsDecodedWhileTheOwnerIsBusy();
     void languageAndOptionsReachTheDecoder();
     void decodeFailureIsReportedOncePerSession();
     void decoderIsFreedOnReloadAndWithTheEngine();
@@ -293,22 +294,27 @@ void ThreadedSttEngineTest::audioOutsideASessionIsIgnored()
 
 // While the worker is busy, audio queues up to kMaxBacklogMs of it, counted by
 // duration whatever the buffer size; beyond that buffers are dropped and
-// counted.  The worker's progress reaches the engine through this thread's
-// event loop, which does not run while the buffers are fed: for the engine the
-// worker is as far behind as it can be.
+// counted.  The worker is held in the decode of the first buffer (the decoder
+// waits for the log's lock), so nothing leaves the queue meanwhile.
 void ThreadedSttEngineTest::backlogIsBoundedByDuration()
 {
     Rig r;
     QVERIFY(load(*r.engine, QStringLiteral("en.bin")));
     r.engine->start();
 
-    const QByteArray tenMs = silence(10);
-    const int buffers = (ThreadedSttEngine::kMaxBacklogMs + 2000) / 10;
-    for (int i = 0; i < buffers; ++i)
-        r.engine->feedAudio(tenMs);
+    {
+        QMutexLocker busy(&r.log->mutex);
+        const QByteArray first = utterance();
+        r.engine->feedAudio(first);
+        const QByteArray tenMs = silence(10);
+        const int rest = ThreadedSttEngine::kMaxBacklogMs + 2000
+                       - int(PcmFormat::msForBytes(first.size()));
+        for (int i = 0; i < rest / 10; ++i)
+            r.engine->feedAudio(tenMs);
 
-    QCOMPARE(r.engine->queuedMs(), ThreadedSttEngine::kMaxBacklogMs);
-    QCOMPARE(r.engine->droppedMs(), 2000);
+        QCOMPARE(r.engine->queuedMs(), ThreadedSttEngine::kMaxBacklogMs);
+        QCOMPARE(r.engine->droppedMs(), 2000);
+    }
 
     // What was queued is still processed: all of it by stopped().
     QVERIFY(stopAndWait(*r.engine));
@@ -323,13 +329,52 @@ void ThreadedSttEngineTest::emptyQueueTakesALongBuffer()
     r.engine->start();
 
     const int longMs = ThreadedSttEngine::kMaxBacklogMs + 5000;
-    r.engine->feedAudio(silence(longMs));
-    QCOMPARE(r.engine->queuedMs(), longMs);
-    QCOMPARE(r.engine->droppedMs(), 0);
+    {
+        QMutexLocker busy(&r.log->mutex);   // the worker stays in its decode
+        const QByteArray first = utterance();
+        r.engine->feedAudio(first + silence(longMs - int(PcmFormat::msForBytes(first.size()))));
+        QCOMPARE(r.engine->queuedMs(), longMs);
+        QCOMPARE(r.engine->droppedMs(), 0);
 
-    r.engine->feedAudio(silence(10));   // the queue is not empty now
-    QCOMPARE(r.engine->droppedMs(), 10);
+        r.engine->feedAudio(silence(10));   // the queue is not empty now
+        QCOMPARE(r.engine->droppedMs(), 10);
+    }
     QVERIFY(stopAndWait(*r.engine));
+}
+
+// The capture thread feeds the engine itself.  With the owner's thread stuck
+// (typing a long text), more audio than the backlog holds goes through: it is
+// decoded, and none is taken for a backlog and dropped.
+void ThreadedSttEngineTest::audioFromAnotherThreadIsDecodedWhileTheOwnerIsBusy()
+{
+    Rig r;
+    QVERIFY(load(*r.engine, QStringLiteral("en.bin")));
+    QSignalSpy finals(r.engine.get(), &SttEngine::finalTranscript);
+    r.engine->start();
+
+    constexpr int kUtterances = 6;   // 3.2 s each: ~19 s of audio in all
+    bool keptUp = true;
+    std::unique_ptr<QThread> capture(QThread::create([&]{
+        const QByteArray one = utterance();
+        const qsizetype step = PcmFormat::bytesForMs(20);
+        for (int u = 0; u < kUtterances && keptUp; ++u) {
+            for (qsizetype off = 0; off < one.size(); off += step)
+                r.engine->feedAudio(one.mid(off, step));
+            QElapsedTimer waited;
+            waited.start();
+            while (r.engine->queuedMs() > 0 && (keptUp = waited.elapsed() < kWaitMs))
+                QThread::msleep(1);
+        }
+    }));
+    capture->start();
+    QVERIFY(capture->wait(kWaitMs * 2));   // no events are handled here meanwhile
+
+    QVERIFY(keptUp);
+    QCOMPARE(r.log->finalRequests().size(), kUtterances);
+    QCOMPARE(r.engine->droppedMs(), 0);
+    QCOMPARE(finals.count(), 0);   // the text waits for this thread
+    QVERIFY(stopAndWait(*r.engine));
+    QCOMPARE(finals.count(), kUtterances);
 }
 
 void ThreadedSttEngineTest::languageAndOptionsReachTheDecoder()

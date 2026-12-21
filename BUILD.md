@@ -91,6 +91,7 @@ Each part of the app logs under its own category (`src/core/logging.h`):
 | `tracktype.whisper` | warning | whisper.cpp and ggml's own messages |
 | `tracktype.models` | info | model files found, downloaded or refused |
 | `tracktype.hotkey` | info | the global hotkey's registration |
+| `tracktype.login` | info | launching at login: an entry that could not be written or removed |
 | `tracktype.inject` | info | typing into other apps (missing permissions, no X display) |
 | `tracktype.ui` | info | style sheets and translations |
 | `tracktype.transcript` | off | what was dictated; private, so only when asked for |
