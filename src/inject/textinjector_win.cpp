@@ -1,4 +1,4 @@
-// TextInjector's primitives on Windows: SendInput (KEYEVENTF_UNICODE for text).
+// KeyboardOutput on Windows: SendInput (KEYEVENTF_UNICODE for text).
 #include "textinjector.h"
 
 #include "logging.h"
@@ -6,10 +6,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <vector>
-
-// SendInput needs nothing kept open.
-struct TextInjector::Backend {};
-void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete backend; }
 
 namespace {
 // SendInput, saying when it inserted fewer events than asked.  (Typing into a
@@ -22,9 +18,23 @@ void sendInput(INPUT* events, UINT count)
         qCWarning(lcInject, "SendInput inserted %u of %u key events (error %lu)",
                   sent, count, GetLastError());
 }
+// SendInput needs nothing kept open.
+class WinKeyboard final : public KeyboardOutput
+{
+public:
+    void typeUnicode(const QString& text) override;
+    void pressPaste() override;
+    void tap(Key key, int count) override;
+};
+
 } // namespace
 
-void TextInjector::injectUnicode(const QString& text)
+std::unique_ptr<KeyboardOutput> KeyboardOutput::system()
+{
+    return std::make_unique<WinKeyboard>();
+}
+
+void WinKeyboard::typeUnicode(const QString& text)
 {
     const int n = text.size();
     if (n <= 0)
@@ -48,7 +58,7 @@ void TextInjector::injectUnicode(const QString& text)
     sendInput(events.data(), UINT(events.size()));
 }
 
-void TextInjector::tapKey(Key key, int count)
+void WinKeyboard::tap(Key key, int count)
 {
     const WORD vk = (key == Key::Backspace) ? VK_BACK : VK_LEFT;
     std::vector<INPUT> events;
@@ -66,7 +76,7 @@ void TextInjector::tapKey(Key key, int count)
     sendInput(events.data(), UINT(events.size()));
 }
 
-void TextInjector::sendPasteShortcut()
+void WinKeyboard::pressPaste()
 {
     INPUT in[4] = {};
     in[0].type = INPUT_KEYBOARD; in[0].ki.wVk = VK_CONTROL;

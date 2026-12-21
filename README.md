@@ -172,15 +172,18 @@ TrackType/
     ├── app/              — AppController: the settings (loaded, applied, saved),
     │                       the app's one status, and what the controls do, with no
     │                       GUI (tracktype_app); StatusDisplay: how the status shows;
+    │                       SystemIntegration: the hotkey, launch at login and UI
+    │                       language kept in step with the settings;
     │                       Application: builds the real parts and the window
     ├── audio/            — Microphone capture (AudioCapture)
     ├── stt/              — whisper.cpp speech recognition: WhisperDecoder (the whisper
     │                       calls), WhisperSttEngine (a ThreadedSttEngine that loads it)
     ├── models/           — ModelProvisioner: finds the speech model or downloads and
     │                       verifies it
-    ├── inject/           — Typing into the focused window: TextInjector, with one
-    │                       backend per OS in textinjector_<os> (Win SendInput / macOS
-    │                       CGEvent / X11 XTest), and clipboard-paste mode (ClipboardPaste)
+    ├── inject/           — Typing into the focused window: TextInjector and
+    │                       clipboard-paste mode (ClipboardPaste), over one
+    │                       KeyboardOutput per OS in textinjector_<os> (Win SendInput /
+    │                       macOS CGEvent / X11 XTest, planned by X11Typing)
     ├── platform/         — Global hotkey and start-at-login, one file per OS
     │                       (<name>_win/_mac/_linux); macOS window-behaviour helper
     └── ui/               — The floating toolbar (MainWindow), Settings dialog and its

@@ -68,8 +68,16 @@ tracktype_test(AppController tst_appcontroller.cpp tracktype_app)
 # How the app's status shows: the status dot's colour and text, errors first.
 tracktype_test(StatusDisplay tst_statusdisplay.cpp tracktype_app)
 
+# The OS kept in step with the settings: the hotkey registered and a refusal
+# reported, launch at login re-asserted, the UI language followed.
+tracktype_test(SystemIntegration tst_systemintegration.cpp tracktype_app)
+
 # Clipboard paste mode: the user's clipboard comes back, once, in full.
 tracktype_test(ClipboardPaste tst_clipboardpaste.cpp tracktype_inject)
+
+# TextInjector: which mode types how, and which keys reach the OS (a recorder
+# stands in for the OS's KeyboardOutput).
+tracktype_test(TextInjector tst_textinjector.cpp tracktype_inject)
 
 # Typing through X11: which keys type a text as they are, and which spares are
 # remapped, in how few round trips (no X server needed).
@@ -83,6 +91,10 @@ tracktype_test(CommandsEditor tst_commandseditor.cpp tracktype_ui)
 # Cancel, the controls AppSettings' rules disable, no control without text.
 tracktype_test(SettingsDialog tst_settingsdialog.cpp tracktype_ui)
 target_sources(tst_settingsdialog PRIVATE ../resources.qrc)   # the logo and toggle icons
+
+# Docking the toolbar to a screen edge: where it is put and dragged, sliding
+# away when the cursor leaves and back when it touches the sliver.
+tracktype_test(EdgeDock tst_edgedock.cpp tracktype_ui)
 
 # The UI language: one translator at a time, previews that end, English as
 # no translator.

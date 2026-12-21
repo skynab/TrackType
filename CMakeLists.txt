@@ -149,33 +149,40 @@ add_library(tracktype_models STATIC
 target_include_directories(tracktype_models PUBLIC src/models)
 target_link_libraries(tracktype_models PUBLIC tracktype_core Qt6::Network)
 
-# Text-injection pieces that need no OS input APIs, so they are tested on
-# every platform (the clipboard on the offscreen one): clipboard paste, and the
-# plan the X11 backend types by.  (The keystroke backends, TextInjector in the
-# same folder, are built into the app.)
+# Typing into the focused window, all but the OS's key presses, so it is
+# tested on every platform (the clipboard on the offscreen one): TextInjector
+# and its modes, clipboard paste, and the plan the X11 backend types by.  The
+# KeyboardOutput for each OS (textinjector_<os>) is built into the app.
 add_library(tracktype_inject STATIC
     src/inject/clipboardpaste.cpp    src/inject/clipboardpaste.h
+    src/inject/textinjector.cpp      src/inject/textinjector.h
     src/inject/x11typing.cpp         src/inject/x11typing.h
 )
 target_include_directories(tracktype_inject PUBLIC src/inject)
 target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
 
 # The app without its windows: settings loaded, applied to the pipeline and
-# saved, the model to provision and load, what the controls do.  Talks to the
-# microphone, recognizer and focused window through core's interfaces, so it is
-# tested with the same fakes as the dictation session.  (Application, in the
-# same folder, builds the real parts and is built into the app below.)
+# saved, the model to provision and load, what the controls do, and the OS kept
+# in step with the settings (SystemIntegration: hotkey, launch at login, UI
+# language).  Talks to the microphone, recognizer, focused window and OS
+# through interfaces or handed-in calls, so it is tested with fakes.
+# (Application, in the same folder, builds the real parts and is built into
+# the app below.)
 add_library(tracktype_app STATIC
     src/app/appcontroller.cpp        src/app/appcontroller.h
     src/app/statusdisplay.cpp        src/app/statusdisplay.h
+    src/app/systemintegration.cpp    src/app/systemintegration.h
 )
 target_include_directories(tracktype_app PUBLIC src/app)
-target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models)
+# Gui for QKeySequence (the hotkey SystemIntegration registers and names).
+target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models Qt6::Gui)
 
 # UI pieces with logic worth testing (the Settings dialog and its widgets, the
-# UI language), run on the offscreen platform or headless.
+# UI language, docking the toolbar to a screen edge), run on the offscreen
+# platform or headless.
 add_library(tracktype_ui STATIC
     src/ui/commandseditor.cpp        src/ui/commandseditor.h
+    src/ui/edgedock.cpp              src/ui/edgedock.h
     src/ui/settingsdialog.cpp        src/ui/settingsdialog.h
     src/ui/uilanguage.cpp            src/ui/uilanguage.h
 )
@@ -219,8 +226,6 @@ endif()
 set(SOURCES
     src/main.cpp
     src/app/application.cpp
-    src/inject/textinjector.cpp
-    src/ui/edgedock.cpp
     src/ui/levelmeter.cpp
     src/ui/mainwindow.cpp
     src/ui/transcriptpreview.cpp
@@ -231,8 +236,6 @@ set(SOURCES
 
 set(HEADERS
     src/app/application.h
-    src/inject/textinjector.h
-    src/ui/edgedock.h
     src/ui/levelmeter.h
     src/ui/mainwindow.h
     src/ui/transcriptpreview.h
@@ -241,9 +244,9 @@ set(HEADERS
 )
 
 # ── Per-platform backends ─────────────────────────────────────────────────────
-# Text injection has one file per OS (<name>_win.cpp, <name>_mac.mm,
-# <name>_linux.cpp) behind a shared header, like tracktype_platform above; only
-# the target platform's files are compiled, so the code needs no per-OS #if.
+# The KeyboardOutput TextInjector presses keys through has one file per OS
+# (textinjector_win.cpp, _mac.mm, _linux.cpp), like tracktype_platform above;
+# only the target platform's file is compiled, so the code needs no per-OS #if.
 if(WIN32)
     list(APPEND SOURCES src/inject/textinjector_win.cpp)
 elseif(APPLE)

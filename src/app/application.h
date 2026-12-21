@@ -7,6 +7,7 @@
 #include "audiocapture.h"
 #include "globalhotkey.h"
 #include "modelprovisioner.h"
+#include "systemintegration.h"
 #include "textinjector.h"
 #include "uilanguage.h"
 #include "whisperengine.h"
@@ -27,9 +28,9 @@ class MainWindow;
 //                                                MainWindow (toolbar, tray,
 //                                                Settings dialog)
 //
-//  and keeps what lies outside the app in step with the settings: the global
-//  hotkey's registration (and telling the user when the OS refuses it),
-//  launch at login and the UI language.
+//  and hands SystemIntegration the OS calls that keep what lies outside the
+//  app in step with the settings: the global hotkey, launch at login and the
+//  UI language.
 //
 //  Built into the app, not tracktype_app: it names the concrete whisper,
 //  microphone and OS backends, which the tests replace with fakes.
@@ -51,13 +52,6 @@ public:
     void start();
 
 private:
-    // How a refused hotkey is reported: a notification at launch, or a
-    // message right after the user picked it in Settings.
-    enum class Report { Quietly, Now };
-    void registerHotkey(Report report);
-    // Bring the OS integration in line with the settings just applied.
-    void onSettingsApplied(const AppSettings& previous);
-
     std::unique_ptr<QSettings> m_store;   // the user's settings file
     UiLanguage       m_language;          // the windows and Settings borrow it
     TextInjector     m_injector;          // types into the focused window
@@ -66,5 +60,6 @@ private:
     ModelProvisioner m_models;            // finds or downloads the model file
     AppController    m_app;               // settings + the dictation session
     GlobalHotkey     m_hotkey;
+    SystemIntegration m_system;           // the hotkey, launch at login, UI language
     std::unique_ptr<MainWindow> m_window;
 };

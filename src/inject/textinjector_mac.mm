@@ -1,6 +1,6 @@
-// TextInjector's primitives on macOS: CoreGraphics keyboard events.  All of
-// them need the app to have Accessibility permission (System Settings →
-// Privacy & Security → Accessibility).
+// KeyboardOutput on macOS: CoreGraphics keyboard events.  All of them need
+// the app to have Accessibility permission (System Settings → Privacy &
+// Security → Accessibility).
 #include "textinjector.h"
 
 #include "keystrokes.h"
@@ -38,13 +38,23 @@ void warnIfUntrusted()
     }
 }
 
+// CoreGraphics needs nothing kept open.
+class MacKeyboard final : public KeyboardOutput
+{
+public:
+    void typeUnicode(const QString& text) override;
+    void pressPaste() override;
+    void tap(Key key, int count) override;
+};
+
 } // namespace
 
-// CoreGraphics needs nothing kept open.
-struct TextInjector::Backend {};
-void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete backend; }
+std::unique_ptr<KeyboardOutput> KeyboardOutput::system()
+{
+    return std::make_unique<MacKeyboard>();
+}
 
-void TextInjector::injectUnicode(const QString& text)
+void MacKeyboard::typeUnicode(const QString& text)
 {
     warnIfUntrusted();
     // A key event carrying a Unicode string inserts the whole string,
@@ -69,7 +79,7 @@ void TextInjector::injectUnicode(const QString& text)
     }
 }
 
-void TextInjector::tapKey(Key key, int count)
+void MacKeyboard::tap(Key key, int count)
 {
     warnIfUntrusted();
     const CGKeyCode code = (key == Key::Backspace) ? kVkBackspace : kVkLeftArrow;
@@ -81,7 +91,7 @@ void TextInjector::tapKey(Key key, int count)
     }
 }
 
-void TextInjector::sendPasteShortcut()
+void MacKeyboard::pressPaste()
 {
     warnIfUntrusted();
     CGEventRef down = CGEventCreateKeyboardEvent(nullptr, kVkV, true);

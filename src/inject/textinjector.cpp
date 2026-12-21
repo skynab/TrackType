@@ -26,10 +26,11 @@ private:
 };
 } // namespace
 
-// The platform-independent part: mode dispatch and clipboard paste.  The three
-// primitives it calls (injectUnicode, sendPasteShortcut, tapKey) are defined per
-// platform in textinjector_win.cpp / textinjector_mac.mm / textinjector_linux.cpp.
-TextInjector::TextInjector() = default;
+TextInjector::TextInjector(std::unique_ptr<KeyboardOutput> keyboard)
+    : m_keyboard(std::move(keyboard))
+{
+}
+
 TextInjector::~TextInjector() = default;
 
 void TextInjector::typeText(const QString& text)
@@ -44,18 +45,18 @@ void TextInjector::typeText(const QString& text)
         if (!m_clipboard)
             m_clipboard = std::make_unique<ClipboardPaste>(QGuiApplication::clipboard());
         m_clipboard->setText(text);   // restores the user's clipboard afterwards
-        sendPasteShortcut();
+        m_keyboard->pressPaste();
         return;
     }
 
-    injectUnicode(text);
+    m_keyboard->typeUnicode(text);
 }
 
 void TextInjector::sendBackspaces(int count)
 {
     if (count > 0) {
         const TypingTimer timer("backspaces", count);
-        tapKey(Key::Backspace, count);
+        m_keyboard->tap(KeyboardOutput::Key::Backspace, count);
     }
 }
 
@@ -63,6 +64,6 @@ void TextInjector::moveCursorLeft(int count)
 {
     if (count > 0) {
         const TypingTimer timer("left arrows", count);
-        tapKey(Key::LeftArrow, count);
+        m_keyboard->tap(KeyboardOutput::Key::LeftArrow, count);
     }
 }

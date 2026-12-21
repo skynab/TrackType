@@ -1,7 +1,6 @@
-// TextInjector's primitives on Linux: X11 XTest, with a best-effort uinput
-// fallback when there is no X display.  Both stay open between calls (the
-// injector's Backend): one X connection, and one virtual keyboard device that
-// is created only if there is no X display.
+// KeyboardOutput on Linux: X11 XTest, with a best-effort uinput fallback when
+// there is no X display.  Both stay open between calls: one X connection, and
+// one virtual keyboard device that is created only if there is no X display.
 //
 // textinjector.h (and with it the Qt headers) comes first: X11's macros
 // (None, Bool, ...) would otherwise clash with Qt.
@@ -304,58 +303,58 @@ private:
     bool m_reportedOpenFailure = false;   // logged once: open() is retried at each call
 };
 
-} // namespace
-
-struct TextInjector::Backend
+// One X connection, and the uinput device when there is no X display; each
+// opened at its first use.
+class LinuxKeyboard final : public KeyboardOutput
 {
-    // The injector's backend, created at its first use.
-    static Backend& of(TextInjector& injector)
-    {
-        if (!injector.m_backend)
-            injector.m_backend.reset(new Backend);
-        return *injector.m_backend;
-    }
+public:
+    void typeUnicode(const QString& text) override;
+    void pressPaste() override;
+    void tap(Key key, int count) override;
 
-    X11Keyboard    x11;
-    UinputKeyboard uinput;   // opened only when there is no X display
+private:
+    X11Keyboard    m_x11;
+    UinputKeyboard m_uinput;   // opened only when there is no X display
 };
 
-void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete backend; }
+} // namespace
 
-void TextInjector::injectUnicode(const QString& text)
+std::unique_ptr<KeyboardOutput> KeyboardOutput::system()
 {
-    Backend& b = Backend::of(*this);
-    if (b.x11.type(text))
+    return std::make_unique<LinuxKeyboard>();
+}
+
+void LinuxKeyboard::typeUnicode(const QString& text)
+{
+    if (m_x11.type(text))
         return;   // X11 / XWayland path (full Unicode)
 
     // Fallback: uinput can only synthesize the ASCII subset (layout-dependent).
-    if (!b.uinput.ready())
+    if (!m_uinput.ready())
         return;
     for (const QChar qc : text) {
         int code; bool shift;
         if (asciiToKey(qc, code, shift))
-            b.uinput.tap(code, shift);
+            m_uinput.tap(code, shift);
     }
 }
 
-void TextInjector::tapKey(Key key, int count)
+void LinuxKeyboard::tap(Key key, int count)
 {
-    Backend& b = Backend::of(*this);
     const bool backspace = (key == Key::Backspace);
-    if (b.x11.chord(0, backspace ? XK_BackSpace : XK_Left, count))
+    if (m_x11.chord(0, backspace ? XK_BackSpace : XK_Left, count))
         return;
-    if (!b.uinput.ready())
+    if (!m_uinput.ready())
         return;
     for (int i = 0; i < count; ++i)
-        b.uinput.tap(backspace ? KEY_BACKSPACE : KEY_LEFT, false);
+        m_uinput.tap(backspace ? KEY_BACKSPACE : KEY_LEFT, false);
 }
 
-void TextInjector::sendPasteShortcut()
+void LinuxKeyboard::pressPaste()
 {
-    Backend& b = Backend::of(*this);
-    if (b.x11.chord(XK_Control_L, XK_v, 1))
+    if (m_x11.chord(XK_Control_L, XK_v, 1))
         return;
-    if (!b.uinput.ready())
+    if (!m_uinput.ready())
         return;
-    b.uinput.tapWithCtrl(KEY_V);
+    m_uinput.tapWithCtrl(KEY_V);
 }
