@@ -35,7 +35,7 @@ inline constexpr char Danger[]          = "#CC3333";  // @danger           close
 inline constexpr char DangerPressed[]   = "#991111";  // @danger-pressed
 inline constexpr char Overlay[]         = "rgba(0,0,0,0.5)";  // @overlay  meter trough
 
-// Status dot in the toolbar (see MainWindow::setSttStatus).
+// Status dot in the toolbar (StatusDisplay picks one for each status).
 inline constexpr char StatusIdle[]         = "#888888";  // @status-idle
 inline constexpr char StatusListening[]    = "#3FB950";  // @status-listening
 inline constexpr char StatusTranscribing[] = "#3B82F6";  // @status-transcribing
