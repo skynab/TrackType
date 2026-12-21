@@ -20,7 +20,9 @@ enum class EdgeLock { None, Left, Right };
 // Every user preference, with its default.  load() and save() here and in
 // WindowState are the only code that knows the QSettings keys, and openStore()
 // the only code that knows which file they live in, so the stored format is
-// defined in one place.
+// defined in one place.  A new preference is a member here and its key in
+// eachPreference() (appsettings.cpp), which load() and save() both use; a new
+// enum also needs its lastOf() there.
 //
 // Pure data plus QSettings, no GUI, so it is testable headless.
 struct AppSettings {

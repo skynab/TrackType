@@ -5,6 +5,8 @@
 #include <QSettings>
 #include <QVariantMap>
 
+#include <type_traits>
+
 namespace {
 // QSettings keys.  These are the names existing installs already have on disk,
 // so renaming one loses that preference for every user.
@@ -42,14 +44,60 @@ constexpr char kStoreVersionKey[]  = "settings/version";
 constexpr char kStoreOrganization[] = "TrackType";
 constexpr char kStoreApplication[]  = "TrackType";
 
-// An enum stored as its int value.  Anything outside [0, last] (a hand-edited
-// file, or one written by a newer build) gets `fallback`.
-template <typename E>
-E readEnum(const QSettings& store, const char* key, E fallback, E last)
+// The last value of each stored enum, for reading one back (read(), below).
+constexpr EdgeLock      lastOf(EdgeLock)      { return EdgeLock::Right; }
+constexpr InjectionMode lastOf(InjectionMode) { return InjectionMode::ClipboardPaste; }
+
+// Every preference stored under a key of its own, with that key: the one list
+// load() and save() both go through, so a preference is never read but not
+// written, or the other way round.  (The voice commands are stored apart: an
+// empty list means something different by store version.)  `visit` is called
+// with (key, member).
+template <typename Settings, typename Visit>
+void eachPreference(Settings& s, Visit&& visit)
 {
-    bool ok = false;
-    const int v = store.value(key, int(fallback)).toInt(&ok);
-    return (ok && v >= 0 && v <= int(last)) ? E(v) : fallback;
+    visit(kOpacity,          s.windowOpacity);
+    visit(kAlwaysOnTop,      s.alwaysOnTop);
+    visit(kStartMinimized,   s.startMinimized);
+    visit(kXMinimizesApp,    s.xMinimizesApp);
+    visit(kLaunchOnStartup,  s.launchOnStartup);
+    visit(kEdgeLock,         s.edgeLock);
+    visit(kEdgeHide,         s.edgeHide);
+    visit(kAudioFeedback,    s.audioFeedback);
+    visit(kInputDevice,      s.inputDevice);
+    visit(kSttModel,         s.sttModel);
+    visit(kSttLanguage,      s.sttLanguage);
+    visit(kInjectionMode,    s.injectionMode);
+    visit(kInjectPartials,   s.injectPartials);
+    visit(kAutoFormat,       s.autoFormat);
+    visit(kHotkey,           s.hotkey);
+    visit(kHotkeyPushToTalk, s.hotkeyPushToTalk);
+    visit(kLanguage,         s.language);
+}
+
+// Read `key` into `value`, which holds the default: kept when the key is
+// missing.  An enum is stored as its int value; anything outside [0, last]
+// (a hand-edited file, or one written by a newer build) keeps the default.
+template <typename T>
+void read(const QSettings& store, const char* key, T& value)
+{
+    if constexpr (std::is_enum_v<T>) {
+        bool ok = false;
+        const int v = store.value(key, int(value)).toInt(&ok);
+        if (ok && v >= 0 && v <= int(lastOf(value)))
+            value = T(v);
+    } else {
+        value = store.value(key, value).template value<T>();
+    }
+}
+
+template <typename T>
+void write(QSettings& store, const char* key, const T& value)
+{
+    if constexpr (std::is_enum_v<T>)
+        store.setValue(key, int(value));
+    else
+        store.setValue(key, value);
 }
 } // namespace
 
@@ -110,25 +158,7 @@ AppSettings AppSettings::normalized() const
 AppSettings AppSettings::load(const QSettings& store)
 {
     AppSettings s;   // starts at the defaults; each value falls back to its own
-
-    s.windowOpacity    = store.value(kOpacity,          s.windowOpacity).toDouble();
-    s.alwaysOnTop      = store.value(kAlwaysOnTop,      s.alwaysOnTop).toBool();
-    s.startMinimized   = store.value(kStartMinimized,   s.startMinimized).toBool();
-    s.xMinimizesApp    = store.value(kXMinimizesApp,    s.xMinimizesApp).toBool();
-    s.launchOnStartup  = store.value(kLaunchOnStartup,  s.launchOnStartup).toBool();
-    s.edgeLock         = readEnum(store, kEdgeLock, s.edgeLock, EdgeLock::Right);
-    s.edgeHide         = store.value(kEdgeHide,         s.edgeHide).toBool();
-    s.audioFeedback    = store.value(kAudioFeedback,    s.audioFeedback).toBool();
-    s.inputDevice      = store.value(kInputDevice,      s.inputDevice).toString();
-    s.sttModel         = store.value(kSttModel,         s.sttModel).toString();
-    s.sttLanguage      = store.value(kSttLanguage,      s.sttLanguage).toString();
-    s.injectionMode    = readEnum(store, kInjectionMode, s.injectionMode,
-                                  InjectionMode::ClipboardPaste);
-    s.injectPartials   = store.value(kInjectPartials,   s.injectPartials).toBool();
-    s.autoFormat       = store.value(kAutoFormat,       s.autoFormat).toBool();
-    s.hotkey           = store.value(kHotkey,           s.hotkey).toString();
-    s.hotkeyPushToTalk = store.value(kHotkeyPushToTalk, s.hotkeyPushToTalk).toBool();
-    s.language         = store.value(kLanguage,         s.language).toString();
+    eachPreference(s, [&](const char* key, auto& value){ read(store, key, value); });
 
     // A first run (nothing saved yet) keeps the built-in commands.  From
     // version 1 a saved list is the user's even when empty: a store that drops
@@ -145,24 +175,8 @@ AppSettings AppSettings::load(const QSettings& store)
 
 void AppSettings::save(QSettings& store) const
 {
-    store.setValue(kStoreVersionKey,  kStoreVersion);
-    store.setValue(kOpacity,          windowOpacity);
-    store.setValue(kAlwaysOnTop,      alwaysOnTop);
-    store.setValue(kStartMinimized,   startMinimized);
-    store.setValue(kXMinimizesApp,    xMinimizesApp);
-    store.setValue(kLaunchOnStartup,  launchOnStartup);
-    store.setValue(kEdgeLock,         int(edgeLock));
-    store.setValue(kEdgeHide,         edgeHide);
-    store.setValue(kAudioFeedback,    audioFeedback);
-    store.setValue(kInputDevice,      inputDevice);
-    store.setValue(kSttModel,         sttModel);
-    store.setValue(kSttLanguage,      sttLanguage);
-    store.setValue(kInjectionMode,    int(injectionMode));
-    store.setValue(kInjectPartials,   injectPartials);
-    store.setValue(kAutoFormat,       autoFormat);
-    store.setValue(kHotkey,           hotkey);
-    store.setValue(kHotkeyPushToTalk, hotkeyPushToTalk);
-    store.setValue(kLanguage,         language);
+    store.setValue(kStoreVersionKey, kStoreVersion);
+    eachPreference(*this, [&](const char* key, const auto& value){ write(store, key, value); });
 
     QVariantMap cmds;
     for (auto it = commands.constBegin(); it != commands.constEnd(); ++it)
