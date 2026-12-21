@@ -43,6 +43,7 @@ tracktype_test(RecognitionSession  tst_recognitionsession.cpp  tracktype_core)  
 tracktype_test(SpeechDetector      tst_speechdetector.cpp      tracktype_core)  # framing + adaptive speech/silence decisions
 tracktype_test(TextNormalizer      tst_textnormalizer.cpp      tracktype_core)  # spacing/capitalization
 tracktype_test(Theme               tst_theme.cpp               tracktype_core)  # style-sheet colour tokens
+tracktype_test(ThreadedSttEngine   tst_threadedsttengine.cpp   tracktype_core)  # recognizer thread: loads, backlog, stopping
 tracktype_test(TranscriptProcessor tst_transcriptprocessor.cpp tracktype_core)  # command map + dictation passthrough
 tracktype_test(UtteranceSegmenter  tst_utterancesegmenter.cpp  tracktype_core)  # utterances, lead-in, partial pacing, length cap
 # Theme also loads the app's style sheets, embedded with the rest of its resources.
@@ -91,9 +92,11 @@ tracktype_test(GlobalHotkey tst_globalhotkey.cpp tracktype_platform)
 tracktype_test(AudioCapture tst_audiocapture.cpp tracktype_audio)
 
 # ── Tests that link whisper ───────────────────────────────────────────────────
-# Whisper end-to-end integration test.  Runs only when TRACKTYPE_TEST_MODEL
-# points at a real model (otherwise it skips), so the binary always builds but
-# inference runs only where a model is provided (Linux CI).
+# Whisper end-to-end integration test: WhisperSttEngine over a real model.
+# Runs only when TRACKTYPE_TEST_MODEL points at one (otherwise it skips), so
+# the binary always builds but inference runs only where a model is provided
+# (Linux CI).  The engine's threading is tested without a model in
+# tst_threadedsttengine.
 tracktype_whisper_test(Whisper tst_whisperengine.cpp tracktype_stt)
 target_compile_definitions(tst_whisperengine PRIVATE
     TT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

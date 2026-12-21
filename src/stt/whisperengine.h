@@ -1,65 +1,13 @@
 #pragma once
 
-#include "recognitionsession.h"   // DecodeOptions
-#include "sttengine.h"
-#include <QString>
-#include <atomic>
+#include "threadedsttengine.h"
 
-QT_BEGIN_NAMESPACE
-class QThread;
-QT_END_NAMESPACE
-
-class WhisperWorker;   // defined in whisperengine.cpp
-
-// SttEngine backed by whisper.cpp.  A RecognitionSession over a WhisperDecoder
-// does the recognizing; all model loading and inference run on a
-// dedicated worker thread so neither audio capture nor the UI ever block on the
-// (CPU-heavy) recognizer.  feedAudio() hands PCM to the worker via a queued
-// connection; transcripts come back as queued signals on the owning thread.
-class WhisperSttEngine : public SttEngine
+// The app's recognizer: a ThreadedSttEngine whose models are whisper.cpp ggml
+// files, each loaded as a WhisperDecoder.  Everything else (the worker thread,
+// the backlog, stopping) is ThreadedSttEngine's, tested there with a fake
+// decoder; tst_whisperengine runs this one end to end over a real model.
+class WhisperSttEngine final : public ThreadedSttEngine
 {
-    Q_OBJECT
 public:
     explicit WhisperSttEngine(QObject* parent = nullptr);
-    ~WhisperSttEngine() override;
-
-    void loadModel(const QString& modelPath) override;
-    bool isModelLoaded() const override { return m_modelLoaded.load(); }
-    bool isRunning() const override     { return m_running.load(); }
-    void setLanguage(const QString& lang) override;
-
-    // How utterances are decoded (the dictation eval compares settings).
-    void setDecodeOptions(const DecodeOptions& options);
-    DecodeOptions decodeOptions() const { return m_decode; }
-
-    // Audio handed to the worker and not yet processed, in milliseconds.  Lets a
-    // caller (the dictation eval) feed faster than real time without dropping.
-    int queuedMs() const;
-
-    // Audio discarded since construction because the recognizer was already
-    // kMaxBacklogMs behind.  Non-zero means speech never reached whisper.
-    int droppedMs() const;
-
-public slots:
-    void start() override;
-    void stop() override;
-    void feedAudio(const QByteArray& pcm) override;
-
-private:
-    // Most process() calls are cheap (VAD only), but a decode blocks the worker
-    // for up to a second or more, and audio queues up meanwhile.  The backlog is
-    // allowed to grow to this much audio before buffers are dropped, which only
-    // happens if the model is persistently slower than real time (this is live
-    // dictation, so beyond that, latency matters more than completeness).
-    static constexpr int kMaxBacklogMs = 10000;
-
-    QThread*             m_thread = nullptr;
-    WhisperWorker*       m_worker = nullptr;
-    std::atomic<bool>    m_modelLoaded{false};
-    std::atomic<bool>    m_running{false};
-    std::atomic<qint64>  m_queuedBytes{0};    // read by the worker too
-    std::atomic<qint64>  m_droppedBytes{0};
-    bool                 m_warnedDropThisSession = false;
-    int                  m_loadGeneration = 0;   // the latest loadModel() request
-    DecodeOptions        m_decode;
 };

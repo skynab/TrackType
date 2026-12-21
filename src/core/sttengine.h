@@ -5,13 +5,14 @@
 #include <QString>
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  SttEngine — abstract speech-to-text backend interface.
+//  SttEngine — the recognizer as DictationController drives it: a model to
+//  load, a session to start and stop, audio in and text out, all without
+//  blocking the caller.
 //
-//  This is the swap seam between the audio pipeline and a concrete recognizer
-//  (whisper.cpp, Vosk, a cloud API, …).  The capture and UI layers talk only to
-//  this interface, so the backend can be replaced without touching either.  A
-//  typical wiring connects AudioCapture::bufferReady → SttEngine::feedAudio and
-//  SttEngine::partialTranscript/finalTranscript → the text-injection layer.
+//  ThreadedSttEngine is the real one: a RecognitionSession on its own thread
+//  over any SpeechDecoder.  A different recognizer is a SpeechDecoder handed to
+//  it (as WhisperSttEngine does with whisper.cpp), not a new SttEngine.  Tests
+//  of the session use a fake SttEngine that answers on demand.
 //
 //  Audio contract: feedAudio() expects the same PCM that AudioCapture produces —
 //  the pipeline format in pcmformat.h (mono, 16 kHz, signed 16-bit
@@ -46,13 +47,13 @@ public:
     virtual bool isRunning() const = 0;
 
     // Set the recognition language (a whisper language code such as "en"/"fr", or
-    // "auto" to detect).  Single-language backends may ignore this.  Default no-op
-    // so this stays optional for the seam.
-    virtual void setLanguage(const QString& lang) { Q_UNUSED(lang); }
+    // "auto" to detect).  An English-only model decodes English whatever this says.
+    virtual void setLanguage(const QString& lang) = 0;
 
 public slots:
-    // Begin a recognition session.  Requires a loaded model; emits
-    // errorOccurred() if called before one is ready, otherwise started().
+    // Begin a recognition session.  Requires a loaded model: before one is
+    // ready, errorOccurred() is emitted (before start() returns) and
+    // isRunning() stays false.  Idempotent.
     virtual void start() = 0;
 
     // End the recognition session, flushing any buffered audio so a trailing
@@ -77,8 +78,8 @@ signals:
     // loadModel() failed; no model is loaded.  `message` is human-readable.
     void modelLoadFailed(const QString& message);
 
-    // Recognition-session state transitions.
-    void started();
+    // The session that stop() ended is done: its last finalTranscript(), if
+    // any, came before this.
     void stopped();
 
     // A problem while recognizing.  `message` is human-readable so the UI can

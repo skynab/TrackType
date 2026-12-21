@@ -94,9 +94,10 @@ set(CMAKE_AUTORCC ON)
 # includes are by file name.
 
 # Pure logic on Qt Core only: no GUI, audio devices or whisper, so the fast unit
-# tests build quickly and run headless.  Includes the dictation session and the
-# interfaces it drives (microphone, recognizer, text output), so it is tested
-# with fakes.
+# tests build quickly and run headless.  Includes the dictation session, the
+# interfaces it drives (microphone, recognizer, text output) and the
+# recognizer's thread over any SpeechDecoder (ThreadedSttEngine), so all of it
+# is tested with fakes.
 add_library(tracktype_core STATIC
     src/core/appsettings.cpp         src/core/appsettings.h
     src/core/dictationcontroller.cpp src/core/dictationcontroller.h
@@ -116,6 +117,7 @@ add_library(tracktype_core STATIC
                                      src/core/textsink.h
     src/core/textnormalizer.cpp      src/core/textnormalizer.h
     src/core/theme.cpp               src/core/theme.h
+    src/core/threadedsttengine.cpp   src/core/threadedsttengine.h
     src/core/transcriptprocessor.cpp src/core/transcriptprocessor.h
     src/core/utterancesegmenter.cpp  src/core/utterancesegmenter.h
 )
@@ -129,8 +131,9 @@ add_library(tracktype_audio STATIC
 target_include_directories(tracktype_audio PUBLIC src/audio)
 target_link_libraries(tracktype_audio PUBLIC tracktype_core Qt6::Multimedia)
 
-# Speech recognition: whisper.cpp behind the SttEngine and SpeechDecoder
-# interfaces (in core); RecognitionSession (core) decides what to decode.
+# Speech recognition with whisper.cpp: WhisperDecoder (a SpeechDecoder) and
+# WhisperSttEngine, the ThreadedSttEngine (core) that loads it.  What to decode
+# and when is RecognitionSession's (core).
 add_library(tracktype_stt STATIC
     src/stt/whisperdecoder.cpp       src/stt/whisperdecoder.h
     src/stt/whisperengine.cpp        src/stt/whisperengine.h

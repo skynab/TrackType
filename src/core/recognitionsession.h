@@ -42,8 +42,9 @@ struct DecodeOptions
 //     text matters then.
 //   * A failed decode is reported once per session, not once per utterance.
 //
-//  No threads and no whisper: WhisperWorker runs it on its thread over a
-//  WhisperDecoder; tests run it over a fake decoder with synthetic audio.
+//  No threads and no whisper: ThreadedSttEngine runs it on its own thread
+//  (over a WhisperDecoder in the app); tests run it over a fake decoder with
+//  synthetic audio.
 // ─────────────────────────────────────────────────────────────────────────────
 class RecognitionSession
 {

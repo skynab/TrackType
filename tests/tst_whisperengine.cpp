@@ -10,7 +10,9 @@
 #endif
 
 // Integration tests: feed a short speech WAV through WhisperSttEngine end to end
-// and assert on the recognized text and the engine's session behaviour.
+// and assert on the recognized text and the engine's session behaviour.  The
+// engine's threading itself (loads, backlog, stopping) is ThreadedSttEngine's,
+// tested without a model in tst_threadedsttengine; this checks it with whisper.
 //
 // Needs a real whisper model and a speech WAV.  Both are taken from the
 // environment so CI can supply them without committing large binaries:
@@ -70,7 +72,8 @@ void WhisperEngineTest::initTestCase()
 }
 
 // Two loads in a row: only the second is answered, even though the worker
-// finishes the first one too.  Missing files fail fast, so no model is needed.
+// finishes the first one too.  Missing files fail fast, so no model is needed:
+// this also checks that WhisperDecoder::load() refuses them cleanly.
 void WhisperEngineTest::supersededLoadIsNotReported()
 {
     WhisperSttEngine engine;
