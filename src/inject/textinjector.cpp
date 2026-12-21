@@ -8,8 +8,9 @@
 #include <QGuiApplication>
 
 namespace {
-// Typing runs on the UI thread, which also reads the microphone, so how long
-// it blocks matters (see AudioCapture's full-buffer warning).
+// Typing runs on the UI thread, which also hands the microphone's audio to the
+// recognizer: audio waits (AudioCapture reads it on its own thread) but
+// recognition falls behind for as long as typing takes, so it is logged.
 class TypingTimer
 {
 public:

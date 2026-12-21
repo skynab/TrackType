@@ -13,6 +13,7 @@ class AudioCaptureTest : public QObject
 
 private slots:
     void startStop_loopIsClean();
+    void buffersComeOnTheOwnersThreadAndStopAtStop();
 };
 
 void AudioCaptureTest::startStop_loopIsClean()
@@ -40,6 +41,34 @@ void AudioCaptureTest::startStop_loopIsClean()
     QVERIFY(!cap.isCapturing());
     cap.stop();                     // stopping when already stopped is a no-op
     QVERIFY(!cap.isCapturing());
+}
+
+// The device is read on the capture thread, but the signals come on the
+// thread that owns the AudioCapture; once stop() returns, none come, even for
+// audio read just before.  Needs a microphone that delivers audio.
+void AudioCaptureTest::buffersComeOnTheOwnersThreadAndStopAtStop()
+{
+    AudioCapture cap;
+    QThread* signalThread = nullptr;
+    int buffers = 0;
+    connect(&cap, &PcmSource::bufferReady, this, [&](const QByteArray&){
+        signalThread = QThread::currentThread();
+        ++buffers;
+    }, Qt::DirectConnection);
+
+    cap.start();
+    if (!cap.isCapturing())
+        QSKIP("no microphone");
+    if (!QTest::qWaitFor([&]{ return buffers > 0; }, 2000)) {
+        cap.stop();
+        QSKIP("the microphone delivered no audio");
+    }
+    QCOMPARE(signalThread, QThread::currentThread());
+
+    cap.stop();
+    const int atStop = buffers;
+    QTest::qWait(200);   // anything already queued is delivered now, or never
+    QCOMPARE(buffers, atStop);
 }
 
 QTEST_MAIN(AudioCaptureTest)

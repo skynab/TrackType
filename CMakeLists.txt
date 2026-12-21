@@ -133,7 +133,7 @@ add_library(tracktype_theme STATIC
 target_include_directories(tracktype_theme PUBLIC src/theme)
 target_link_libraries(tracktype_theme PUBLIC tracktype_core)   # logging
 
-# Microphone capture (Qt Multimedia).
+# Microphone capture (Qt Multimedia), read on a thread of its own.
 add_library(tracktype_audio STATIC
     src/audio/audiocapture.cpp       src/audio/audiocapture.h
 )
