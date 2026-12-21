@@ -45,6 +45,10 @@
     <message><source>Start dictation</source><translation>Démarrer la dictée</translation></message>
     <message><source>Stop dictation</source><translation>Arrêter la dictée</translation></message>
     <message><source>Settings</source><translation>Paramètres</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Téléchargement du modèle de reconnaissance vocale…</translation></message>
 </context>
 <context>

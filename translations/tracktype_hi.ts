@@ -49,6 +49,10 @@
     <message><source>Close application</source><translation>एप्लिकेशन बंद करें</translation></message>
     <message><source>Start dictation</source><translation>श्रुतलेखन शुरू करें</translation></message>
     <message><source>Stop dictation</source><translation>श्रुतलेखन रोकें</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>वाक् पहचान मॉडल डाउनलोड हो रहा है…</translation></message>
 </context>
 <context>

@@ -7,15 +7,14 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
-#include <QProgressDialog>
 #include <QPushButton>
 #include <QScreen>
 #include <QSize>
-#include <QSoundEffect>
 #include <QVBoxLayout>
 #include "appcontroller.h"
 #include "edgedock.h"
 #include "levelmeter.h"
+#include "modeldialogs.h"
 #include "settingsdialog.h"
 #include "statusdisplay.h"
 #include "theme.h"
@@ -40,13 +39,11 @@ MainWindow::MainWindow(AppController* app, UiLanguage* language, QWidget* parent
     setWindowTitle(tr("TrackType"));
     setWindowOpacity(settings().windowOpacity);
 
-    m_clickSound = new QSoundEffect(this);
-    m_clickSound->setSource(QUrl("qrc:/sounds/click-noise.wav"));
-
     buildUi();
     m_preview = new TranscriptPreview(this);
     m_tray = new TrayMenu(this);
     connectTray();
+    m_modelDialogs = new ModelDialogs(m_app, this);
 
     m_edgeDock = new EdgeDock(this);
     auto* dragResize = new WindowDragResize(this, m_titleBar, [this](QPoint pos){
@@ -79,23 +76,7 @@ void MainWindow::connectApp()
             m_preview->showText(text, frameGeometry());   // near the toolbar
     });
 
-    connect(m_app, &AppController::cue, this, [this]{ m_clickSound->play(); });
     connect(m_app, &AppController::settingsApplied, this, &MainWindow::onSettingsApplied);
-
-    connect(m_app, &AppController::modelDownloadStarted, this, &MainWindow::showDownloadDialog);
-    connect(m_app, &AppController::modelDownloadProgress,
-            this, [this](qint64 received, qint64 total){
-        if (!m_downloadDialog)
-            return;
-        if (total > 0) {
-            m_downloadDialog->setMaximum(100);
-            m_downloadDialog->setValue(int((received * 100) / total));
-        } else {
-            m_downloadDialog->setMaximum(0);   // unknown length → busy indicator
-        }
-    });
-    connect(m_app, &AppController::modelLoading, this, &MainWindow::closeDownloadDialog);
-    connect(m_app, &AppController::modelFailed, this, &MainWindow::showModelFailed);
 }
 
 void MainWindow::connectTray()
@@ -208,6 +189,7 @@ void MainWindow::buildUi()
     // STT status indicator — a small coloured dot with a tooltip carrying the
     // current state (model/microphone status surfaced in the toolbar).
     m_statusDot = new QLabel;
+    m_statusDot->setObjectName("statusDot");
     m_statusDot->setFixedSize(10, 10);
     tbLayout->addWidget(m_statusDot);
 
@@ -237,57 +219,6 @@ void MainWindow::buildUi()
     root->addWidget(m_titleBar);
 
     adjustSize();
-}
-
-// The cancelable download progress dialog.  Reused (and reset) when a
-// download replaces another.
-void MainWindow::showDownloadDialog()
-{
-    if (!m_downloadDialog) {
-        m_downloadDialog = new QProgressDialog(
-            tr("Downloading speech recognition model…"), tr("Cancel"), 0, 100, this);
-        m_downloadDialog->setWindowTitle(tr("TrackType"));
-        m_downloadDialog->setWindowModality(Qt::WindowModal);
-        m_downloadDialog->setMinimumDuration(0);
-        m_downloadDialog->setAutoClose(false);
-        m_downloadDialog->setAutoReset(false);
-        m_downloadDialog->setStyleSheet(Theme::sheet("dialog-buttons"));
-        connect(m_downloadDialog, &QProgressDialog::canceled,
-                m_app, &AppController::cancelModelDownload);
-    }
-    m_downloadDialog->setMaximum(100);
-    m_downloadDialog->setValue(0);
-}
-
-// Not exec(): the answer may start a download, whose dialog should not open
-// inside this box's event loop.
-void MainWindow::showModelFailed(const QString& error)
-{
-    closeDownloadDialog();
-    auto* box = new QMessageBox(QMessageBox::Warning, tr("TrackType"),
-        tr("The speech recognition model is not available:\n%1\n\n"
-           "Dictation will be unavailable until it is downloaded again.").arg(error),
-        QMessageBox::NoButton, isVisible() ? this : nullptr);
-    box->setAttribute(Qt::WA_DeleteOnClose);
-    QPushButton* again = box->addButton(tr("Download Again"), QMessageBox::AcceptRole);
-    box->addButton(QMessageBox::Close);
-    box->setDefaultButton(again);
-    connect(box, &QMessageBox::buttonClicked, this, [this, again](QAbstractButton* b){
-        if (b == again)
-            m_app->downloadModelAgain();
-    });
-    box->open();
-}
-
-void MainWindow::closeDownloadDialog()
-{
-    if (!m_downloadDialog)
-        return;
-    // QProgressDialog emits canceled() when closed; that is not the user's.
-    m_downloadDialog->disconnect(m_app);
-    m_downloadDialog->close();
-    m_downloadDialog->deleteLater();
-    m_downloadDialog = nullptr;
 }
 
 void MainWindow::paintEvent(QPaintEvent*)

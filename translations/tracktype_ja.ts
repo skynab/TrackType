@@ -45,6 +45,10 @@
     <message><source>Start dictation</source><translation>ディクテーション開始</translation></message>
     <message><source>Stop dictation</source><translation>ディクテーション停止</translation></message>
     <message><source>Settings</source><translation>設定</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>音声認識モデルをダウンロードしています…</translation></message>
 </context>
 <context>

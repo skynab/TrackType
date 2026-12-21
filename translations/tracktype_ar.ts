@@ -49,6 +49,10 @@
     <message><source>Close application</source><translation>إغلاق التطبيق</translation></message>
     <message><source>Start dictation</source><translation>بدء الإملاء</translation></message>
     <message><source>Stop dictation</source><translation>إيقاف الإملاء</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>جارٍ تنزيل نموذج التعرف على الكلام…</translation></message>
 </context>
 <context>

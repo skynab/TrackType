@@ -46,6 +46,10 @@
     <message><source>Enable dwell-clicking (same as the Auto button)</source><translation>Povolit klikání při najetí (stejné jako tlačítko Auto)</translation></message>
     <message><source>Start dictation</source><translation>Spustit diktování</translation></message>
     <message><source>Stop dictation</source><translation>Zastavit diktování</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Stahování modelu rozpoznávání řeči…</translation></message>
 </context>
 <context>

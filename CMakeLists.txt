@@ -198,24 +198,35 @@ target_include_directories(tracktype_app PUBLIC src/app)
 # Gui for QKeySequence (the hotkey SystemIntegration registers and names).
 target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models tracktype_settings tracktype_theme Qt6::Gui)
 
-# UI pieces with logic worth testing (the Settings dialog and its widgets, the
-# UI language, docking the toolbar to a screen edge), run on the offscreen
-# platform or headless.
+# The windows: the floating toolbar (MainWindow) with its tray menu, preview,
+# level meter and the model's dialogs, the Settings dialog and its widgets,
+# the UI language, docking the toolbar to a screen edge.  They talk to the app
+# through AppController alone, so they are tested over one with fakes, on the
+# offscreen platform.
 add_library(tracktype_ui STATIC
     src/ui/commandseditor.cpp        src/ui/commandseditor.h
     src/ui/edgedock.cpp              src/ui/edgedock.h
+    src/ui/levelmeter.cpp            src/ui/levelmeter.h
+    src/ui/mainwindow.cpp            src/ui/mainwindow.h
+    src/ui/modeldialogs.cpp          src/ui/modeldialogs.h
     src/ui/settingsdialog.cpp        src/ui/settingsdialog.h
+    src/ui/transcriptpreview.cpp     src/ui/transcriptpreview.h
+    src/ui/traymenu.cpp              src/ui/traymenu.h
     src/ui/uilanguage.cpp            src/ui/uilanguage.h
+    src/ui/windowdragresize.cpp      src/ui/windowdragresize.h
 )
 target_include_directories(tracktype_ui PUBLIC src/ui)
 # Settings draws the logo (Svg).  The microphones it lists are passed in, so
-# it needs no audio library.
-target_link_libraries(tracktype_ui PUBLIC tracktype_core tracktype_settings tracktype_theme Qt6::Widgets Qt6::Svg)
-target_link_libraries(tracktype_ui PRIVATE tracktype_version)   # Settings' version line
+# it needs no audio library; the start/stop cue is Application's.
+target_link_libraries(tracktype_ui PUBLIC tracktype_app tracktype_settings tracktype_theme Qt6::Widgets Qt6::Svg)
+target_link_libraries(tracktype_ui PRIVATE
+    tracktype_platform   # the toolbar's macOS window behaviour
+    tracktype_version)   # Settings' version line
 
 # The global hotkey and launch at login, one file per OS (<name>_win.cpp,
 # <name>_mac.mm, <name>_linux.cpp) behind a shared header; only the target
 # platform's files are compiled.  The hotkey's key mapping is tested on each.
+# On macOS also the toolbar's window behaviour (macos_utils).
 add_library(tracktype_platform STATIC
     src/platform/globalhotkey.cpp    src/platform/globalhotkey.h
                                      src/platform/launchonstartup.h
@@ -230,9 +241,11 @@ if(WIN32)
 elseif(APPLE)
     target_sources(tracktype_platform PRIVATE
         src/platform/globalhotkey_mac.mm
-        src/platform/launchonstartup_mac.cpp)
+        src/platform/launchonstartup_mac.cpp
+        src/platform/macos_utils.mm      src/platform/macos_utils.h)
     find_library(CARBON Carbon REQUIRED)   # RegisterEventHotKey
-    target_link_libraries(tracktype_platform PUBLIC ${CARBON})
+    find_library(APPKIT AppKit REQUIRED)   # NSWindow (macos_utils)
+    target_link_libraries(tracktype_platform PUBLIC ${CARBON} ${APPKIT})
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(tracktype_platform PRIVATE
         src/platform/globalhotkey_linux.cpp
@@ -244,24 +257,17 @@ else()
 endif()
 
 # ── The app ───────────────────────────────────────────────────────────────────
+# What only the app has: the composition root (Application, which names the
+# real microphone, recognizer, keyboard and sound), the resources and the
+# KeyboardOutput for this OS.  Everything else comes from the libraries above.
 set(SOURCES
     src/main.cpp
     src/app/application.cpp
-    src/ui/levelmeter.cpp
-    src/ui/mainwindow.cpp
-    src/ui/transcriptpreview.cpp
-    src/ui/traymenu.cpp
-    src/ui/windowdragresize.cpp
     resources.qrc
 )
 
 set(HEADERS
     src/app/application.h
-    src/ui/levelmeter.h
-    src/ui/mainwindow.h
-    src/ui/transcriptpreview.h
-    src/ui/traymenu.h
-    src/ui/windowdragresize.h
 )
 
 # ── Per-platform backends ─────────────────────────────────────────────────────
@@ -271,10 +277,7 @@ set(HEADERS
 if(WIN32)
     list(APPEND SOURCES src/inject/textinjector_win.cpp)
 elseif(APPLE)
-    list(APPEND SOURCES
-        src/inject/textinjector_mac.mm
-        src/platform/macos_utils.mm)
-    list(APPEND HEADERS src/platform/macos_utils.h)
+    list(APPEND SOURCES src/inject/textinjector_mac.mm)
 else()   # Linux (anything else stopped at tracktype_platform)
     list(APPEND SOURCES src/inject/textinjector_linux.cpp)
 endif()
@@ -298,9 +301,6 @@ elseif(APPLE)
 else()
     add_executable(TrackType ${SOURCES} ${HEADERS})
 endif()
-
-# The app's own folders (the libraries above export theirs).
-target_include_directories(TrackType PRIVATE src src/inject src/platform src/ui)
 
 target_link_libraries(TrackType PRIVATE
     tracktype_app
@@ -326,8 +326,7 @@ if(WIN32)
     target_link_libraries(TrackType PRIVATE user32)
 elseif(APPLE)
     find_library(APP_SERVICES ApplicationServices REQUIRED)
-    find_library(APPKIT AppKit REQUIRED)
-    target_link_libraries(TrackType PRIVATE ${APP_SERVICES} ${APPKIT})
+    target_link_libraries(TrackType PRIVATE ${APP_SERVICES} ${APPKIT})   # APPKIT: tracktype_platform
 else()   # Linux (X11 was found for tracktype_platform)
     if(NOT X11_Xtst_FOUND)
         message(FATAL_ERROR "libXtst not found. Install libxtst-dev (Debian/Ubuntu) or libXtst-devel (Fedora).")

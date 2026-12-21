@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSoundEffect>
 #include <memory>
 
 #include "appcontroller.h"
@@ -30,10 +31,10 @@ class MainWindow;
 //
 //  and hands SystemIntegration the OS calls that keep what lies outside the
 //  app in step with the settings: the global hotkey, launch at login and the
-//  UI language.
+//  UI language.  It also plays the start/stop cue (AppController::cue()).
 //
 //  Built into the app, not tracktype_app: it names the concrete whisper,
-//  microphone and OS backends, which the tests replace with fakes.
+//  microphone, sound and OS backends, which the tests replace with fakes.
 //
 //  The members are declared in dependency order, so each part is destroyed
 //  before anything it borrows: the window first, the settings file last.
@@ -61,5 +62,6 @@ private:
     AppController    m_app;               // settings + the dictation session
     GlobalHotkey     m_hotkey;
     SystemIntegration m_system;           // the hotkey, launch at login, UI language
+    QSoundEffect     m_cue;               // dictation started or stopped
     std::unique_ptr<MainWindow> m_window;
 };

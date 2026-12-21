@@ -45,6 +45,10 @@
     <message><source>Start dictation</source><translation>开始听写</translation></message>
     <message><source>Stop dictation</source><translation>停止听写</translation></message>
     <message><source>Settings</source><translation>设置</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>正在下载语音识别模型…</translation></message>
 </context>
 <context>

@@ -1,0 +1,310 @@
+#include <QtTest>
+#include <QApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QLabel>
+#include <QMessageBox>
+#include <QProgressDialog>
+#include <QPushButton>
+#include <QScreen>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QUrl>
+
+#include <memory>
+
+#include "appcontroller.h"
+#include "fakes.h"
+#include "mainwindow.h"
+#include "modeldialogs.h"
+#include "modelprovisioner.h"
+#include "statusdisplay.h"
+#include "uilanguage.h"
+
+// MainWindow (the toolbar) and its ModelDialogs over a real AppController,
+// with fakes for the microphone, recognizer and focused window, stand-in
+// model files (downloads come from file:// copies), and a new settings file
+// for each test.  Runs on the offscreen platform.
+class MainWindowTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void init();
+    void cleanup();
+
+    void toolbarFollowsTheState();
+    void failedStartLeavesTheButtonUp();
+    void appliedSettingsReachTheWindow();
+    void alwaysOnTopKeepsAHiddenWindowHidden();
+    void savedPositionIsRestored();
+    void offScreenPositionFallsBack();
+    void downloadShowsProgressUntilLoading();
+    void closingTheDownloadDialogIsNotACancel();
+    void unusableModelOffersDownloadAgain();
+
+private:
+    // The controller over the fakes, with `settings` saved, and the window.
+    void makeWindow(const AppSettings& settings = AppSettings{},
+                    const WindowState& state = WindowState{});
+    void makeReady();
+    QPushButton* button(const char* name) const
+    {
+        return m_window->findChild<QPushButton*>(QLatin1String(name));
+    }
+    QString statusText() const
+    {
+        return m_window->findChild<QLabel*>(QStringLiteral("statusDot"))->toolTip();
+    }
+    ModelDialogs* dialogs() const { return m_window->findChild<ModelDialogs*>(); }
+    QString modelPath(const QString& name) const { return m_dir.filePath(name); }
+    ModelInfo standIn(const QString& name) const;
+
+    QTemporaryDir                m_dir;
+    std::unique_ptr<QSettings>   m_store;
+    int                          m_storeCount = 0;
+    std::unique_ptr<UiLanguage>  m_language;
+    FakeSource*                  m_source = nullptr;
+    FakeEngine*                  m_engine = nullptr;
+    FakeSink*                    m_sink   = nullptr;
+    ModelProvisioner*            m_models = nullptr;
+    AppController*               m_app    = nullptr;
+    MainWindow*                  m_window = nullptr;
+};
+
+void MainWindowTest::initTestCase()
+{
+    QVERIFY(m_dir.isValid());
+    QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("remote")));
+    for (const ModelInfo& m : ModelCatalog::all()) {
+        for (const QString& path : {modelPath(m.name), m_dir.filePath("remote/" + m.name)}) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("model");
+        }
+    }
+}
+
+ModelInfo MainWindowTest::standIn(const QString& name) const
+{
+    ModelInfo m = ModelCatalog::modelInfo(name);
+    m.url    = QUrl::fromLocalFile(m_dir.filePath("remote/" + m.name)).toString();
+    m.sha256 = QString::fromLatin1(
+        QCryptographicHash::hash("model", QCryptographicHash::Sha256).toHex());
+    m.size   = 5;
+    return m;
+}
+
+void MainWindowTest::init()
+{
+    m_language = std::make_unique<UiLanguage>(qApp);
+    m_source = new FakeSource;
+    m_engine = new FakeEngine;
+    m_sink   = new FakeSink;
+    m_models = new ModelProvisioner(m_dir.path(), [this](const QString& name){
+        return standIn(name);
+    });
+    // A new file per test: QSettings caches an open file per process.
+    m_store  = std::make_unique<QSettings>(
+        m_dir.filePath(QStringLiteral("settings-%1.ini").arg(++m_storeCount)),
+        QSettings::IniFormat);
+}
+
+void MainWindowTest::cleanup()
+{
+    // Dialogs left open by a test (parentless when the window was hidden).
+    for (QWidget* w : QApplication::topLevelWidgets()) {
+        if (w != m_window && (qobject_cast<QMessageBox*>(w) || qobject_cast<QProgressDialog*>(w)))
+            delete w;
+    }
+    delete m_window;
+    m_window = nullptr;
+    delete m_app;
+    m_app = nullptr;
+    delete m_models;
+    delete m_sink;
+    delete m_engine;
+    delete m_source;
+    m_store.reset();
+    m_language.reset();
+}
+
+void MainWindowTest::makeWindow(const AppSettings& settings, const WindowState& state)
+{
+    settings.save(*m_store);
+    state.save(*m_store);
+    m_app    = new AppController(m_source, m_engine, m_sink, m_models, m_store.get());
+    m_window = new MainWindow(m_app, m_language.get());
+}
+
+void MainWindowTest::makeReady()
+{
+    m_app->start();
+    m_engine->finishLoading();
+    QVERIFY(m_app->isReady());
+}
+
+// The status dot, the Dictate button and its tooltip show AppController's
+// state, and the button drives the session.
+void MainWindowTest::toolbarFollowsTheState()
+{
+    makeWindow();
+    QPushButton* dictate = button("dictateButton");
+    QVERIFY(dictate);
+    QVERIFY(!dictate->isEnabled());
+    QCOMPARE(statusText(), StatusDisplay::of(AppController::Status::Starting).text);
+
+    makeReady();
+    QVERIFY(dictate->isEnabled());
+    QVERIFY(!dictate->isChecked());
+    QCOMPARE(dictate->toolTip(), QStringLiteral("Start dictation"));
+    QCOMPARE(statusText(), StatusDisplay::of(AppController::Status::Ready).text);
+
+    dictate->click();
+    QVERIFY(m_app->isDictating());
+    QVERIFY(dictate->isChecked());
+    QCOMPARE(dictate->toolTip(), QStringLiteral("Stop dictation"));
+    QCOMPARE(statusText(), StatusDisplay::of(AppController::Status::Listening).text);
+
+    m_app->setDictating(false);   // from the hotkey or tray: the button follows
+    QVERIFY(!dictate->isChecked());
+}
+
+// The button asked to start, but the microphone did not open: it shows what
+// happened, not what was asked, and the dot shows why.
+void MainWindowTest::failedStartLeavesTheButtonUp()
+{
+    makeWindow();
+    makeReady();
+    m_source->failToOpen = true;
+
+    button("dictateButton")->click();
+    QVERIFY(!m_app->isDictating());
+    QVERIFY(!button("dictateButton")->isChecked());
+    QCOMPARE(statusText(), QStringLiteral("No microphone found."));
+}
+
+void MainWindowTest::appliedSettingsReachTheWindow()
+{
+    makeWindow();
+    m_window->show();
+    QVERIFY(m_window->windowFlags() & Qt::WindowStaysOnTopHint);
+    const QString closeTip = button("exitButton")->toolTip();
+
+    AppSettings s = m_app->settings();
+    s.windowOpacity = 0.5;
+    s.alwaysOnTop   = false;
+    s.xMinimizesApp = !s.xMinimizesApp;
+    m_app->applySettings(s);
+
+    QVERIFY(qAbs(m_window->windowOpacity() - 0.5) < 0.01);   // kept in 8 bits
+    QVERIFY(!(m_window->windowFlags() & Qt::WindowStaysOnTopHint));
+    QVERIFY(m_window->isVisible());   // setWindowFlags() hid it; shown again
+    QVERIFY(button("exitButton")->toolTip() != closeTip);
+}
+
+// Settings opened from the tray while the toolbar is hidden: changing
+// "always on top" recreates the window, which must not show it.
+void MainWindowTest::alwaysOnTopKeepsAHiddenWindowHidden()
+{
+    makeWindow();
+    QVERIFY(!m_window->isVisible());
+
+    AppSettings s = m_app->settings();
+    s.alwaysOnTop = false;
+    m_app->applySettings(s);
+    QVERIFY(!m_window->isVisible());
+}
+
+void MainWindowTest::savedPositionIsRestored()
+{
+    const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
+    WindowState state;
+    state.position = screen.topLeft() + QPoint(50, 60);
+    makeWindow(AppSettings{}, state);
+    QCOMPARE(m_window->pos(), *state.position);
+}
+
+// A position no screen shows any more (a monitor unplugged): the top right of
+// the primary screen instead.
+void MainWindowTest::offScreenPositionFallsBack()
+{
+    WindowState state;
+    state.position = QPoint(-100000, -100000);
+    makeWindow(AppSettings{}, state);
+    const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
+    QCOMPARE(m_window->pos(),
+             QPoint(screen.right() - m_window->width() - 20, screen.top() + 40));
+}
+
+void MainWindowTest::downloadShowsProgressUntilLoading()
+{
+    makeWindow();
+    QVERIFY(dialogs());
+    QVERIFY(!dialogs()->downloadDialog());
+
+    emit m_app->modelDownloadStarted();
+    QProgressDialog* dialog = dialogs()->downloadDialog();
+    QVERIFY(dialog);
+    emit m_app->modelDownloadProgress(50, 200);
+    QCOMPARE(dialog->value(), 25);
+    emit m_app->modelDownloadProgress(50, -1);   // size unknown: busy
+    QCOMPARE(dialog->maximum(), 0);
+
+    emit m_app->modelLoading();
+    QVERIFY(!dialogs()->downloadDialog());
+}
+
+// The dialog closing (QProgressDialog sends canceled() as it closes) is not
+// the user's Cancel: a running download goes on.  The user's Cancel stops it.
+void MainWindowTest::closingTheDownloadDialogIsNotACancel()
+{
+    makeWindow();
+    m_app->downloadModelAgain();   // a real (file://) download, still running
+    QVERIFY(m_models->isDownloading());
+    QVERIFY(dialogs()->downloadDialog());
+
+    emit m_app->modelLoading();
+    QVERIFY(!dialogs()->downloadDialog());
+    QVERIFY(m_models->isDownloading());
+
+    m_app->downloadModelAgain();
+    emit m_app->modelDownloadStarted();   // the dialog again, for this test
+    QSignalSpy failed(m_models, &ModelProvisioner::failed);
+    QPushButton* cancel = dialogs()->downloadDialog()->findChild<QPushButton*>();
+    QVERIFY(cancel);
+    cancel->click();
+    QCOMPARE(failed.count(), 1);
+    QVERIFY(!m_models->isDownloading());
+}
+
+// A model that is not usable closes any download dialog, says why, and
+// Download Again starts a new download (whose dialog then shows).
+void MainWindowTest::unusableModelOffersDownloadAgain()
+{
+    makeWindow();
+    emit m_app->modelDownloadStarted();
+    QVERIFY(dialogs()->downloadDialog());
+
+    emit m_app->modelFailed(QStringLiteral("The file is damaged."));
+    QVERIFY(!dialogs()->downloadDialog());
+    QMessageBox* box = dialogs()->failureMessage();
+    QVERIFY(box);
+    QVERIFY(box->text().contains(QStringLiteral("The file is damaged.")));
+
+    QSignalSpy started(m_models, &ModelProvisioner::downloadStarted);
+    QAbstractButton* again = nullptr;
+    for (QAbstractButton* b : box->buttons()) {
+        if (b->text() == QStringLiteral("Download Again"))
+            again = b;
+    }
+    QVERIFY(again);
+    again->click();
+    QCOMPARE(started.count(), 1);
+    QVERIFY(dialogs()->downloadDialog());
+}
+
+QTEST_MAIN(MainWindowTest)
+#include "tst_mainwindow.moc"

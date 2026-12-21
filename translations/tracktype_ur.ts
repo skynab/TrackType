@@ -49,6 +49,10 @@
     <message><source>Close application</source><translation>ایپلیکیشن بند کریں</translation></message>
     <message><source>Start dictation</source><translation>املا شروع کریں</translation></message>
     <message><source>Stop dictation</source><translation>املا روکیں</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>تقریر شناخت ماڈل ڈاؤن لوڈ ہو رہا ہے…</translation></message>
 </context>
 <context>

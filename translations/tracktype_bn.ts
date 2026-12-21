@@ -49,6 +49,10 @@
     <message><source>Close application</source><translation>অ্যাপ্লিকেশন বন্ধ করুন</translation></message>
     <message><source>Start dictation</source><translation>শ্রুতিলিখন শুরু করুন</translation></message>
     <message><source>Stop dictation</source><translation>শ্রুতিলিখন বন্ধ করুন</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>ভয়েস শনাক্তকরণ মডেল ডাউনলোড হচ্ছে…</translation></message>
 </context>
 <context>

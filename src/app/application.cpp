@@ -8,6 +8,7 @@
 #include <QKeySequence>
 #include <QSettings>
 #include <QTimer>
+#include <QUrl>
 
 Application::Application()
     : m_store(AppSettings::openStore())
@@ -26,6 +27,9 @@ Application::Application()
 {
     connect(&m_hotkey, &GlobalHotkey::pressed,  &m_app, &AppController::hotkeyPressed);
     connect(&m_hotkey, &GlobalHotkey::released, &m_app, &AppController::hotkeyReleased);
+
+    m_cue.setSource(QUrl(QStringLiteral("qrc:/sounds/click-noise.wav")));
+    connect(&m_app, &AppController::cue, &m_cue, &QSoundEffect::play);
 
     m_window = std::make_unique<MainWindow>(&m_app, &m_language);
     connect(&m_system, &SystemIntegration::warning, m_window.get(), &MainWindow::showWarning);

@@ -100,6 +100,12 @@ tracktype_test(CommandsEditor tst_commandseditor.cpp tracktype_ui)
 tracktype_test(SettingsDialog tst_settingsdialog.cpp tracktype_ui)
 target_sources(tst_settingsdialog PRIVATE ../resources.qrc)   # the logo and toggle icons
 
+# The toolbar over a real AppController with fakes: the status dot and the
+# Dictate button follow the state, applied settings reach the window, where
+# it was left, and the model's download and failure dialogs (ModelDialogs).
+tracktype_test(MainWindow tst_mainwindow.cpp tracktype_ui)
+target_sources(tst_mainwindow PRIVATE ../resources.qrc)   # icons and style sheets
+
 # Docking the toolbar to a screen edge: where it is put and dragged, sliding
 # away when the cursor leaves and back when it touches the sliver.
 tracktype_test(EdgeDock tst_edgedock.cpp tracktype_ui)

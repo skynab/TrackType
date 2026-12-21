@@ -49,6 +49,10 @@
     <message><source>Close application</source><translation>Fechar aplicação</translation></message>
     <message><source>Start dictation</source><translation>Iniciar ditado</translation></message>
     <message><source>Stop dictation</source><translation>Parar ditado</translation></message>
+</context>
+<context>
+    <name>ModelDialogs</name>
+    <message><source>TrackType</source><translation>TrackType</translation></message>
     <message><source>Downloading speech recognition model…</source><translation>Baixando modelo de reconhecimento de fala…</translation></message>
 </context>
 <context>

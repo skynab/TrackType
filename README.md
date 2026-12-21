@@ -189,8 +189,10 @@ TrackType/
     │                       macOS CGEvent / X11 XTest, planned by X11Typing)
     ├── platform/         — Global hotkey and start-at-login, one file per OS
     │                       (<name>_win/_mac/_linux); macOS window-behaviour helper
-    └── ui/               — The floating toolbar (MainWindow), Settings dialog and its
-                            voice-commands table, edge dock, preview, UI translations
+    └── ui/               — The floating toolbar (MainWindow) and its tray menu, the
+                            model's download and failure dialogs (ModelDialogs),
+                            Settings dialog and its voice-commands table, edge dock,
+                            preview, UI translations (tracktype_ui, tested offscreen)
 ```
 
 ## License
