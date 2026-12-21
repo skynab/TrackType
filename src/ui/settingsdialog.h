@@ -1,8 +1,10 @@
 #pragma once
 
 #include <QDialog>
+#include <QList>
 
 #include "appsettings.h"
+#include "pcmsource.h"   // AudioInputDevice
 
 QT_BEGIN_NAMESPACE
 class QCheckBox;
@@ -32,10 +34,12 @@ class SettingsDialog : public QDialog
 {
     Q_OBJECT
 public:
-    // `language` is previewed as the user picks one, and back to the language
-    // in use on Cancel; on OK the caller commits settings().language to it.
-    explicit SettingsDialog(const AppSettings& current, UiLanguage* language,
-                            QWidget* parent = nullptr);
+    // `inputDevices` are the microphones to offer (AppController::inputDevices),
+    // after "System default".  `language` is previewed as the user picks one,
+    // and back to the language in use on Cancel; on OK the caller commits
+    // settings().language to it.
+    SettingsDialog(const AppSettings& current, const QList<AudioInputDevice>& inputDevices,
+                   UiLanguage* language, QWidget* parent = nullptr);
 
     // What the user accepted (normalized); the settings it opened with until then.
     AppSettings settings() const { return m_settings; }
@@ -45,9 +49,9 @@ protected:
     void done(int result) override;
 
 private:
-    void buildUi();
+    void buildUi(const QList<AudioInputDevice>& inputDevices);
     QWidget* buildWindowPage();      // the "Window" tab
-    QWidget* buildDictationPage();   // the "Dictation" tab
+    QWidget* buildDictationPage(const QList<AudioInputDevice>& inputDevices);   // "Dictation"
     void loadFrom(const AppSettings& s);
     AppSettings readUi() const;
     void retranslateUi();

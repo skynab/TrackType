@@ -14,7 +14,6 @@
 #include <QSoundEffect>
 #include <QVBoxLayout>
 #include "appcontroller.h"
-#include "audiocapture.h"
 #include "edgedock.h"
 #include "levelmeter.h"
 #include "settingsdialog.h"
@@ -30,11 +29,9 @@
 // ─────────────────────────────────────────────────────────────
 //  MainWindow
 // ─────────────────────────────────────────────────────────────
-MainWindow::MainWindow(AppController* app, AudioCapture* audio, UiLanguage* language,
-                       QWidget* parent)
+MainWindow::MainWindow(AppController* app, UiLanguage* language, QWidget* parent)
     : QWidget(parent)
     , m_app(app)
-    , m_audio(audio)
     , m_language(language)
 {
     applyWindowFlags();
@@ -69,15 +66,13 @@ const AppSettings& MainWindow::settings() const
 
 void MainWindow::connectApp()
 {
-    DictationController* dictation = m_app->dictation();
-
-    connect(m_audio, &AudioCapture::levelChanged, m_levelMeter, &LevelMeter::setLevel);
+    connect(m_app, &AppController::inputLevelChanged, m_levelMeter, &LevelMeter::setLevel);
 
     connect(m_app, &AppController::stateChanged, this, &MainWindow::showState);
     connect(m_app, &AppController::errorOccurred, this, [this](const QString& msg){
         m_tray->showMessage(tr("TrackType"), msg, QSystemTrayIcon::Warning, 4000);
     });
-    connect(dictation, &DictationController::previewChanged, this, [this](const QString& text){
+    connect(m_app, &AppController::previewChanged, this, [this](const QString& text){
         if (text.isEmpty())
             m_preview->hide();
         else
@@ -117,10 +112,8 @@ void MainWindow::connectTray()
     });
     connect(m_tray, &TrayMenu::iconActivated, this, &MainWindow::toggleVisible);
     connect(m_tray, &TrayMenu::dictateRequested, m_app, &AppController::toggleDictating);
-    connect(m_tray, &TrayMenu::pauseRequested,
-            m_app->dictation(), &DictationController::togglePause);
-    connect(m_tray, &TrayMenu::undoRequested,
-            m_app->dictation(), &DictationController::undoLastInjection);
+    connect(m_tray, &TrayMenu::pauseRequested, m_app, &AppController::togglePause);
+    connect(m_tray, &TrayMenu::undoRequested,  m_app, &AppController::undoLastInjection);
     connect(m_tray, &TrayMenu::settingsRequested, this, &MainWindow::onSettingsClicked);
     connect(m_tray, &TrayMenu::quitRequested, qApp, &QApplication::quit);
 }
@@ -154,9 +147,8 @@ void MainWindow::showState()
     m_statusDot->setToolTip(shown.text);
     m_tray->setStatus(shown.text);
 
-    const DictationController* d = m_app->dictation();
-    const bool ready     = d->isReady();
-    const bool dictating = d->isDictating();
+    const bool ready     = m_app->isReady();
+    const bool dictating = m_app->isDictating();
 
     m_dictateBtn->setEnabled(ready);
     // Safe: the button drives dictation through clicked(), which setChecked()
@@ -167,7 +159,7 @@ void MainWindow::showState()
                              : dictating ? tr("Stop dictation")
                                          : tr("Start dictation"));
 
-    m_tray->setDictationState(ready, dictating, d->isPaused(), d->canUndo());
+    m_tray->setDictationState(ready, dictating, m_app->isPaused(), m_app->canUndo());
 }
 
 QString MainWindow::exitButtonToolTip() const
@@ -326,7 +318,7 @@ void MainWindow::showEvent(QShowEvent* ev)
 // ─── Slots ────────────────────────────────────────────────────────────────
 void MainWindow::onSettingsClicked()
 {
-    SettingsDialog dlg(settings(), m_language, this);
+    SettingsDialog dlg(settings(), m_app->inputDevices(), m_language, this);
     if (dlg.exec() == QDialog::Accepted)
         m_app->applySettings(dlg.settings());   // saves; onSettingsApplied() follows
 }

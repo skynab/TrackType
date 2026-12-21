@@ -1,5 +1,6 @@
 #include "appcontroller.h"
 
+#include "dictationcontroller.h"
 #include "modelmanager.h"
 #include "modelprovisioner.h"
 #include "pcmsource.h"
@@ -40,6 +41,9 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
     connect(m_dictation, &DictationController::undoAvailableChanged,
             this, &AppController::notify);
     connect(m_dictation, &DictationController::errorOccurred, this, &AppController::setError);
+    connect(m_dictation, &DictationController::previewChanged,
+            this, &AppController::previewChanged);
+    connect(m_source, &PcmSource::levelChanged, this, &AppController::inputLevelChanged);
 
     pushSettings(nullptr);
 }
@@ -64,6 +68,16 @@ AppController::Status AppController::status() const
     case ModelPhase::Failed:      return Status::NoModel;
     }
     return Status::Starting;
+}
+
+bool AppController::isReady() const     { return m_dictation->isReady(); }
+bool AppController::isDictating() const { return m_dictation->isDictating(); }
+bool AppController::isPaused() const    { return m_dictation->isPaused(); }
+bool AppController::canUndo() const     { return m_dictation->canUndo(); }
+
+QList<AudioInputDevice> AppController::inputDevices() const
+{
+    return m_source->inputDevices();
 }
 
 void AppController::setModelPhase(ModelPhase phase)
@@ -155,6 +169,16 @@ void AppController::setDictating(bool on)
     }
     if (m_settings.audioFeedback)
         emit cue();
+}
+
+void AppController::togglePause()
+{
+    m_dictation->togglePause();   // its status change sends stateChanged()
+}
+
+void AppController::undoLastInjection()
+{
+    m_dictation->undoLastInjection();   // undoAvailableChanged() sends stateChanged()
 }
 
 void AppController::hotkeyPressed()

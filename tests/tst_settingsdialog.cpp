@@ -19,6 +19,15 @@ namespace {
 // No translations: English, the source language.
 std::unique_ptr<QTranslator> noTranslator(const QString&) { return nullptr; }
 
+// The microphones every dialog here offers, whatever the machine has.
+QList<AudioInputDevice> microphones()
+{
+    return {
+        {QStringLiteral("built-in"), QStringLiteral("Built-in Microphone"), true},
+        {QStringLiteral("usb"),      QStringLiteral("USB Headset"),         false},
+    };
+}
+
 // Every preference changed from its default, and still valid (normalized).
 AppSettings everythingChanged()
 {
@@ -29,6 +38,7 @@ AppSettings everythingChanged()
     s.xMinimizesApp    = true;
     s.launchOnStartup  = true;
     s.audioFeedback    = true;
+    s.inputDevice      = QStringLiteral("usb");
     s.sttModel         = QStringLiteral("ggml-base.bin");   // multilingual
     s.sttLanguage      = QStringLiteral("fr");
     s.injectionMode    = InjectionMode::Type;
@@ -95,6 +105,7 @@ private slots:
     void cancelKeepsTheSettings();
     void rulesDisableWhatTheyWouldUndo();
     void startMinimizedIsShown();
+    void microphonesAreListed();
     void everyControlHasText();
 
 private:
@@ -106,7 +117,7 @@ private:
 
 AppSettings SettingsDialogTest::press(const AppSettings& s, QDialogButtonBox::ButtonRole role)
 {
-    SettingsDialog dlg(s, m_language.get());
+    SettingsDialog dlg(s, microphones(), m_language.get());
     button(dlg, role)->click();
     return dlg.settings();
 }
@@ -134,7 +145,7 @@ void SettingsDialogTest::theOtherChoicesRoundTripToo()
 
 void SettingsDialogTest::resetShowsTheDefaults()
 {
-    SettingsDialog dlg(everythingChanged(), m_language.get());
+    SettingsDialog dlg(everythingChanged(), microphones(), m_language.get());
     button(dlg, QDialogButtonBox::ResetRole)->click();
     button(dlg, QDialogButtonBox::AcceptRole)->click();
     compareAll(dlg.settings(), AppSettings{}.normalized());
@@ -143,7 +154,7 @@ void SettingsDialogTest::resetShowsTheDefaults()
 void SettingsDialogTest::cancelKeepsTheSettings()
 {
     const AppSettings s = everythingChanged();
-    SettingsDialog dlg(s, m_language.get());
+    SettingsDialog dlg(s, microphones(), m_language.get());
     dlg.findChild<QCheckBox*>("startMinimized")->setChecked(false);
     button(dlg, QDialogButtonBox::RejectRole)->click();
     QCOMPARE(dlg.result(), int(QDialog::Rejected));
@@ -152,7 +163,7 @@ void SettingsDialogTest::cancelKeepsTheSettings()
 
 void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
 {
-    SettingsDialog dlg(everythingChanged(), m_language.get());
+    SettingsDialog dlg(everythingChanged(), microphones(), m_language.get());
     auto* model    = dlg.findChild<QComboBox*>("sttModel");
     auto* language = dlg.findChild<QComboBox*>("sttLanguage");
     auto* mode     = dlg.findChild<QComboBox*>("injectMode");
@@ -184,18 +195,35 @@ void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
 
 void SettingsDialogTest::startMinimizedIsShown()
 {
-    SettingsDialog dlg(AppSettings{}, m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), m_language.get());
     auto* tabs = dlg.findChild<QTabWidget*>();
     tabs->setCurrentIndex(0);   // Window
     dlg.show();
     QVERIFY(dlg.findChild<QCheckBox*>("startMinimized")->isVisible());
 }
 
+void SettingsDialogTest::microphonesAreListed()
+{
+    AppSettings s;
+    s.inputDevice = QStringLiteral("unplugged");
+    SettingsDialog dlg(s, microphones(), m_language.get());
+    auto* mic = dlg.findChild<QComboBox*>("inputDevice");
+    QVERIFY(mic);
+    QCOMPARE(mic->count(), 3);
+    QCOMPARE(mic->itemText(0), QStringLiteral("System default"));
+    QCOMPARE(mic->itemText(1), QStringLiteral("Built-in Microphone (default)"));
+    QCOMPARE(mic->itemText(2), QStringLiteral("USB Headset"));
+    QCOMPARE(mic->currentIndex(), 0);   // a device that is gone: the system default
+
+    button(dlg, QDialogButtonBox::AcceptRole)->click();
+    QVERIFY(dlg.settings().inputDevice.isEmpty());
+}
+
 // The controls are built without text and retranslateUi() writes it all, so
 // a control it misses shows blank.
 void SettingsDialogTest::everyControlHasText()
 {
-    SettingsDialog dlg(AppSettings{}, m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), m_language.get());
     QVERIFY(!dlg.windowTitle().isEmpty());
 
     for (const QCheckBox* c : dlg.findChildren<QCheckBox*>())

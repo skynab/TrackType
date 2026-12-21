@@ -13,7 +13,6 @@ class QSoundEffect;
 QT_END_NAMESPACE
 
 class AppController;
-class AudioCapture;
 class EdgeDock;
 class LevelMeter;
 class TranscriptPreview;
@@ -26,17 +25,17 @@ class UiLanguage;
 //  The toolbar and its status dot, the tray (TrayMenu), the download dialog
 //  and messages, the Settings dialog, and the window's own settings (opacity,
 //  always on top, edge dock, where it was left).  AppController runs
-//  dictation and keeps the settings; Application builds both.
+//  dictation and keeps the settings, and is all of the app the window talks
+//  to; Application builds both.
 // ─────────────────────────────────────────────────────────────────────────────
 class MainWindow : public QWidget
 {
     Q_OBJECT
 public:
-    // `app`, `audio` (for the level meter) and `language` are borrowed and
-    // must outlive the window.  `language` already shows the UI in the
-    // settings' language; Settings previews others with it.
-    MainWindow(AppController* app, AudioCapture* audio, UiLanguage* language,
-               QWidget* parent = nullptr);
+    // `app` and `language` are borrowed and must outlive the window.
+    // `language` already shows the UI in the settings' language; Settings
+    // previews others with it.
+    MainWindow(AppController* app, UiLanguage* language, QWidget* parent = nullptr);
 
     // Tell the user about a problem outside the dictation session (e.g. the
     // hotkey).  `interrupt`: a message box now, for something they just did;
@@ -91,7 +90,6 @@ private:
     QSoundEffect* m_clickSound = nullptr;
 
     // ── Borrowed from Application ─────────────────────────────
-    AppController* m_app;        // settings + the dictation session
-    AudioCapture*  m_audio;      // the microphone (for the level meter)
+    AppController* m_app;        // settings, the dictation session, the microphone
     UiLanguage*    m_language;   // previewed by the Settings dialog
 };

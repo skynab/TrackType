@@ -1,17 +1,18 @@
 #pragma once
 
+#include <QList>
 #include <QObject>
 #include <QString>
 
 #include "appsettings.h"
-#include "dictationcontroller.h"
+#include "pcmsource.h"   // AudioInputDevice
 
 QT_BEGIN_NAMESPACE
 class QSettings;
 QT_END_NAMESPACE
 
+class DictationController;
 class ModelProvisioner;
-class PcmSource;
 class SttEngine;
 class TextSink;
 
@@ -30,10 +31,11 @@ class TextSink;
 //  and the rules around it: which model to provision and load, what a hotkey
 //  press does, when the start/stop cue sounds.
 //
-//  Everything a window shows of the app is read here: status() and error()
-//  (StatusDisplay turns them into the status dot and its text), the session's
-//  controls through dictation(), and stateChanged() whenever any of it may
-//  have changed.
+//  It is all a window needs: status() and error() (StatusDisplay turns them
+//  into the status dot and its text), the state of the session's controls
+//  (isReady() ... canUndo()), stateChanged() whenever any of it may have
+//  changed, the preview and input-level feeds, the microphones to choose from,
+//  and every control's action.  The session itself stays inside.
 //
 //  No widgets and no user-visible text of its own: MainWindow shows the
 //  state, the download dialog and the messages.  The source, engine, sink, provisioner
@@ -74,9 +76,16 @@ public:
     // status changes; empty when there is none.  Human-readable, as it came.
     QString error() const { return m_error; }
 
-    // The session, for its controls' state (ready, dictating, paused, undo)
-    // and the preview.  stateChanged() covers its changes too.
-    DictationController* dictation() const { return m_dictation; }
+    // The session's controls: a model is loaded (dictating can start), a
+    // session is running, typing is paused, the last text can be undone.
+    // stateChanged() covers their changes too.
+    bool isReady() const;
+    bool isDictating() const;
+    bool isPaused() const;
+    bool canUndo() const;
+
+    // The microphones present now, for the Settings dialog.
+    QList<AudioInputDevice> inputDevices() const;
 
     // Find or download the chosen model, then load it.  Call once the UI can
     // show a download (MainWindow defers it until its window is up).
@@ -97,7 +106,11 @@ public:
 public slots:
     // Start or stop dictating, with the cue (if enabled) when it happens.
     void setDictating(bool on);
-    void toggleDictating() { setDictating(!m_dictation->isDictating()); }
+    void toggleDictating() { setDictating(!isDictating()); }
+    // Stop or resume typing recognized text, keeping the session running.
+    void togglePause();
+    // Delete the last text typed, if it can be.
+    void undoLastInjection();
 
     // The global hotkey: press toggles, or with push-to-talk, press starts
     // and release stops.
@@ -118,12 +131,16 @@ signals:
     void modelLoading();
     // Dictation just started or stopped and the user wants to hear it.
     void cue();
-    // status(), error() or the session's controls (dictation()) may have
-    // changed.  Also sent after a request that did nothing (dictating could not
+    // status(), error() or the session's controls (isReady() ... canUndo())
+    // may have changed.  Also sent after a request that did nothing (dictating could not
     // start), so whatever showed the request shows what happened instead.
     void stateChanged();
     // A problem to show the user; error() holds it until the status changes.
     void errorOccurred(const QString& message);
+    // Text to preview near the toolbar; empty hides the preview.
+    void previewChanged(const QString& text);
+    // The microphone's level in [0, 1], for the level meter.
+    void inputLevelChanged(qreal level);
     // applySettings() saved and applied settings(); `previous` were in use
     // before.  Sent even when nothing changed, so what must match a setting
     // outside the app (launch at login) can be put right.

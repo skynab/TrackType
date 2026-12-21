@@ -1,15 +1,26 @@
 #pragma once
 
 #include <QByteArray>
+#include <QList>
 #include <QObject>
 #include <QString>
 
+// One selectable input (microphone), as the Settings dialog lists it.
+struct AudioInputDevice
+{
+    QString id;                 // stable, persistable identifier (setInputDevice())
+    QString name;               // human-readable description for the dropdown
+    bool    isDefault = false;  // true for the current system default input
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  PcmSource — a stream of pipeline-format PCM (pcmformat.h) that can be
-//  started and stopped: what DictationController needs from the microphone.
+//  started and stopped: what DictationController needs from the microphone,
+//  and what AppController passes on to the window (the input level and the
+//  inputs to choose from).
 //
-//  AudioCapture is the real one.  Tests use a fake that emits buffers and
-//  errors on demand, so the dictation session can be tested without a device.
+//  AudioCapture is the real one.  Tests use a fake that emits buffers, levels
+//  and errors on demand, so the app can be tested without a device.
 // ─────────────────────────────────────────────────────────────────────────────
 class PcmSource : public QObject
 {
@@ -19,6 +30,9 @@ public:
     ~PcmSource() override = default;
 
     virtual bool isCapturing() const = 0;
+
+    // The inputs present now (the system default is flagged).
+    virtual QList<AudioInputDevice> inputDevices() const = 0;
 
     // Capture from the input with this persisted id ("" = the system default).
     // While capturing, capture moves to it at once; otherwise the next start()
@@ -35,6 +49,8 @@ public slots:
 signals:
     // Each buffer of audio in the pipeline format, in order.
     void bufferReady(const QByteArray& pcm);
+    // The input level in [0, 1] (RMS of each buffer), for a live meter.
+    void levelChanged(qreal level);
     // Capture could not run.  `message` is human-readable for the UI.
     void captureError(const QString& message);
 };

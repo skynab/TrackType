@@ -19,8 +19,10 @@ public:
     bool    failToOpen = false;
     int     starts = 0;
     QString device;   // the last setInputDevice()
+    QList<AudioInputDevice> devices;   // what inputDevices() lists
 
     bool isCapturing() const override { return m_capturing; }
+    QList<AudioInputDevice> inputDevices() const override { return devices; }
     void setInputDevice(const QString& id) override { device = id; }
     void start() override
     {

@@ -174,8 +174,9 @@ add_library(tracktype_ui STATIC
     src/ui/uilanguage.cpp            src/ui/uilanguage.h
 )
 target_include_directories(tracktype_ui PUBLIC src/ui)
-# Settings lists the microphones (audio) and draws the logo (Svg).
-target_link_libraries(tracktype_ui PUBLIC tracktype_core tracktype_audio Qt6::Widgets Qt6::Svg)
+# Settings draws the logo (Svg).  The microphones it lists are passed in, so
+# it needs no audio library.
+target_link_libraries(tracktype_ui PUBLIC tracktype_core Qt6::Widgets Qt6::Svg)
 target_link_libraries(tracktype_ui PRIVATE tracktype_version)   # Settings' version line
 
 # The global hotkey and launch at login, one file per OS (<name>_win.cpp,

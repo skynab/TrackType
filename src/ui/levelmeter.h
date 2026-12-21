@@ -17,7 +17,7 @@ public:
     explicit LevelMeter(QWidget* parent = nullptr);
 
 public slots:
-    // Normalised 0..1 amplitude (e.g. RMS) from AudioCapture::levelChanged.
+    // Normalised 0..1 amplitude (e.g. RMS) from AppController::inputLevelChanged.
     void setLevel(qreal level);
 
 private:

@@ -30,7 +30,7 @@ Application::Application()
 
     connect(&m_app, &AppController::settingsApplied, this, &Application::onSettingsApplied);
 
-    m_window = std::make_unique<MainWindow>(&m_app, &m_audio, &m_language);
+    m_window = std::make_unique<MainWindow>(&m_app, &m_language);
 }
 
 Application::~Application() = default;

@@ -1,5 +1,4 @@
 #include "settingsdialog.h"
-#include "audiocapture.h"
 #include "commandseditor.h"
 #include "languages.h"
 #include "modelmanager.h"
@@ -64,6 +63,7 @@ QComboBox* makeCombo(int minimumWidth = 130)
 // ─────────────────────────────────────────────────────────────────────────────
 
 SettingsDialog::SettingsDialog(const AppSettings& current,
+                               const QList<AudioInputDevice>& inputDevices,
                                UiLanguage* language,
                                QWidget* parent)
     : QDialog(parent), m_settings(current), m_language(language)
@@ -71,7 +71,7 @@ SettingsDialog::SettingsDialog(const AppSettings& current,
     setModal(true);
     // The brand header's pieces are styled there too, by object name.
     setStyleSheet(Theme::sheet("dialog-buttons") + Theme::sheet("settings"));
-    buildUi();
+    buildUi(inputDevices);
     retranslateUi();
     loadFrom(current);
 
@@ -235,7 +235,7 @@ QFormLayout* makePageForm(QWidget* page)
 }
 } // namespace
 
-void SettingsDialog::buildUi()
+void SettingsDialog::buildUi(const QList<AudioInputDevice>& inputDevices)
 {
     auto* root = new QVBoxLayout(this);
     root->setSpacing(10);
@@ -257,7 +257,7 @@ void SettingsDialog::buildUi()
     m_commands = new CommandsEditor;
     m_tabs = new QTabWidget;
     m_tabs->addTab(buildWindowPage(),    QString());
-    m_tabs->addTab(buildDictationPage(), QString());
+    m_tabs->addTab(buildDictationPage(inputDevices), QString());
     m_tabs->addTab(m_commands,           QString());
     root->addWidget(m_tabs);
 
@@ -318,17 +318,18 @@ QWidget* SettingsDialog::buildWindowPage()
     return page;
 }
 
-QWidget* SettingsDialog::buildDictationPage()
+QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& inputDevices)
 {
     auto* page = new QWidget;
     auto* form = makePageForm(page);
 
-    // Microphone selection — enumerated from AudioCapture; the first entry is the
-    // system default (empty id) so the app follows OS default-device changes.
+    // Microphone selection — the inputs the caller listed, after the system
+    // default (empty id), so the app can follow OS default-device changes.
     m_lblInputDevice = new QLabel;
     m_cmbInputDevice = makeCombo();
+    m_cmbInputDevice->setObjectName("inputDevice");
     m_cmbInputDevice->addItem(QString(), QString());
-    for (const AudioInputDevice& dev : AudioCapture::availableDevices()) {
+    for (const AudioInputDevice& dev : inputDevices) {
         m_cmbInputDevice->addItem(QString(), dev.id);
         const int i = m_cmbInputDevice->count() - 1;
         m_cmbInputDevice->setItemData(i, dev.name,      kDeviceNameRole);

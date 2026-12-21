@@ -34,6 +34,8 @@ private slots:
     void downloadShowsOverALoadedModel();
     void failedStartIsReportedWithItsError();
     void errorLastsUntilTheStatusChanges();
+    void sessionControlsGoThroughTheController();
+    void microphoneLevelAndListPassThrough();
     void settingsAreLoadedFromTheStore();
     void applySavesAndReportsTheSettings();
     void windowStateIsSavedApart();
@@ -101,7 +103,7 @@ void AppControllerTest::makeReady(const AppSettings& settings)
     makeController(settings);
     m_app->start();
     m_engine->finishLoading();
-    QVERIFY(m_app->dictation()->isReady());
+    QVERIFY(m_app->isReady());
 }
 
 void AppControllerTest::settingsAreNormalizedAndHandedOn()
@@ -133,10 +135,10 @@ void AppControllerTest::startLoadsTheChosenModel()
     QCOMPARE(loading.count(), 1);
     QCOMPARE(download.count(), 0);   // already on disk
     QCOMPARE(m_engine->loadedPath, modelPath(ModelManager::defaultModelName()));
-    QVERIFY(!m_app->dictation()->isReady());
+    QVERIFY(!m_app->isReady());
 
     m_engine->finishLoading();
-    QVERIFY(m_app->dictation()->isReady());
+    QVERIFY(m_app->isReady());
 }
 
 void AppControllerTest::applyHandsOnOnlyWhatChanged()
@@ -151,7 +153,7 @@ void AppControllerTest::applyHandsOnOnlyWhatChanged()
     QCOMPARE(m_source->device, QStringLiteral("untouched"));
     QCOMPARE(m_engine->languages.size(), 1);
     QCOMPARE(m_engine->loads, loads);
-    QVERIFY(m_app->dictation()->isReady());
+    QVERIFY(m_app->isReady());
 
     s.sttLanguage = "de";
     s.inputDevice = "usb-mic";
@@ -167,25 +169,25 @@ void AppControllerTest::newModelIsLoadedAtOnce()
 {
     makeReady();
     m_app->setDictating(true);
-    QVERIFY(m_app->dictation()->isDictating());
+    QVERIFY(m_app->isDictating());
 
     AppSettings s = m_app->settings();
     s.sttModel = "ggml-tiny.en.bin";
     m_app->applySettings(s);
     QCOMPARE(m_engine->loadedPath, modelPath("ggml-tiny.en.bin"));
-    QVERIFY(!m_app->dictation()->isDictating());   // the session ends for the switch
-    QVERIFY(!m_app->dictation()->isReady());
+    QVERIFY(!m_app->isDictating());   // the session ends for the switch
+    QVERIFY(!m_app->isReady());
 }
 
 void AppControllerTest::hotkeyPressToggles()
 {
     makeReady();
     m_app->hotkeyPressed();
-    QVERIFY(m_app->dictation()->isDictating());
+    QVERIFY(m_app->isDictating());
     m_app->hotkeyReleased();   // toggle ignores release
-    QVERIFY(m_app->dictation()->isDictating());
+    QVERIFY(m_app->isDictating());
     m_app->hotkeyPressed();
-    QVERIFY(!m_app->dictation()->isDictating());
+    QVERIFY(!m_app->isDictating());
 }
 
 void AppControllerTest::hotkeyPushToTalkHoldsToDictate()
@@ -194,11 +196,11 @@ void AppControllerTest::hotkeyPushToTalkHoldsToDictate()
     s.hotkeyPushToTalk = true;
     makeReady(s);
     m_app->hotkeyPressed();
-    QVERIFY(m_app->dictation()->isDictating());
+    QVERIFY(m_app->isDictating());
     m_app->hotkeyPressed();    // e.g. key repeat: still dictating
-    QVERIFY(m_app->dictation()->isDictating());
+    QVERIFY(m_app->isDictating());
     m_app->hotkeyReleased();
-    QVERIFY(!m_app->dictation()->isDictating());
+    QVERIFY(!m_app->isDictating());
 }
 
 void AppControllerTest::hotkeyIgnoredUntilReady()
@@ -206,7 +208,7 @@ void AppControllerTest::hotkeyIgnoredUntilReady()
     makeController();
     m_app->start();   // loading, not loaded
     m_app->hotkeyPressed();
-    QVERIFY(!m_app->dictation()->isDictating());
+    QVERIFY(!m_app->isDictating());
     QCOMPARE(m_source->starts, 0);
 }
 
@@ -228,7 +230,7 @@ void AppControllerTest::cueOnlyWhenEnabledAndItHappened()
 
     m_source->failToOpen = true;  // start fails: no cue
     m_app->setDictating(true);
-    QVERIFY(!m_app->dictation()->isDictating());
+    QVERIFY(!m_app->isDictating());
     QCOMPARE(cue.count(), 2);
 }
 
@@ -246,7 +248,7 @@ void AppControllerTest::statusFollowsTheModelThenTheSession()
 
     m_app->setDictating(true);
     QCOMPARE(m_app->status(), Status::Listening);
-    m_app->dictation()->togglePause();
+    m_app->togglePause();
     QCOMPARE(m_app->status(), Status::Paused);
     m_app->setDictating(false);
     QCOMPARE(m_app->status(), Status::Ready);
@@ -300,7 +302,7 @@ void AppControllerTest::failedStartIsReportedWithItsError()
     QSignalSpy errors(m_app, &AppController::errorOccurred);
 
     m_app->setDictating(true);
-    QVERIFY(!m_app->dictation()->isDictating());
+    QVERIFY(!m_app->isDictating());
     QCOMPARE(m_app->status(), AppController::Status::Ready);
     QCOMPARE(m_app->error(), QStringLiteral("No microphone found."));
     QCOMPARE(errors.count(), 1);
@@ -311,16 +313,67 @@ void AppControllerTest::failedStartIsReportedWithItsError()
 void AppControllerTest::errorLastsUntilTheStatusChanges()
 {
     makeReady();
+    m_app->setDictating(true);
+    emit m_engine->finalTranscript(QStringLiteral("hello"));
+    QTRY_COMPARE(m_app->status(), AppController::Status::Listening);   // after Injecting
+    QVERIFY(m_app->canUndo());
+
     emit m_engine->errorOccurred(QStringLiteral("Speech recognition failed."));
     QCOMPARE(m_app->error(), QStringLiteral("Speech recognition failed."));
 
-    emit m_app->dictation()->undoAvailableChanged(false);   // not a status change
+    QSignalSpy changed(m_app, &AppController::stateChanged);
+    m_app->undoLastInjection();                  // stateChanged(), not a status change
+    QCOMPARE(changed.count(), 1);
     QCOMPARE(m_app->error(), QStringLiteral("Speech recognition failed."));
 
+    m_app->setDictating(false);                  // Ready: the status moved on
+    QVERIFY(m_app->error().isEmpty());
     m_app->setDictating(true);
     QVERIFY(m_app->error().isEmpty());
-    m_app->setDictating(false);                  // back to Ready: still gone
-    QVERIFY(m_app->error().isEmpty());
+}
+
+void AppControllerTest::sessionControlsGoThroughTheController()
+{
+    makeReady();
+    QSignalSpy changed(m_app, &AppController::stateChanged);
+    QSignalSpy preview(m_app, &AppController::previewChanged);
+
+    m_app->togglePause();                        // not dictating: nothing to pause
+    QVERIFY(!m_app->isPaused());
+
+    m_app->setDictating(true);
+    emit m_engine->partialTranscript(QStringLiteral("hel"));
+    QVERIFY(!preview.isEmpty());
+    QVERIFY(!preview.last().first().toString().isEmpty());
+
+    m_app->togglePause();
+    QVERIFY(m_app->isPaused());
+    QCOMPARE(m_app->status(), AppController::Status::Paused);
+    QVERIFY(preview.last().first().toString().isEmpty());   // paused: preview hidden
+    m_app->togglePause();
+    QVERIFY(!m_app->isPaused());
+
+    emit m_engine->finalTranscript(QStringLiteral("hello"));
+    QVERIFY(m_app->canUndo());
+    QVERIFY(!m_sink->text.isEmpty());
+    m_app->undoLastInjection();
+    QVERIFY(!m_app->canUndo());
+    QVERIFY(m_sink->text.isEmpty());
+    QVERIFY(changed.count() >= 5);               // each step was announced
+}
+
+void AppControllerTest::microphoneLevelAndListPassThrough()
+{
+    makeController();
+    QSignalSpy level(m_app, &AppController::inputLevelChanged);
+    emit m_source->levelChanged(0.25);
+    QCOMPARE(level.count(), 1);
+    QCOMPARE(level.first().first().toReal(), 0.25);
+
+    m_source->devices = {{QStringLiteral("usb"), QStringLiteral("USB Mic"), true}};
+    const QList<AudioInputDevice> listed = m_app->inputDevices();
+    QCOMPARE(listed.size(), 1);
+    QCOMPARE(listed.first().id, QStringLiteral("usb"));
 }
 
 void AppControllerTest::settingsAreLoadedFromTheStore()

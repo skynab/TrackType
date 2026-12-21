@@ -28,7 +28,7 @@ void AudioCapture::setInputDevice(const QString& id)
     }
 }
 
-QList<AudioInputDevice> AudioCapture::availableDevices()
+QList<AudioInputDevice> AudioCapture::inputDevices() const
 {
     QList<AudioInputDevice> list;
     const QAudioDevice def = QMediaDevices::defaultAudioInput();
