@@ -21,7 +21,7 @@ private slots:
     void init();
     void cleanup();
 
-    void unavailableUntilModelLoaded();
+    void notReadyUntilModelLoaded();
     void startOpensSourceAndEngine();
     void startFailsWhenMicrophoneCannotOpen();
     void microphoneErrorEndsSession();
@@ -86,9 +86,10 @@ QList<Status> DictationControllerTest::statuses() const
     return out;
 }
 
-void DictationControllerTest::unavailableUntilModelLoaded()
+void DictationControllerTest::notReadyUntilModelLoaded()
 {
-    QCOMPARE(m_ctl->status(), Status::Unavailable);
+    QSignalSpy ready(m_ctl, &DictationController::readyChanged);
+    QCOMPARE(m_ctl->status(), Status::Idle);
     QVERIFY(!m_ctl->isReady());
 
     m_ctl->start();
@@ -99,8 +100,10 @@ void DictationControllerTest::unavailableUntilModelLoaded()
     QCOMPARE(m_engine->loadedPath, QStringLiteral("model.bin"));
     m_engine->finishLoading();
     QVERIFY(m_ctl->isReady());
-    QCOMPARE(m_ctl->status(), Status::Ready);
-    QCOMPARE(statuses().last(), Status::Ready);
+    QCOMPARE(ready.count(), 1);
+    QCOMPARE(ready.at(0).at(0).toBool(), true);
+    QCOMPARE(m_ctl->status(), Status::Idle);
+    QVERIFY(statuses().isEmpty());   // not dictating before or after
 }
 
 void DictationControllerTest::startOpensSourceAndEngine()
@@ -119,7 +122,8 @@ void DictationControllerTest::startOpensSourceAndEngine()
     QVERIFY(!m_ctl->isDictating());
     QVERIFY(!m_source->isCapturing());
     QVERIFY(!m_engine->isRunning());
-    QCOMPARE(m_ctl->status(), Status::Ready);
+    QCOMPARE(m_ctl->status(), Status::Idle);
+    QCOMPARE(statuses(), (QList<Status>{Status::Listening, Status::Idle}));
 }
 
 void DictationControllerTest::startFailsWhenMicrophoneCannotOpen()
@@ -133,7 +137,7 @@ void DictationControllerTest::startFailsWhenMicrophoneCannotOpen()
     QVERIFY(!m_engine->isRunning());
     QCOMPARE(errors.count(), 1);
     QCOMPARE(errors.at(0).at(0).toString(), QStringLiteral("No microphone found."));
-    QVERIFY(statuses().isEmpty());   // still Ready; the error is what shows
+    QVERIFY(statuses().isEmpty());   // still Idle; the error is what shows
 }
 
 void DictationControllerTest::microphoneErrorEndsSession()
@@ -148,7 +152,7 @@ void DictationControllerTest::microphoneErrorEndsSession()
 
     QVERIFY(!m_ctl->isDictating());
     QVERIFY(!m_engine->isRunning());
-    QCOMPARE(statuses(), QList<Status>{Status::Ready});
+    QCOMPARE(statuses(), QList<Status>{Status::Idle});
     QCOMPARE(errors.count(), 1);
 }
 
@@ -266,7 +270,7 @@ void DictationControllerTest::finalFlushedAfterStopIsTyped()
     // The engine finalizes the utterance that was open when dictation stopped.
     emit m_engine->finalTranscript(QStringLiteral(" last words"));
     QCOMPARE(m_sink->text, QStringLiteral("Last words"));
-    QVERIFY(statuses().isEmpty());   // stays Ready, not "Injecting"
+    QVERIFY(statuses().isEmpty());   // stays Idle, not "Injecting"
 }
 
 void DictationControllerTest::finalFlushedAfterPausedStopIsNotTyped()
@@ -342,36 +346,47 @@ void DictationControllerTest::loadModelEndsSession()
     makeReady();
     m_ctl->start();
     m_status->clear();
+    QSignalSpy ready(m_ctl, &DictationController::readyChanged);
 
     m_ctl->loadModel(QStringLiteral("other.bin"));
     QVERIFY(!m_ctl->isDictating());
     QVERIFY(!m_ctl->isReady());
     QVERIFY(!m_source->isCapturing());
     QCOMPARE(m_engine->stops, 1);   // flushes the open utterance first
-    QCOMPARE(statuses(), QList<Status>{Status::Unavailable});
+    QCOMPARE(statuses(), QList<Status>{Status::Idle});
+    QCOMPARE(ready.count(), 1);
+    QCOMPARE(ready.at(0).at(0).toBool(), false);
 
     m_ctl->start();   // not until the new model is in
     QVERIFY(!m_ctl->isDictating());
 
     m_engine->finishLoading();
-    QCOMPARE(m_ctl->status(), Status::Ready);
+    QVERIFY(m_ctl->isReady());
+    QCOMPARE(ready.count(), 2);
 }
 
+// A model that fails while dictating with the one before: the session ends,
+// then the failure is reported, so it is what the user is left looking at.
 void DictationControllerTest::modelLoadFailureIsReported()
 {
-    QList<QString> order;   // status changes and errors, in the order emitted
+    makeReady();
+    m_ctl->start();
+    m_status->clear();
+
+    QList<QString> order;   // status, readiness and failure, in the order emitted
     connect(m_ctl, &DictationController::statusChanged, m_ctl,
             [&](Status s){ order << QString::fromLatin1(QMetaEnum::fromType<Status>().valueToKey(int(s))); });
+    connect(m_ctl, &DictationController::readyChanged, m_ctl,
+            [&](bool r){ order << (r ? QStringLiteral("ready") : QStringLiteral("not ready")); });
     connect(m_ctl, &DictationController::modelLoadFailed, m_ctl,
             [&](const QString& msg){ order << msg; });
     QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
 
-    m_ctl->loadModel(QStringLiteral("broken.bin"));
     emit m_engine->modelLoadFailed(QStringLiteral("Failed to load speech model: broken.bin"));
-    QCOMPARE(m_ctl->status(), Status::NoModel);
+    QCOMPARE(m_ctl->status(), Status::Idle);
+    QVERIFY(!m_ctl->isDictating());
     QVERIFY(!m_ctl->isReady());
-    // The error comes last, so it is what the user is left looking at.
-    QCOMPARE(order, (QList<QString>{QStringLiteral("Unavailable"), QStringLiteral("NoModel"),
+    QCOMPARE(order, (QList<QString>{QStringLiteral("Idle"), QStringLiteral("not ready"),
                                    QStringLiteral("Failed to load speech model: broken.bin")}));
     QCOMPARE(errors.count(), 0);   // reported as a model failure only
 
@@ -380,9 +395,9 @@ void DictationControllerTest::modelLoadFailureIsReported()
 
     // Another model can still be loaded afterwards.
     m_ctl->loadModel(QStringLiteral("model.bin"));
-    QCOMPARE(m_ctl->status(), Status::Unavailable);
+    QVERIFY(!m_ctl->isReady());
     m_engine->finishLoading();
-    QCOMPARE(m_ctl->status(), Status::Ready);
+    QVERIFY(m_ctl->isReady());
 }
 
 void DictationControllerTest::engineErrorIsForwarded()
@@ -391,7 +406,7 @@ void DictationControllerTest::engineErrorIsForwarded()
     QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
     emit m_engine->errorOccurred(QStringLiteral("Speech recognition failed."));
     QCOMPARE(errors.count(), 1);
-    QCOMPARE(m_ctl->status(), Status::Ready);   // recognition errors keep the model
+    QVERIFY(m_ctl->isReady());   // recognition errors keep the model
 }
 
 QTEST_GUILESS_MAIN(DictationControllerTest)

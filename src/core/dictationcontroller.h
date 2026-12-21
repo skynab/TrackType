@@ -15,9 +15,11 @@ class TextSink;
 //
 //      PcmSource → SttEngine → TranscriptProcessor → TextSink
 //
-//  It owns the session's state (model ready, dictating, paused) and the
-//  bookkeeping that goes with it: the live partial on screen, which the next
-//  partial or the final replaces, and the last committed text, for undo.
+//  It owns the session's state (dictating, paused, what recognition is doing)
+//  and the bookkeeping that goes with it: the live partial on screen, which
+//  the next partial or the final replaces, and the last committed text, for
+//  undo.  Of the model it knows only whether one is loaded (isReady()): how far
+//  a model download or load has come, and why it failed, is AppController's.
 //
 //  No GUI.  The toolbar, tray and hotkey call start()/stop()/togglePause()/
 //  undoLastInjection() and show status(); tests drive it with fakes.  The
@@ -31,9 +33,7 @@ class DictationController : public QObject
 public:
     // What the session is doing, for the toolbar's status dot and the tray.
     enum class Status {
-        Unavailable,    // no speech model loaded (yet): cannot start
-        NoModel,        // the model failed to load: cannot start until one does
-        Ready,          // model loaded, not dictating
+        Idle,           // not dictating (whether or not a model is loaded)
         Listening,      // dictating, waiting for speech
         Transcribing,   // dictating, an utterance is being recognized
         Injecting,      // dictating, text was just typed (briefly)
@@ -44,11 +44,12 @@ public:
     DictationController(PcmSource* source, SttEngine* engine, TextSink* sink,
                         QObject* parent = nullptr);
 
-    bool   isReady() const     { return m_modelReady; }   // a session can start
+    bool   isReady() const     { return m_modelReady; }   // a model is loaded: a session can start
     bool   isDictating() const { return m_dictating; }
     bool   isPaused() const    { return m_dictating && m_paused; }
     bool   canUndo() const     { return m_lastInjectedLen > 0; }
-    Status status() const      { return m_status; }
+    // Worked out from the above, so it cannot disagree with them.
+    Status status() const;
 
     // Settings.  Live partials are typed only when the sink can retract them
     // reliably (keystroke mode), which the caller decides.
@@ -57,8 +58,8 @@ public:
     void setCommands(const QMap<QString, QString>& cmds) { m_processor.setCommands(cmds); }
 
     // Load (or switch to) the speech model at `path`.  A running session is
-    // stopped first; status() is Unavailable until the engine reports the model
-    // loaded, or NoModel (with modelLoadFailed()) if it could not be.
+    // stopped first; isReady() is false until the engine reports the model
+    // loaded, or stays false (with modelLoadFailed()) if it could not be.
     void loadModel(const QString& path);
 
 public slots:
@@ -75,11 +76,13 @@ public slots:
     void undoLastInjection();
 
 signals:
-    // status() changed (also re-sent when Ready is reasserted).
+    // status() changed.
     void statusChanged(DictationController::Status status);
+    // isReady() changed: a model was loaded, or the one in use is going.
+    void readyChanged(bool ready);
     // A problem to show the user (microphone or recognizer).
     void errorOccurred(const QString& message);
-    // The model could not be loaded; status() is NoModel.  Human-readable.
+    // The model could not be loaded; isReady() is false.  Human-readable.
     void modelLoadFailed(const QString& message);
     // Text to preview near the toolbar; empty hides the preview.
     void previewChanged(const QString& text);
@@ -92,7 +95,10 @@ private:
     void onPartial(const QString& raw);
     void onFinal(const QString& raw);
     void endSession();
-    void setStatus(Status status);
+    void setReady(bool ready);
+    // Run `change`, then send statusChanged() if status() is not what it was.
+    template <typename Change> void changeStatus(Change&& change);
+    void setActivity(Status activity);
     void setLastInjected(int length);
 
     // How long "Injecting" shows before falling back to "Listening".
@@ -107,8 +113,10 @@ private:
     bool   m_dictating      = false;
     bool   m_paused         = false;
     bool   m_injectPartials = false;
+    // What recognition is doing while dictating and not paused: Listening,
+    // Transcribing or Injecting.
+    Status m_activity = Status::Listening;
     // In Backspace presses (Keystrokes::count), not QChars.
     int    m_pendingPartialLen = 0;    // the live partial on screen
     int    m_lastInjectedLen   = 0;    // the last committed final
-    Status m_status = Status::Unavailable;
 };

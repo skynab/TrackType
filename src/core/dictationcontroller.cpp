@@ -16,7 +16,6 @@ DictationController::DictationController(PcmSource* source, SttEngine* engine,
     , m_engine(engine)
     , m_sink(sink)
     , m_modelReady(engine->isModelLoaded())
-    , m_status(m_modelReady ? Status::Ready : Status::Unavailable)
 {
     // The contiguous capture stream goes straight to the recognizer; its VAD
     // splits utterances and decides when to finalize.
@@ -33,6 +32,35 @@ DictationController::DictationController(PcmSource* source, SttEngine* engine,
     });
 }
 
+DictationController::Status DictationController::status() const
+{
+    if (!m_dictating)
+        return Status::Idle;
+    return m_paused ? Status::Paused : m_activity;
+}
+
+template <typename Change>
+void DictationController::changeStatus(Change&& change)
+{
+    const Status before = status();
+    change();
+    if (status() != before)
+        emit statusChanged(status());
+}
+
+void DictationController::setActivity(Status activity)
+{
+    changeStatus([&]{ m_activity = activity; });
+}
+
+void DictationController::setReady(bool ready)
+{
+    if (ready == m_modelReady)
+        return;
+    m_modelReady = ready;
+    emit readyChanged(ready);
+}
+
 void DictationController::loadModel(const QString& path)
 {
     // Stop first: the engine finishes the open utterance with the old model
@@ -40,9 +68,8 @@ void DictationController::loadModel(const QString& path)
     // new model loads.
     if (m_dictating)
         endSession();
-    m_modelReady = false;
+    setReady(false);
     m_engine->loadModel(path);
-    setStatus(Status::Unavailable);
 }
 
 void DictationController::start()
@@ -63,23 +90,23 @@ void DictationController::start()
         m_source->stop();
         return;
     }
-    m_dictating = true;
-    setStatus(Status::Listening);
+    changeStatus([this]{
+        m_dictating = true;
+        m_activity  = Status::Listening;
+    });
 }
 
 void DictationController::stop()
 {
-    if (!m_dictating)
-        return;
-    endSession();
-    setStatus(Status::Ready);
+    if (m_dictating)
+        endSession();
 }
 
 void DictationController::endSession()
 {
     m_engine->stop();
     m_source->stop();
-    m_dictating = false;
+    changeStatus([this]{ m_dictating = false; });
     // m_pendingPartialLen and m_paused are deliberately kept until the next
     // session starts: the engine flushes the utterance that was still open,
     // and that final must retract the live partial it replaces and must not
@@ -91,10 +118,12 @@ void DictationController::togglePause()
 {
     if (!m_dictating)
         return;   // pause only matters during a session
-    m_paused = !m_paused;
+    changeStatus([this]{
+        m_paused   = !m_paused;
+        m_activity = Status::Listening;   // on resuming
+    });
     if (m_paused)
         emit previewChanged(QString());
-    setStatus(m_paused ? Status::Paused : Status::Listening);
 }
 
 void DictationController::undoLastInjection()
@@ -108,9 +137,7 @@ void DictationController::undoLastInjection()
 void DictationController::onModelLoaded()
 {
     qCInfo(lcStt, "model loaded, ready to dictate");
-    m_modelReady = true;
-    if (!m_dictating)
-        setStatus(Status::Ready);
+    setReady(true);
 }
 
 void DictationController::onModelLoadFailed(const QString& message)
@@ -118,8 +145,7 @@ void DictationController::onModelLoadFailed(const QString& message)
     qCWarning(lcStt, "%s", qUtf8Printable(message));
     if (m_dictating)
         endSession();
-    m_modelReady = false;
-    setStatus(Status::NoModel);
+    setReady(false);
     // After the status, so the error is what the user is left looking at.
     emit modelLoadFailed(message);
 }
@@ -127,10 +153,8 @@ void DictationController::onModelLoadFailed(const QString& message)
 void DictationController::onCaptureError(const QString& message)
 {
     qCWarning(lcAudio, "capture error: %s", qUtf8Printable(message));
-    if (m_dictating) {
+    if (m_dictating)
         endSession();
-        setStatus(Status::Ready);
-    }
     // After the status, so the error is what the user is left looking at.
     emit errorOccurred(message);
 }
@@ -146,7 +170,7 @@ void DictationController::onPartial(const QString& raw)
     emit previewChanged(shown);
     if (m_paused)
         return;
-    setStatus(Status::Transcribing);
+    setActivity(Status::Transcribing);
 
     // Typing partials live is opt-in.
     if (!m_injectPartials)
@@ -182,20 +206,14 @@ void DictationController::onFinal(const QString& raw)
     setLastInjected(r.cursorBack == 0 ? Keystrokes::count(r.text) : 0);
 
     // The last utterance of a session arrives just after the user stopped
-    // (the engine flushes it on stop); leave the Ready/error status alone then.
+    // (the engine flushes it on stop); leave the Idle/error status alone then.
     if (m_dictating) {
-        setStatus(Status::Injecting);
+        setActivity(Status::Injecting);
         QTimer::singleShot(kInjectingMs, this, [this]{
-            if (m_dictating && !m_paused && m_status == Status::Injecting)
-                setStatus(Status::Listening);
+            if (m_activity == Status::Injecting)
+                setActivity(Status::Listening);
         });
     }
-}
-
-void DictationController::setStatus(Status status)
-{
-    m_status = status;
-    emit statusChanged(status);
 }
 
 void DictationController::setLastInjected(int length)

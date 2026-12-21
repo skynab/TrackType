@@ -27,9 +27,10 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
     connect(m_models, &ModelProvisioner::progress,
             this, &AppController::modelDownloadProgress);
     connect(m_models, &ModelProvisioner::ready, this, [this](const QString& path){
-        m_modelPhase = ModelPhase::Loading;   // loadModel()'s status change sends it
+        m_modelPhase = ModelPhase::Loading;
         emit modelLoading();
-        m_dictation->loadModel(path);
+        m_dictation->loadModel(path);   // stops a session and unloads the old model first
+        notify();
     });
     connect(m_models, &ModelProvisioner::failed, this, [this](const QString& error){
         setModelPhase(ModelPhase::Failed);
@@ -37,6 +38,7 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
     });
 
     connect(m_dictation, &DictationController::statusChanged, this, &AppController::notify);
+    connect(m_dictation, &DictationController::readyChanged,  this, &AppController::notify);
     connect(m_dictation, &DictationController::undoAvailableChanged,
             this, &AppController::notify);
     connect(m_dictation, &DictationController::errorOccurred, this, [this](const QString& msg){
@@ -57,17 +59,22 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
 
 AppController::Status AppController::status() const
 {
+    // A session in progress shows as itself.
     using D = DictationController::Status;
-    const bool downloading = m_modelPhase == ModelPhase::Downloading;
     switch (m_dictation->status()) {
     case D::Listening:    return Status::Listening;
     case D::Transcribing: return Status::Transcribing;
     case D::Injecting:    return Status::Injecting;
     case D::Paused:       return Status::Paused;
-    case D::Ready:        return downloading ? Status::Downloading : Status::Ready;
-    case D::NoModel:      return downloading ? Status::Downloading : Status::NoModel;
-    case D::Unavailable:  break;   // no model yet: how far it has come
+    case D::Idle:         break;
     }
+    // Then a download, even over a loaded model (which still dictates).
+    if (m_modelPhase == ModelPhase::Downloading)
+        return Status::Downloading;
+    // A loaded model is ready, even if a newer choice failed to arrive.
+    if (m_dictation->isReady())
+        return Status::Ready;
+    // Otherwise how far the chosen model has come.
     switch (m_modelPhase) {
     case ModelPhase::NotStarted:  return Status::Starting;
     case ModelPhase::Downloading: return Status::Downloading;

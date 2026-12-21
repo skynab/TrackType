@@ -154,7 +154,10 @@ signals:
     void settingsApplied(const AppSettings& previous);
 
 private:
-    // How far the chosen model has come; status() combines it with the session's.
+    // How far the chosen model has come: the one place that is tracked.
+    // status() combines it with the session's and with whether a model is
+    // loaded (DictationController::isReady()).  Loading stays once the model
+    // is in: isReady() says so.
     enum class ModelPhase { NotStarted, Downloading, Loading, Failed };
 
     void provisionModel();
