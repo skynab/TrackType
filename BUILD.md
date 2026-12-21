@@ -77,8 +77,8 @@ On Linux, TrackType types through XTest whenever an X display is available. Only
 when there is none does it fall back to `/dev/uinput`, for both typing and the
 clipboard-paste Ctrl+V. Most distributions let only root write to `/dev/uinput`,
 and TrackType does not change that: a rule that opens it to the session user lets
-every program in that session synthesize keystrokes. Without that access, nothing
-is typed.
+every program in that session synthesize keystrokes. Without that access,
+TrackType does not start dictating and says why.
 
 ## Logs
 

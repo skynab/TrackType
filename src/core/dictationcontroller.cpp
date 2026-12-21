@@ -78,6 +78,13 @@ void DictationController::start()
     if (!m_modelReady || m_dictating)
         return;
 
+    // Say so now, not after the user has dictated a paragraph into nothing.
+    const QString problem = m_sink->prepare();
+    if (!problem.isEmpty()) {
+        reportTypingFailure(problem);
+        return;
+    }
+
     // Fresh session: formatting, partial bookkeeping and pause start over.
     // A session still being flushed has its own copy (m_ending).
     m_session.processor.reset();
@@ -136,8 +143,10 @@ void DictationController::undoLastInjection()
 {
     if (m_lastInjectedLen <= 0)
         return;
-    m_sink->sendBackspaces(m_lastInjectedLen);
+    const QString error = m_sink->sendBackspaces(m_lastInjectedLen);
     setLastInjected(0);
+    if (!error.isEmpty())
+        reportTypingFailure(error);
 }
 
 void DictationController::onModelLoaded()
@@ -184,10 +193,13 @@ void DictationController::onPartial(const QString& raw)
     // Typing partials live is opt-in.
     if (!m_injectPartials)
         return;
-    if (m_session.pendingPartialLen > 0)
-        m_sink->sendBackspaces(m_session.pendingPartialLen);
-    m_sink->typeText(shown);
-    m_session.pendingPartialLen = Keystrokes::count(shown);
+    // A failure is not reported here: partials come every second or so, and the
+    // final, which matters, reports its own.
+    if (m_session.pendingPartialLen > 0
+        && !m_sink->sendBackspaces(m_session.pendingPartialLen).isEmpty())
+        return;   // the previous partial is still on screen
+    m_session.pendingPartialLen =
+        m_sink->typeText(shown).isEmpty() ? Keystrokes::count(shown) : 0;
 }
 
 void DictationController::onFinal(const QString& raw)
@@ -201,20 +213,31 @@ void DictationController::onFinal(const QString& raw)
     Session& session = current ? m_session : m_ending.front();
 
     // Retract any live partial before committing the finalized text.
+    QString error;
     if (session.pendingPartialLen > 0) {
-        m_sink->sendBackspaces(session.pendingPartialLen);
+        error = m_sink->sendBackspaces(session.pendingPartialLen);
         session.pendingPartialLen = 0;
     }
 
     // Processed even while paused, so formatting (capitalization, spacing)
     // follows what was said.
     const TranscriptProcessor::Result r = session.processor.processFinal(raw);
-    if (session.paused || r.text.isEmpty())
+    if (error.isEmpty()) {
+        if (session.paused || r.text.isEmpty())
+            return;
+        error = m_sink->typeText(r.text);
+        if (error.isEmpty() && r.cursorBack > 0)
+            error = m_sink->moveCursorLeft(r.cursorBack);
+    }
+    if (!error.isEmpty()) {
+        // What is before the caret is unknown now, so there is nothing that is
+        // safe to undo.
+        setLastInjected(0);
+        if (m_dictating && current)
+            setActivity(Status::Listening);
+        reportTypingFailure(error);
         return;
-
-    m_sink->typeText(r.text);
-    if (r.cursorBack > 0)
-        m_sink->moveCursorLeft(r.cursorBack);
+    }
     // Undo removes the inserted text; skip it for caret-repositioned commands
     // (e.g. brackets) where a plain backspace count would be wrong.
     setLastInjected(r.cursorBack == 0 ? Keystrokes::count(r.text) : 0);
@@ -236,6 +259,14 @@ void DictationController::onStopped()
     // The oldest ended session's last final has come: it is done.
     if (!m_ending.empty())
         m_ending.pop_front();
+}
+
+// Call it after any status change, so the error is what the user is left
+// looking at.
+void DictationController::reportTypingFailure(const QString& message)
+{
+    qCWarning(lcInject, "could not type: %s", qUtf8Printable(message));
+    emit errorOccurred(message);
 }
 
 void DictationController::setLastInjected(int length)

@@ -45,6 +45,12 @@ private slots:
     void loadModelEndsSession();
     void modelLoadFailureIsReported();
     void engineErrorIsForwarded();
+    void startFailsWhenNothingCanBeTyped();
+    void finalThatCannotBeTypedIsReported();
+    void failedFinalAfterStopLeavesTheStatus();
+    void failedPartialIsNotRetracted();
+    void failedRetractionDoesNotTypeTheFinal();
+    void failedUndoIsReported();
 
 private:
     void makeReady();
@@ -499,6 +505,118 @@ void DictationControllerTest::engineErrorIsForwarded()
     emit m_engine->errorOccurred(QStringLiteral("Speech recognition failed."));
     QCOMPARE(errors.count(), 1);
     QVERIFY(m_ctl->isReady());   // recognition errors keep the model
+}
+
+void DictationControllerTest::startFailsWhenNothingCanBeTyped()
+{
+    makeReady();
+    QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
+    m_sink->problem = QStringLiteral("No permission.");
+    m_ctl->start();
+    QVERIFY(!m_ctl->isDictating());
+    QCOMPARE(m_source->starts, 0);   // the microphone is never opened
+    QCOMPARE(errors.count(), 1);
+    QCOMPARE(errors.at(0).at(0).toString(), QStringLiteral("No permission."));
+    QVERIFY(statuses().isEmpty());
+
+    m_sink->problem.clear();   // granted: the next start works
+    m_ctl->start();
+    QVERIFY(m_ctl->isDictating());
+}
+
+void DictationControllerTest::finalThatCannotBeTypedIsReported()
+{
+    makeReady();
+    m_ctl->start();
+    emit m_engine->finalTranscript(QStringLiteral("one"));
+    QTRY_COMPARE(m_ctl->status(), Status::Listening);
+    m_status->clear();
+    QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
+
+    m_sink->refusal = QStringLiteral("Refused.");
+    emit m_engine->partialTranscript(QStringLiteral("two"));
+    // The error comes after the status, or it would be cleared with it.
+    connect(m_ctl, &DictationController::errorOccurred, this, [this]{
+        QCOMPARE(m_ctl->status(), Status::Listening);
+    });
+    emit m_engine->finalTranscript(QStringLiteral("two"));
+    QCOMPARE(statuses(), (QList<Status>{Status::Transcribing, Status::Listening}));   // no Injecting
+    QCOMPARE(errors.count(), 1);
+    QCOMPARE(errors.at(0).at(0).toString(), QStringLiteral("Refused."));
+    QVERIFY(!m_ctl->canUndo());
+    QVERIFY(m_ctl->isDictating());
+
+    m_sink->refusal.clear();   // the session goes on
+    emit m_engine->finalTranscript(QStringLiteral("three"));
+    QCOMPARE(m_ctl->status(), Status::Injecting);
+    QCOMPARE(m_sink->text, QStringLiteral("One three"));
+    QVERIFY(m_ctl->canUndo());
+    QCOMPARE(errors.count(), 1);
+}
+
+void DictationControllerTest::failedFinalAfterStopLeavesTheStatus()
+{
+    makeReady();
+    m_ctl->start();
+    m_ctl->stop();
+    m_status->clear();
+    QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
+    m_sink->refusal = QStringLiteral("Refused.");
+    emit m_engine->finalTranscript(QStringLiteral("late"));
+    QCOMPARE(errors.count(), 1);
+    QVERIFY(statuses().isEmpty());
+    QCOMPARE(m_ctl->status(), Status::Idle);
+}
+
+// A live partial that never reached the window must not be deleted from it:
+// the Backspaces would eat the user's own text.
+void DictationControllerTest::failedPartialIsNotRetracted()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_ctl->start();
+    QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
+    m_sink->text = QStringLiteral("mine");
+
+    m_sink->refusal = QStringLiteral("Refused.");
+    emit m_engine->partialTranscript(QStringLiteral("hel"));
+    QCOMPARE(errors.count(), 0);   // the final reports, not each partial
+    m_sink->refusal.clear();
+    emit m_engine->finalTranscript(QStringLiteral("hello"));
+    QCOMPARE(m_sink->ops, QStringList{QStringLiteral("type:Hello")});
+    QCOMPARE(m_sink->text, QStringLiteral("mineHello"));
+}
+
+void DictationControllerTest::failedRetractionDoesNotTypeTheFinal()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_ctl->start();
+    QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
+
+    emit m_engine->partialTranscript(QStringLiteral("hel"));
+    m_sink->refusal = QStringLiteral("Refused.");
+    emit m_engine->partialTranscript(QStringLiteral("hell"));   // "Hel" stays on screen
+    m_sink->refusal.clear();
+    emit m_engine->partialTranscript(QStringLiteral("hello"));
+    QCOMPARE(m_sink->text, QStringLiteral("Hello"));            // ...and is replaced
+
+    m_sink->refusal = QStringLiteral("Refused.");
+    emit m_engine->finalTranscript(QStringLiteral("hello."));
+    QCOMPARE(m_sink->text, QStringLiteral("Hello"));
+    QCOMPARE(errors.count(), 1);
+}
+
+void DictationControllerTest::failedUndoIsReported()
+{
+    makeReady();
+    m_ctl->start();
+    emit m_engine->finalTranscript(QStringLiteral("one"));
+    QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
+    m_sink->refusal = QStringLiteral("Refused.");
+    m_ctl->undoLastInjection();
+    QCOMPARE(errors.count(), 1);
+    QVERIFY(!m_ctl->canUndo());
 }
 
 QTEST_GUILESS_MAIN(DictationControllerTest)

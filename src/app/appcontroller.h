@@ -72,7 +72,7 @@ public:
     // Otherwise a download shows over a loaded model, which still dictates.
     Status status() const;
 
-    // The last problem reported (microphone, model or recognizer), until the
+    // The last problem reported (microphone, model, recognizer or typing), until the
     // status changes; empty when there is none.  Human-readable, as it came.
     QString error() const { return m_error; }
 
@@ -86,6 +86,10 @@ public:
 
     // The microphones present now, for the Settings dialog.
     QList<AudioInputDevice> inputDevices() const;
+
+    // Why nothing can be typed into other apps at the moment (a permission not
+    // granted, say), for the Settings dialog; empty when it can.  Human-readable.
+    QString typingProblem() const;
 
     // Find or download the chosen model, then load it.  Call once the UI can
     // show a download (MainWindow defers it until its window is up).

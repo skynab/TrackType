@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QCoreApplication>   // Q_DECLARE_TR_FUNCTIONS
 #include <QString>
 #include <memory>
 
@@ -23,14 +24,30 @@ class KeyboardOutput
 public:
     enum class Key { Backspace, LeftArrow };
 
+    // Whether the keys were pressed.  Anything but Ok: take it that none were.
+    enum class Result {
+        Ok,
+        NoPermission,   // macOS: Accessibility permission is not granted
+        NoKeyboard,     // Linux: neither an X display nor /dev/uinput
+        Refused,        // the OS did not take the key events
+    };
+
     virtual ~KeyboardOutput() = default;
 
+    // Whether keys could be pressed now, as far as can be told without pressing
+    // any.
+    virtual Result check() = 0;
+
+    // Have the OS ask the user for the permission check() says is missing,
+    // where it has a way to.  Returns at once: the answer comes later, if ever.
+    virtual void requestPermission() {}
+
     // Type `text` (any Unicode, non-BMP included), independent of the layout.
-    virtual void typeUnicode(const QString& text) = 0;
+    virtual Result typeUnicode(const QString& text) = 0;
     // Press Ctrl+V (Cmd+V on macOS).
-    virtual void pressPaste() = 0;
+    virtual Result pressPaste() = 0;
     // Press and release `key` `count` times (count > 0).
-    virtual void tap(Key key, int count) = 0;
+    virtual Result tap(Key key, int count) = 0;
 
     // This OS's.  Defined in textinjector_<os>, so only the app has it.
     static std::unique_ptr<KeyboardOutput> system();
@@ -52,6 +69,7 @@ public:
 // ─────────────────────────────────────────────────────────────────────────────
 class TextInjector final : public TextSink
 {
+    Q_DECLARE_TR_FUNCTIONS(TextInjector)
 public:
     explicit TextInjector(std::unique_ptr<KeyboardOutput> keyboard);
     ~TextInjector() override;   // gives back the clipboard if a paste just happened
@@ -59,15 +77,21 @@ public:
     void setInjectionMode(InjectionMode mode) override { m_mode = mode; }
     InjectionMode injectionMode() const                { return m_mode; }
 
+    // Each returns an empty string, or why it failed (TextSink).
+    QString typingProblem() override;
+    QString prepare() override;
     // Insert `text` at the caret, the current mode's way.
-    void typeText(const QString& text) override;
+    QString typeText(const QString& text) override;
     // Press Backspace `count` times (retracting live partials, undo).
-    void sendBackspaces(int count) override;
+    QString sendBackspaces(int count) override;
     // Press Left arrow `count` times (the caret inside command output, e.g.
     // between brackets).
-    void moveCursorLeft(int count) override;
+    QString moveCursorLeft(int count) override;
 
 private:
+    // What to tell the user about `result`; empty for Ok.
+    static QString explain(KeyboardOutput::Result result);
+
     InjectionMode m_mode = InjectionMode::Type;
     std::unique_ptr<KeyboardOutput> m_keyboard;
     std::unique_ptr<ClipboardPaste> m_clipboard;   // created at the first paste

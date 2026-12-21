@@ -34,10 +34,40 @@ TextInjector::TextInjector(std::unique_ptr<KeyboardOutput> keyboard)
 
 TextInjector::~TextInjector() = default;
 
-void TextInjector::typeText(const QString& text)
+QString TextInjector::explain(KeyboardOutput::Result result)
+{
+    switch (result) {
+    case KeyboardOutput::Result::Ok:
+        return {};
+    case KeyboardOutput::Result::NoPermission:
+        return tr("TrackType needs Accessibility permission to type into other apps. "
+                  "Allow it in System Settings, under Privacy & Security.");
+    case KeyboardOutput::Result::NoKeyboard:
+        return tr("TrackType cannot type here: there is no X display, and it has "
+                  "no access to /dev/uinput.");
+    case KeyboardOutput::Result::Refused:
+        break;
+    }
+    return tr("The system did not accept the keystrokes, so the text was not typed.");
+}
+
+QString TextInjector::typingProblem()
+{
+    return explain(m_keyboard->check());
+}
+
+QString TextInjector::prepare()
+{
+    const KeyboardOutput::Result result = m_keyboard->check();
+    if (result == KeyboardOutput::Result::NoPermission)
+        m_keyboard->requestPermission();
+    return explain(result);
+}
+
+QString TextInjector::typeText(const QString& text)
 {
     if (text.isEmpty())
-        return;
+        return {};
     const TypingTimer timer(m_mode == InjectionMode::ClipboardPaste ? "characters pasted"
                                                                    : "characters typed",
                             int(text.size()));
@@ -46,25 +76,24 @@ void TextInjector::typeText(const QString& text)
         if (!m_clipboard)
             m_clipboard = std::make_unique<ClipboardPaste>(QGuiApplication::clipboard());
         m_clipboard->setText(text);   // restores the user's clipboard afterwards
-        m_keyboard->pressPaste();
-        return;
+        return explain(m_keyboard->pressPaste());
     }
 
-    m_keyboard->typeUnicode(text);
+    return explain(m_keyboard->typeUnicode(text));
 }
 
-void TextInjector::sendBackspaces(int count)
+QString TextInjector::sendBackspaces(int count)
 {
-    if (count > 0) {
-        const TypingTimer timer("backspaces", count);
-        m_keyboard->tap(KeyboardOutput::Key::Backspace, count);
-    }
+    if (count <= 0)
+        return {};
+    const TypingTimer timer("backspaces", count);
+    return explain(m_keyboard->tap(KeyboardOutput::Key::Backspace, count));
 }
 
-void TextInjector::moveCursorLeft(int count)
+QString TextInjector::moveCursorLeft(int count)
 {
-    if (count > 0) {
-        const TypingTimer timer("left arrows", count);
-        m_keyboard->tap(KeyboardOutput::Key::LeftArrow, count);
-    }
+    if (count <= 0)
+        return {};
+    const TypingTimer timer("left arrows", count);
+    return explain(m_keyboard->tap(KeyboardOutput::Key::LeftArrow, count));
 }

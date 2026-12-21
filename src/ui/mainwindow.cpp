@@ -263,7 +263,8 @@ void MainWindow::showEvent(QShowEvent* ev)
 // ─── Slots ────────────────────────────────────────────────────────────────
 void MainWindow::onSettingsClicked()
 {
-    SettingsDialog dlg(settings(), m_app->inputDevices(), m_language, this);
+    SettingsDialog dlg(settings(), m_app->inputDevices(),
+                       [this]{ return m_app->typingProblem(); }, m_language, this);
     if (dlg.exec() == QDialog::Accepted)
         m_app->applySettings(dlg.settings());   // saves; onSettingsApplied() follows
 }

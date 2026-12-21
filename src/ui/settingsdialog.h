@@ -2,6 +2,7 @@
 
 #include <QDialog>
 #include <QList>
+#include <functional>
 
 #include "appsettings.h"
 #include "pcmsource.h"   // AudioInputDevice
@@ -35,10 +36,14 @@ class SettingsDialog : public QDialog
     Q_OBJECT
 public:
     // `inputDevices` are the microphones to offer (AppController::inputDevices),
-    // after "System default".  `language` is previewed as the user picks one,
+    // after "System default".  `typingProblem` says why nothing can be typed
+    // into other apps, or empty (AppController::typingProblem); it is asked
+    // again whenever the dialog is returned to, as the user may have gone to
+    // the system's settings to fix it.  `language` is previewed as the user picks one,
     // and back to the language in use on Cancel; on OK the caller commits
     // settings().language to it.
     SettingsDialog(const AppSettings& current, const QList<AudioInputDevice>& inputDevices,
+                   std::function<QString()> typingProblem,
                    UiLanguage* language, QWidget* parent = nullptr);
 
     // What the user accepted (normalized); the settings it opened with until then.
@@ -57,8 +62,11 @@ private:
     void retranslateUi();
     // Enable only the controls whose value AppSettings' rules would keep.
     void updateEnabled();
+    // Show why nothing can be typed, and the way to fix it, or neither.
+    void updateTypingProblem();
 
     AppSettings  m_settings;
+    std::function<QString()> m_typingProblem;
     UiLanguage*  m_language;   // borrowed from the caller
 
     QLabel*         m_lblLanguage = nullptr;
@@ -93,6 +101,7 @@ private:
     QLabel*           m_lblHotkey         = nullptr;
     QKeySequenceEdit* m_hotkeyEdit        = nullptr;
     QCheckBox*        m_chkPushToTalk     = nullptr;
+    QLabel*           m_lblTypingProblem  = nullptr;   // hidden while there is none
 #ifdef Q_OS_MACOS
     QLabel*           m_lblPermissions    = nullptr;
     QPushButton*      m_btnAccessibility  = nullptr;

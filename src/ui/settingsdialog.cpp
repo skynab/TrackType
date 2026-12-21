@@ -64,9 +64,11 @@ QComboBox* makeCombo(int minimumWidth = 130)
 
 SettingsDialog::SettingsDialog(const AppSettings& current,
                                const QList<AudioInputDevice>& inputDevices,
+                               std::function<QString()> typingProblem,
                                UiLanguage* language,
                                QWidget* parent)
-    : QDialog(parent), m_settings(current), m_language(language)
+    : QDialog(parent), m_settings(current)
+    , m_typingProblem(std::move(typingProblem)), m_language(language)
 {
     setModal(true);
     // The brand header's pieces are styled there too, by object name.
@@ -108,6 +110,9 @@ void SettingsDialog::changeEvent(QEvent* e)
     QDialog::changeEvent(e);
     if (e->type() == QEvent::LanguageChange)
         retranslateUi();
+    // Back from the system's settings, perhaps with the permission granted.
+    if (e->type() == QEvent::ActivationChange && isActiveWindow() && m_lblTypingProblem)
+        updateTypingProblem();
 }
 
 // Every text the dialog shows, in the current language.  The controls are
@@ -165,6 +170,7 @@ void SettingsDialog::retranslateUi()
     m_lblPermissions->setText(tr("Permissions:"));
     m_btnAccessibility->setText(tr("Open Accessibility Settings…"));
 #endif
+    updateTypingProblem();
 
     m_resetBtn->setText(tr("Reset to Defaults"));
 }
@@ -377,10 +383,18 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     form->addRow(m_lblHotkey,    m_hotkeyEdit);
     form->addRow(m_chkPushToTalk);
 
+    // Why nothing can be typed into other apps, when that is so.
+    m_lblTypingProblem = new QLabel;
+    m_lblTypingProblem->setObjectName("typingProblem");
+    m_lblTypingProblem->setWordWrap(true);
+    form->addRow(m_lblTypingProblem);
+
 #ifdef Q_OS_MACOS
-    // macOS needs Accessibility permission for TrackType to type into other apps.
+    // macOS needs Accessibility permission for TrackType to type into other
+    // apps: the way there, shown with the problem.
     m_lblPermissions   = new QLabel;
     m_btnAccessibility = new QPushButton;
+    m_btnAccessibility->setObjectName("openAccessibility");
     m_btnAccessibility->setProperty("flat", true);
     connect(m_btnAccessibility, &QPushButton::clicked, this, [](){
         QDesktopServices::openUrl(QUrl(
@@ -407,6 +421,17 @@ void SettingsDialog::updateEnabled()
         InjectionMode(m_cmbInjectMode->currentData().toInt())));
     m_chkEdgeHide->setEnabled(AppSettings::edgeHideAvailable(
         EdgeLock(m_cmbEdgeLock->currentData().toInt())));
+}
+
+void SettingsDialog::updateTypingProblem()
+{
+    const QString problem = m_typingProblem ? m_typingProblem() : QString();
+    m_lblTypingProblem->setText(problem);
+    m_lblTypingProblem->setVisible(!problem.isEmpty());
+#ifdef Q_OS_MACOS
+    m_lblPermissions->setVisible(!problem.isEmpty());
+    m_btnAccessibility->setVisible(!problem.isEmpty());
+#endif
 }
 
 void SettingsDialog::loadFrom(const AppSettings& s)

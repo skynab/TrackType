@@ -65,8 +65,9 @@ public:
 
 public slots:
     // Start a session: opens the source and starts recognition.  Does nothing
-    // unless isReady() and not already dictating; if the source cannot open,
-    // errorOccurred() is emitted and the session does not start.
+    // unless isReady() and not already dictating; if the sink cannot type
+    // (what is said would be lost) or the source cannot open, errorOccurred()
+    // is emitted and the session does not start.
     void start();
     // End the session.  The engine still delivers the utterance that was open,
     // and it is typed (unless paused) after stop() returns, by this session's
@@ -74,7 +75,8 @@ public slots:
     void stop();
     // Stop typing recognized text, keeping recognition running.  Dictating only.
     void togglePause();
-    // Delete the last committed text, if it can be.
+    // Delete the last committed text, if it can be.  errorOccurred() if the
+    // sink could not.
     void undoLastInjection();
 
 signals:
@@ -82,7 +84,8 @@ signals:
     void statusChanged(DictationController::Status status);
     // isReady() changed: a model was loaded, or the one in use is going.
     void readyChanged(bool ready);
-    // A problem to show the user (microphone or recognizer).
+    // A problem to show the user (microphone, recognizer, or a final or an
+    // undo that could not be typed; the session goes on after those).
     void errorOccurred(const QString& message);
     // The model could not be loaded; isReady() is false.  Human-readable.
     void modelLoadFailed(const QString& message);
@@ -103,6 +106,7 @@ private:
     template <typename Change> void changeStatus(Change&& change);
     void setActivity(Status activity);
     void setLastInjected(int length);
+    void reportTypingFailure(const QString& message);
 
     // How long "Injecting" shows before falling back to "Listening".
     static constexpr int kInjectingMs = 150;

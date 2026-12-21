@@ -94,6 +94,11 @@ QList<AudioInputDevice> AppController::inputDevices() const
     return m_source->inputDevices();
 }
 
+QString AppController::typingProblem() const
+{
+    return m_sink->typingProblem();
+}
+
 void AppController::setModelPhase(ModelPhase phase)
 {
     m_modelPhase = phase;
@@ -177,7 +182,7 @@ void AppController::setDictating(bool on)
     else
         m_dictation->stop();
     if (m_dictation->isDictating() != on) {
-        notify();   // it did not happen (the microphone failed to open): show that
+        notify();   // it did not happen (no microphone, or nothing can be typed): show that
         return;
     }
     if (m_settings.audioFeedback)

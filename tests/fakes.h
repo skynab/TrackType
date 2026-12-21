@@ -75,24 +75,45 @@ public:
     QStringList   ops;
     QString       text;
     InjectionMode mode = InjectionMode::Type;
+    // Why nothing can be typed; empty: it can.  Each call then does nothing.
+    QString       problem;
+    // The same, but found out only by typing (typingProblem() does not know).
+    QString       refusal;
 
+    QString typingProblem() override { return problem; }
+    QString prepare() override { return problem; }
     void setInjectionMode(InjectionMode m) override { mode = m; }
 
-    void typeText(const QString& t) override
+    QString typeText(const QString& t) override
     {
+        if (!failure().isEmpty())
+            return failure();
         ops << QStringLiteral("type:") + t;
         text += t;
+        return {};
     }
     // Like a real editor, Backspace deletes a whole user-visible character
     // (grapheme cluster), not one UTF-16 code unit.
-    void sendBackspaces(int n) override
+    QString sendBackspaces(int n) override
     {
+        if (!failure().isEmpty())
+            return failure();
         ops << QStringLiteral("bs:%1").arg(n);
         QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
         finder.toEnd();
         for (int i = 0; i < n && finder.position() > 0; ++i)
             finder.toPreviousBoundary();
         text.truncate(qMax<qsizetype>(finder.position(), 0));
+        return {};
     }
-    void moveCursorLeft(int n) override { ops << QStringLiteral("left:%1").arg(n); }
+    QString moveCursorLeft(int n) override
+    {
+        if (!failure().isEmpty())
+            return failure();
+        ops << QStringLiteral("left:%1").arg(n);
+        return {};
+    }
+
+private:
+    QString failure() const { return problem.isEmpty() ? refusal : problem; }
 };

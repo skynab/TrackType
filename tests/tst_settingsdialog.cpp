@@ -28,6 +28,9 @@ QList<AudioInputDevice> microphones()
     };
 }
 
+// Nothing stands in the way of typing into other apps.
+QString canType() { return {}; }
+
 // Every preference changed from its default, and still valid (normalized).
 AppSettings everythingChanged()
 {
@@ -106,6 +109,7 @@ private slots:
     void rulesDisableWhatTheyWouldUndo();
     void startMinimizedIsShown();
     void microphonesAreListed();
+    void typingProblemShowsUntilItIsFixed();
     void everyControlHasText();
 
 private:
@@ -117,7 +121,7 @@ private:
 
 AppSettings SettingsDialogTest::press(const AppSettings& s, QDialogButtonBox::ButtonRole role)
 {
-    SettingsDialog dlg(s, microphones(), m_language.get());
+    SettingsDialog dlg(s, microphones(), &canType, m_language.get());
     button(dlg, role)->click();
     return dlg.settings();
 }
@@ -145,7 +149,7 @@ void SettingsDialogTest::theOtherChoicesRoundTripToo()
 
 void SettingsDialogTest::resetShowsTheDefaults()
 {
-    SettingsDialog dlg(everythingChanged(), microphones(), m_language.get());
+    SettingsDialog dlg(everythingChanged(), microphones(), &canType, m_language.get());
     button(dlg, QDialogButtonBox::ResetRole)->click();
     button(dlg, QDialogButtonBox::AcceptRole)->click();
     compareAll(dlg.settings(), AppSettings{}.normalized());
@@ -154,7 +158,7 @@ void SettingsDialogTest::resetShowsTheDefaults()
 void SettingsDialogTest::cancelKeepsTheSettings()
 {
     const AppSettings s = everythingChanged();
-    SettingsDialog dlg(s, microphones(), m_language.get());
+    SettingsDialog dlg(s, microphones(), &canType, m_language.get());
     dlg.findChild<QCheckBox*>("startMinimized")->setChecked(false);
     button(dlg, QDialogButtonBox::RejectRole)->click();
     QCOMPARE(dlg.result(), int(QDialog::Rejected));
@@ -163,7 +167,7 @@ void SettingsDialogTest::cancelKeepsTheSettings()
 
 void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
 {
-    SettingsDialog dlg(everythingChanged(), microphones(), m_language.get());
+    SettingsDialog dlg(everythingChanged(), microphones(), &canType, m_language.get());
     auto* model    = dlg.findChild<QComboBox*>("sttModel");
     auto* language = dlg.findChild<QComboBox*>("sttLanguage");
     auto* mode     = dlg.findChild<QComboBox*>("injectMode");
@@ -195,7 +199,7 @@ void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
 
 void SettingsDialogTest::startMinimizedIsShown()
 {
-    SettingsDialog dlg(AppSettings{}, microphones(), m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), &canType, m_language.get());
     auto* tabs = dlg.findChild<QTabWidget*>();
     tabs->setCurrentIndex(0);   // Window
     dlg.show();
@@ -206,7 +210,7 @@ void SettingsDialogTest::microphonesAreListed()
 {
     AppSettings s;
     s.inputDevice = QStringLiteral("unplugged");
-    SettingsDialog dlg(s, microphones(), m_language.get());
+    SettingsDialog dlg(s, microphones(), &canType, m_language.get());
     auto* mic = dlg.findChild<QComboBox*>("inputDevice");
     QVERIFY(mic);
     QCOMPARE(mic->count(), 3);
@@ -219,11 +223,40 @@ void SettingsDialogTest::microphonesAreListed()
     QVERIFY(dlg.settings().inputDevice.isEmpty());
 }
 
+void SettingsDialogTest::typingProblemShowsUntilItIsFixed()
+{
+    QString problem = QStringLiteral("No permission.");
+    SettingsDialog dlg(AppSettings{}, microphones(), [&]{ return problem; }, m_language.get());
+    auto* label = dlg.findChild<QLabel*>("typingProblem");
+    QVERIFY(label);
+    QCOMPARE(label->text(), problem);
+    QVERIFY(!label->isHidden());
+#ifdef Q_OS_MACOS
+    auto* open = dlg.findChild<QPushButton*>("openAccessibility");
+    QVERIFY(open && !open->isHidden());
+#endif
+
+    // The user goes to the system's settings, fixes it and comes back.
+    dlg.show();
+    QVERIFY(QTest::qWaitForWindowActive(&dlg));
+    QWidget elsewhere;
+    elsewhere.show();
+    elsewhere.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&elsewhere));
+    problem.clear();
+    QVERIFY(!label->isHidden());   // not asked again yet
+    dlg.activateWindow();
+    QTRY_VERIFY(label->isHidden());
+#ifdef Q_OS_MACOS
+    QVERIFY(open->isHidden());
+#endif
+}
+
 // The controls are built without text and retranslateUi() writes it all, so
 // a control it misses shows blank.
 void SettingsDialogTest::everyControlHasText()
 {
-    SettingsDialog dlg(AppSettings{}, microphones(), m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), &canType, m_language.get());
     QVERIFY(!dlg.windowTitle().isEmpty());
 
     for (const QCheckBox* c : dlg.findChildren<QCheckBox*>())
@@ -231,7 +264,7 @@ void SettingsDialogTest::everyControlHasText()
     for (const QPushButton* b : dlg.findChildren<QPushButton*>())
         QVERIFY2(!b->text().isEmpty() || !b->icon().isNull(), qPrintable(b->objectName()));
     for (const QLabel* l : dlg.findChildren<QLabel*>())
-        QVERIFY2(!l->text().isEmpty() || !l->pixmap().isNull(), qPrintable(l->objectName()));
+        QVERIFY2(l->isHidden() || !l->text().isEmpty() || !l->pixmap().isNull(), qPrintable(l->objectName()));
     for (const QComboBox* c : dlg.findChildren<QComboBox*>())
         for (int i = 0; i < c->count(); ++i)
             QVERIFY2(!c->itemText(i).isEmpty(),

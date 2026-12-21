@@ -37,6 +37,7 @@ QTabBar::tab {
 QTabBar::tab:selected { background: @background; color: @accent; }
 QTabBar::tab:hover    { color: @accent-hover; }
 QLabel  { color: @text-muted; }
+QLabel#typingProblem { color: @accent; }
 QCheckBox { color: @text-muted; spacing: 6px; }
 QCheckBox::indicator {
     width: 25px; height: 11px;

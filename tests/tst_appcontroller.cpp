@@ -38,6 +38,7 @@ private slots:
     void noModelAfterLoadFailure();
     void downloadShowsOverALoadedModel();
     void failedStartIsReportedWithItsError();
+    void typingProblemStopsTheStartAndShows();
     void errorLastsUntilTheStatusChanges();
     void damagedModelFileCanBeDownloadedAgain();
     void loadFailureIsAModelFailure();
@@ -332,6 +333,24 @@ void AppControllerTest::failedStartIsReportedWithItsError()
     QCOMPARE(errors.count(), 1);
     // After the error, so a window that showed "dictating" shows it did not.
     QVERIFY(changed.count() >= 2);
+}
+
+void AppControllerTest::typingProblemStopsTheStartAndShows()
+{
+    AppSettings s;
+    s.audioFeedback = true;
+    makeReady(s);
+    QSignalSpy errors(m_app, &AppController::errorOccurred);
+    QSignalSpy cues(m_app, &AppController::cue);
+    QVERIFY(m_app->typingProblem().isEmpty());
+
+    m_sink->problem = QStringLiteral("No permission.");
+    QCOMPARE(m_app->typingProblem(), QStringLiteral("No permission."));
+    m_app->hotkeyPressed();
+    QVERIFY(!m_app->isDictating());
+    QCOMPARE(m_app->error(), QStringLiteral("No permission."));
+    QCOMPARE(errors.count(), 1);
+    QCOMPARE(cues.count(), 0);
 }
 
 void AppControllerTest::errorLastsUntilTheStatusChanges()

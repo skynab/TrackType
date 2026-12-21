@@ -54,6 +54,9 @@ public:
     X11Keyboard& operator=(const X11Keyboard&) = delete;
     ~X11Keyboard() { if (m_dpy) XCloseDisplay(m_dpy); }
 
+    // Whether there is an X display to type into.
+    bool available() { return display() != nullptr; }
+
     // Type via XTest: with the keys that type each character where the
     // keyboard has them, otherwise through spare keycodes remapped to them
     // (X11Typing plans which).  Returns false if there is no X display, or a
@@ -308,9 +311,10 @@ private:
 class LinuxKeyboard final : public KeyboardOutput
 {
 public:
-    void typeUnicode(const QString& text) override;
-    void pressPaste() override;
-    void tap(Key key, int count) override;
+    Result check() override;
+    Result typeUnicode(const QString& text) override;
+    Result pressPaste() override;
+    Result tap(Key key, int count) override;
 
 private:
     X11Keyboard    m_x11;
@@ -324,37 +328,45 @@ std::unique_ptr<KeyboardOutput> KeyboardOutput::system()
     return std::make_unique<LinuxKeyboard>();
 }
 
-void LinuxKeyboard::typeUnicode(const QString& text)
+KeyboardOutput::Result LinuxKeyboard::check()
+{
+    return m_x11.available() || m_uinput.ready() ? Result::Ok : Result::NoKeyboard;
+}
+
+KeyboardOutput::Result LinuxKeyboard::typeUnicode(const QString& text)
 {
     if (m_x11.type(text))
-        return;   // X11 / XWayland path (full Unicode)
+        return Result::Ok;   // X11 / XWayland path (full Unicode)
 
     // Fallback: uinput can only synthesize the ASCII subset (layout-dependent).
     if (!m_uinput.ready())
-        return;
+        return Result::NoKeyboard;
     for (const QChar qc : text) {
         int code; bool shift;
         if (asciiToKey(qc, code, shift))
             m_uinput.tap(code, shift);
     }
+    return Result::Ok;
 }
 
-void LinuxKeyboard::tap(Key key, int count)
+KeyboardOutput::Result LinuxKeyboard::tap(Key key, int count)
 {
     const bool backspace = (key == Key::Backspace);
     if (m_x11.chord(0, backspace ? XK_BackSpace : XK_Left, count))
-        return;
+        return Result::Ok;
     if (!m_uinput.ready())
-        return;
+        return Result::NoKeyboard;
     for (int i = 0; i < count; ++i)
         m_uinput.tap(backspace ? KEY_BACKSPACE : KEY_LEFT, false);
+    return Result::Ok;
 }
 
-void LinuxKeyboard::pressPaste()
+KeyboardOutput::Result LinuxKeyboard::pressPaste()
 {
     if (m_x11.chord(XK_Control_L, XK_v, 1))
-        return;
+        return Result::Ok;
     if (!m_uinput.ready())
-        return;
+        return Result::NoKeyboard;
     m_uinput.tapWithCtrl(KEY_V);
+    return Result::Ok;
 }
