@@ -119,6 +119,10 @@ void AudioCapture::start()
     }
 
     m_source = new QAudioSource(m_device, m_format, this);
+    // Room for kBufferMs of audio while the UI thread is busy (Qt's default
+    // holds 250 ms, and what does not fit is dropped).  It only sets how much
+    // can wait: audio is still delivered as soon as the device has it.
+    m_source->setBufferSize(m_format.bytesForDuration(qint64(kBufferMs) * 1000));
     m_io = m_source->start();   // pull mode: read from the returned QIODevice
     if (!m_io) {
         qCWarning(lcAudio, "failed to start capture (state %d)",
@@ -128,9 +132,13 @@ void AudioCapture::start()
         return;
     }
     connect(m_io, &QIODevice::readyRead, this, [this]{ onReadyRead(); });
-    qCDebug(lcAudio, "capturing from '%s' (%d Hz, %d ch, sample format %d)",
+    m_reportedFullBuffer = false;
+    qCDebug(lcAudio, "capturing from '%s' (%d Hz, %d ch, sample format %d; "
+            "buffer %lld bytes = %lld ms)",
             qPrintable(m_device.description()), m_format.sampleRate(),
-            m_format.channelCount(), int(m_format.sampleFormat()));
+            m_format.channelCount(), int(m_format.sampleFormat()),
+            qlonglong(m_source->bufferSize()),
+            qlonglong(m_format.durationForBytes(int(m_source->bufferSize())) / 1000));
     emit captureStarted();
 }
 
@@ -165,6 +173,18 @@ void AudioCapture::onReadyRead()
     if (!m_io)
         return;
     const QByteArray pcm = m_io->readAll();
+    // Capture is read here, on the UI thread.  A read that finds the device
+    // buffer full means the thread was busy (typing a long text, say) for as
+    // long as the buffer holds, and the device may have dropped what came
+    // next.  Said once per session: the log is where to look if words go
+    // missing.
+    const qsizetype capacity = m_source ? m_source->bufferSize() : 0;
+    if (capacity > 0 && pcm.size() >= capacity && !m_reportedFullBuffer) {
+        m_reportedFullBuffer = true;
+        qCWarning(lcAudio, "capture buffer was full (%lld ms of audio): the UI thread "
+                  "was busy too long and audio may have been lost",
+                  qlonglong(m_format.durationForBytes(int(capacity)) / 1000));
+    }
     if (!pcm.isEmpty())
         processPcm(pcm);
 }

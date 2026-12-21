@@ -52,6 +52,10 @@ signals:
     // device/format could not be opened) come from PcmSource.
 
 private:
+    // How much audio can wait to be read: how long the UI thread, which reads
+    // it, may be busy (typing a long text, say) before audio is lost.
+    static constexpr int kBufferMs = 2000;
+
     void  teardown();
     void  onReadyRead();
     bool  resolveFormatAndDevice();
@@ -63,4 +67,5 @@ private:
     QAudioDevice  m_device;
     QAudioSource* m_source = nullptr;
     QIODevice*    m_io     = nullptr;   // owned by m_source (pull-mode buffer)
+    bool          m_reportedFullBuffer = false;   // this session's warning given
 };
