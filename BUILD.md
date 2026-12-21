@@ -78,6 +78,31 @@ and TrackType does not change that: a rule that opens it to the session user let
 every program in that session synthesize keystrokes. Without that access, nothing
 is typed.
 
+## Logs
+
+Each part of the app logs under its own category (`src/core/logging.h`):
+
+| Category | On by default from | What |
+|---|---|---|
+| `tracktype.audio` | info | the microphone and the format it delivers |
+| `tracktype.stt` | info | models loading, recognition errors, falling behind |
+| `tracktype.whisper` | warning | whisper.cpp and ggml's own messages |
+| `tracktype.models` | info | model files found, downloaded or refused |
+| `tracktype.hotkey` | info | the global hotkey's registration |
+| `tracktype.inject` | info | typing into other apps (missing permissions, no X display) |
+| `tracktype.ui` | info | style sheets and translations |
+| `tracktype.transcript` | off | what was dictated; private, so only when asked for |
+
+Turn on more with `QT_LOGGING_RULES`, for example:
+
+```bash
+QT_LOGGING_RULES="tracktype.*.debug=true;tracktype.whisper.info=true" ./TrackType.app/Contents/MacOS/TrackType
+```
+
+Started from a terminal, the app logs to it. Otherwise Qt sends the logs to the
+system: Console.app on macOS, a debugger or DebugView on Windows, the journal
+(or stderr) on Linux.
+
 ## Packaging
 
 CI (`.github/workflows/build.yml`) produces per-platform artifacts:

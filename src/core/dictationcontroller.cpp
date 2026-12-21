@@ -5,12 +5,9 @@
 #include "sttengine.h"
 #include "textsink.h"
 
-#include <QLoggingCategory>
-#include <QTimer>
+#include "logging.h"
 
-// What the user dictated is private: it is logged only when asked for, e.g.
-// QT_LOGGING_RULES="tracktype.transcript.info=true".
-Q_LOGGING_CATEGORY(lcTranscript, "tracktype.transcript", QtWarningMsg)
+#include <QTimer>
 
 DictationController::DictationController(PcmSource* source, SttEngine* engine,
                                          TextSink* sink, QObject* parent)
@@ -31,7 +28,7 @@ DictationController::DictationController(PcmSource* source, SttEngine* engine,
     connect(m_engine, &SttEngine::partialTranscript, this, &DictationController::onPartial);
     connect(m_engine, &SttEngine::finalTranscript,   this, &DictationController::onFinal);
     connect(m_engine, &SttEngine::errorOccurred, this, [this](const QString& msg){
-        qWarning("TrackType STT error: %s", qUtf8Printable(msg));
+        qCWarning(lcStt, "recognition error: %s", qUtf8Printable(msg));
         emit errorOccurred(msg);
     });
 }
@@ -110,7 +107,7 @@ void DictationController::undoLastInjection()
 
 void DictationController::onModelLoaded()
 {
-    qInfo("TrackType STT: model loaded — ready to dictate.");
+    qCInfo(lcStt, "model loaded, ready to dictate");
     m_modelReady = true;
     if (!m_dictating)
         setStatus(Status::Ready);
@@ -118,7 +115,7 @@ void DictationController::onModelLoaded()
 
 void DictationController::onModelLoadFailed(const QString& message)
 {
-    qWarning("TrackType STT: %s", qUtf8Printable(message));
+    qCWarning(lcStt, "%s", qUtf8Printable(message));
     if (m_dictating)
         endSession();
     m_modelReady = false;
@@ -129,7 +126,7 @@ void DictationController::onModelLoadFailed(const QString& message)
 
 void DictationController::onCaptureError(const QString& message)
 {
-    qWarning("TrackType audio error: %s", qUtf8Printable(message));
+    qCWarning(lcAudio, "capture error: %s", qUtf8Printable(message));
     if (m_dictating) {
         endSession();
         setStatus(Status::Ready);

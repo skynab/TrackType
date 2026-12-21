@@ -1,5 +1,6 @@
 #include "whisperengine.h"
 
+#include "logging.h"
 #include "pcmformat.h"
 #include "recognitionsession.h"
 #include "whisperdecoder.h"
@@ -54,11 +55,14 @@ public slots:
         m_decoder = WhisperDecoder::load(modelPath);
         m_session.setDecoder(m_decoder.get());
 
-        if (m_decoder)
+        if (m_decoder) {
+            qCInfo(lcStt, "loaded %s (%s)", qUtf8Printable(modelPath),
+                   m_decoder->isMultilingual() ? "multilingual" : "English only");
             emit modelLoaded(generation);
-        else
+        } else {
             emit modelLoadFailed(generation,
                                  tr("Failed to load speech model: %1").arg(modelPath));
+        }
     }
 
     void setLanguage(const QString& lang)                   { m_session.setLanguage(lang); }
@@ -241,8 +245,8 @@ void WhisperSttEngine::feedAudio(const QByteArray& pcm)
         m_droppedBytes.fetch_add(pcm.size());
         if (!m_warnedDropThisSession) {
             m_warnedDropThisSession = true;
-            qWarning("TrackType STT: recognizer is more than %d s behind; dropping "
-                     "audio. Try a smaller/faster speech model.", kMaxBacklogMs / 1000);
+            qCWarning(lcStt, "recognizer is more than %d s behind; dropping "
+                      "audio. Try a smaller/faster speech model.", kMaxBacklogMs / 1000);
         }
         return;
     }

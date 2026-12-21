@@ -1,12 +1,39 @@
 #include "whisperdecoder.h"
 
+#include "logging.h"
 #include "nonspeechfilter.h"
 #include "whisper.h"
 
 #include <QByteArray>
 #include <QThread>
+#include <mutex>
 
 namespace {
+// whisper.cpp and ggml's messages, into tracktype.whisper instead of stderr.
+// They come a piece at a time (GGML_LOG_LEVEL_CONT continues the last one) and
+// end with a newline, so each thread gathers a line before logging it.
+void logFromWhisper(ggml_log_level level, const char* text, void*)
+{
+    thread_local QByteArray line;
+    thread_local ggml_log_level lineLevel = GGML_LOG_LEVEL_INFO;
+    if (level != GGML_LOG_LEVEL_CONT) {
+        line.clear();
+        lineLevel = level;
+    }
+    line += text;
+    if (!line.endsWith('\n'))
+        return;
+    line.chop(1);
+
+    switch (lineLevel) {
+    case GGML_LOG_LEVEL_ERROR: qCCritical(lcWhisper, "%s", line.constData()); break;
+    case GGML_LOG_LEVEL_WARN:  qCWarning(lcWhisper,  "%s", line.constData()); break;
+    case GGML_LOG_LEVEL_DEBUG: qCDebug(lcWhisper,    "%s", line.constData()); break;
+    default:                   qCInfo(lcWhisper,     "%s", line.constData()); break;
+    }
+    line.clear();
+}
+
 // CPU threads for one whisper call: all cores, up to 8 (more stops helping).
 int decodeThreads()
 {
@@ -16,6 +43,9 @@ int decodeThreads()
 
 std::unique_ptr<WhisperDecoder> WhisperDecoder::load(const QString& path)
 {
+    static std::once_flag routed;
+    std::call_once(routed, []{ whisper_log_set(&logFromWhisper, nullptr); });
+
     whisper_context_params cparams = whisper_context_default_params();
     cparams.use_gpu = false;   // CPU-only build
 

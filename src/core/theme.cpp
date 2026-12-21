@@ -1,5 +1,7 @@
 #include "theme.h"
 
+#include "logging.h"
+
 #include <QFile>
 #include <QRegularExpression>
 #include <QtGlobal>
@@ -67,7 +69,7 @@ QString Theme::css(const QString& in)
         if (const char* colour = colourFor(m.capturedView(1))) {
             out += QLatin1String(colour);
         } else {
-            qWarning("Theme: unknown colour token '%s'", qPrintable(m.captured(0)));
+            qCWarning(lcUi, "unknown colour token '%s'", qPrintable(m.captured(0)));
             out += m.capturedView(0);
         }
         done = m.capturedEnd();
@@ -81,7 +83,7 @@ QString Theme::sheet(const char* name)
     const QString path = QStringLiteral(":/styles/%1.qss").arg(QLatin1String(name));
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        qWarning("Theme: no style sheet %s", qPrintable(path));
+        qCWarning(lcUi, "no style sheet %s", qPrintable(path));
         return {};
     }
     return css(QString::fromUtf8(file.readAll()));

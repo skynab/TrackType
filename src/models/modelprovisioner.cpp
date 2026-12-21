@@ -1,5 +1,6 @@
 #include "modelprovisioner.h"
 
+#include "logging.h"
 #include "modeldownloader.h"
 
 #include <QDir>
@@ -36,12 +37,15 @@ void ModelProvisioner::provision(const ModelInfo& model)
     const QFileInfo file(path);
     if (file.exists() && file.size() > 0) {
         if (model.size > 0 && file.size() != model.size) {
+            qCWarning(lcModels, "%s is %lld bytes, the catalog says %lld: not loading it",
+                      qUtf8Printable(path), qlonglong(file.size()), qlonglong(model.size));
             emit failed(tr("The model file %1 is incomplete or damaged "
                            "(%2 bytes; %3 expected).")
                             .arg(QDir::toNativeSeparators(path))
                             .arg(file.size()).arg(model.size));
             return;
         }
+        qCDebug(lcModels, "using %s", qUtf8Printable(path));
         emit ready(path);
         return;
     }
@@ -70,12 +74,18 @@ void ModelProvisioner::startDownload(const ModelInfo& model)
         // Done with it before reporting, so a handler may provision() again.
         m_downloader->deleteLater();
         m_downloader = nullptr;
-        if (ok)
+        if (ok) {
+            qCInfo(lcModels, "downloaded %s", qUtf8Printable(path));
             emit ready(path);
-        else
+        } else {
+            qCWarning(lcModels, "download of %s failed: %s",
+                      qUtf8Printable(path), qUtf8Printable(error));
             emit failed(error);
+        }
     });
 
+    qCInfo(lcModels, "downloading %s from %s", qUtf8Printable(model.name),
+           qUtf8Printable(model.url));
     emit downloadStarted(model.name);
     m_downloader->start(model.url, path, model.sha256);   // creates modelsDir
 }

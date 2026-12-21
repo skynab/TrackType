@@ -4,9 +4,11 @@
 #include "textinjector.h"
 
 #include "keystrokes.h"
+#include "logging.h"
 
 #include <QString>
 
+#import <ApplicationServices/ApplicationServices.h>   // AXIsProcessTrusted
 #import <CoreGraphics/CoreGraphics.h>
 #include <string>
 
@@ -20,6 +22,22 @@ constexpr CGKeyCode kVkLeftArrow = 123;   // kVK_LeftArrow
 // The most UTF-16 units of a key event's Unicode string that receivers take.
 constexpr int kMaxUnitsPerEvent = 20;
 
+// Without Accessibility permission macOS drops the events without a word, so
+// say so (once until it is granted, rather than at every keystroke).
+void warnIfUntrusted()
+{
+    static bool reported = false;
+    if (AXIsProcessTrusted()) {
+        reported = false;
+        return;
+    }
+    if (!reported) {
+        reported = true;
+        qCWarning(lcInject, "no Accessibility permission: macOS drops the keystrokes "
+                  "(System Settings > Privacy & Security > Accessibility)");
+    }
+}
+
 } // namespace
 
 // CoreGraphics needs nothing kept open.
@@ -28,6 +46,7 @@ void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete b
 
 void TextInjector::injectUnicode(const QString& text)
 {
+    warnIfUntrusted();
     // A key event carrying a Unicode string inserts the whole string,
     // independent of the keyboard layout.  But receivers read at most 20 UTF-16
     // units from one event and drop the rest, so longer text goes out as
@@ -52,6 +71,7 @@ void TextInjector::injectUnicode(const QString& text)
 
 void TextInjector::tapKey(Key key, int count)
 {
+    warnIfUntrusted();
     const CGKeyCode code = (key == Key::Backspace) ? kVkBackspace : kVkLeftArrow;
     for (int i = 0; i < count; ++i) {
         CGEventRef down = CGEventCreateKeyboardEvent(nullptr, code, true);
@@ -63,6 +83,7 @@ void TextInjector::tapKey(Key key, int count)
 
 void TextInjector::sendPasteShortcut()
 {
+    warnIfUntrusted();
     CGEventRef down = CGEventCreateKeyboardEvent(nullptr, kVkV, true);
     CGEventRef up   = CGEventCreateKeyboardEvent(nullptr, kVkV, false);
     if (down) {

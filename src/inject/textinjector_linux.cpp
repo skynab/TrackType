@@ -7,6 +7,8 @@
 // (None, Bool, ...) would otherwise clash with Qt.
 #include "textinjector.h"
 
+#include "logging.h"
+
 #include <QList>
 #include <QString>
 
@@ -18,6 +20,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <cerrno>
 #include <cstring>
 
 namespace {
@@ -61,14 +64,21 @@ private:
     Display* display();
 
     Display* m_dpy = nullptr;
+    bool     m_reportedNoDisplay = false;   // logged once, not at every call
+    bool     m_reportedNoSpare   = false;
 };
 
 Display* X11Keyboard::display()
 {
     if (!m_dpy)
         m_dpy = XOpenDisplay(nullptr);
-    if (!m_dpy)
+    if (!m_dpy) {
+        if (!m_reportedNoDisplay) {
+            m_reportedNoDisplay = true;
+            qCInfo(lcInject, "no X display; typing through /dev/uinput (ASCII only)");
+        }
         return nullptr;
+    }
 
     // Every client receives MappingNotify when the keyboard mapping changes,
     // selected or not; type() causes two per character.  Read them so they do
@@ -106,8 +116,13 @@ bool X11Keyboard::type(const QString& text)
     }
     if (map)
         XFree(map);
-    if (spare == 0)
+    if (spare == 0) {
+        if (!m_reportedNoSpare) {
+            m_reportedNoSpare = true;
+            qCWarning(lcInject, "no spare X keycode to type through; trying /dev/uinput");
+        }
         return false;
+    }
 
     const auto ucs4 = text.toUcs4();
     for (uint cp : ucs4) {
@@ -202,8 +217,14 @@ private:
     bool open()
     {
         m_fd = ::open("/dev/uinput", O_WRONLY | O_NONBLOCK);
-        if (m_fd < 0)
+        if (m_fd < 0) {
+            if (!m_reportedOpenFailure) {
+                m_reportedOpenFailure = true;
+                qCWarning(lcInject, "cannot open /dev/uinput (%s): nothing will be "
+                          "typed (see BUILD.md)", std::strerror(errno));
+            }
             return false;
+        }
         ioctl(m_fd, UI_SET_EVBIT, EV_KEY);
         ioctl(m_fd, UI_SET_EVBIT, EV_SYN);
         for (int k = 1; k < 128; ++k)        // enable the whole low keycode range
@@ -216,6 +237,11 @@ private:
         us.id.product = 0x5678;
         std::strncpy(us.name, "TrackType virtual keyboard", sizeof(us.name) - 1);
         if (ioctl(m_fd, UI_DEV_SETUP, &us) < 0 || ioctl(m_fd, UI_DEV_CREATE) < 0) {
+            if (!m_reportedOpenFailure) {
+                m_reportedOpenFailure = true;
+                qCWarning(lcInject, "cannot create the uinput keyboard (%s): nothing "
+                          "will be typed", std::strerror(errno));
+            }
             ::close(m_fd);
             m_fd = -1;
             return false;
@@ -240,7 +266,8 @@ private:
     }
     void syn() { writeEvent(EV_SYN, SYN_REPORT, 0); }
 
-    int m_fd = -1;
+    int  m_fd = -1;
+    bool m_reportedOpenFailure = false;   // logged once: open() is retried at each call
 };
 
 } // namespace

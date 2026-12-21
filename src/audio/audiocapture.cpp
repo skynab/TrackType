@@ -1,5 +1,7 @@
 #include "audiocapture.h"
 
+#include "logging.h"
+
 #include <QAudioSource>
 #include <QDebug>
 #include <QIODevice>
@@ -72,7 +74,7 @@ bool AudioCapture::resolveFormatAndDevice()
     // misreads e.g. 48 kHz stereo float as 16 kHz mono 16-bit.
     if (!m_device.isNull() && !m_device.isFormatSupported(m_format)) {
         const QAudioFormat pref = m_device.preferredFormat();
-        qWarning("AudioCapture: '%s' does not support 16 kHz mono Int16; "
+        qCInfo(lcAudio, "'%s' does not support 16 kHz mono Int16; "
                  "capturing its preferred format (%d Hz, %d ch, sample format %d) "
                  "and converting.",
                  qPrintable(m_device.description()),
@@ -87,12 +89,12 @@ bool AudioCapture::resolveFormatAndDevice()
     case QAudioFormat::Int32: sf = PcmConverter::SampleFormat::Int32; break;
     case QAudioFormat::Float: sf = PcmConverter::SampleFormat::Float; break;
     default:
-        qWarning("AudioCapture: unsupported sample format %d.",
+        qCWarning(lcAudio, "unsupported sample format %d",
                  int(m_format.sampleFormat()));
         return false;
     }
     if (m_format.sampleRate() <= 0 || m_format.channelCount() <= 0) {
-        qWarning("AudioCapture: device reported an invalid format (%d Hz, %d ch).",
+        qCWarning(lcAudio, "device reported an invalid format (%d Hz, %d ch)",
                  m_format.sampleRate(), m_format.channelCount());
         return false;
     }
@@ -107,7 +109,7 @@ void AudioCapture::start()
 
     const bool convertible = resolveFormatAndDevice();
     if (m_device.isNull()) {
-        qWarning("AudioCapture: no audio input device available.");
+        qCWarning(lcAudio, "no audio input device available");
         emit captureError(tr("No microphone found."));
         return;
     }
@@ -119,13 +121,16 @@ void AudioCapture::start()
     m_source = new QAudioSource(m_device, m_format, this);
     m_io = m_source->start();   // pull mode: read from the returned QIODevice
     if (!m_io) {
-        qWarning("AudioCapture: failed to start capture (state %d).",
+        qCWarning(lcAudio, "failed to start capture (state %d)",
                  int(m_source->state()));
         teardown();
         emit captureError(tr("Could not open the selected microphone."));
         return;
     }
     connect(m_io, &QIODevice::readyRead, this, [this]{ onReadyRead(); });
+    qCDebug(lcAudio, "capturing from '%s' (%d Hz, %d ch, sample format %d)",
+            qPrintable(m_device.description()), m_format.sampleRate(),
+            m_format.channelCount(), int(m_format.sampleFormat()));
     emit captureStarted();
 }
 

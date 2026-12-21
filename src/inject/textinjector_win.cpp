@@ -1,6 +1,8 @@
 // TextInjector's primitives on Windows: SendInput (KEYEVENTF_UNICODE for text).
 #include "textinjector.h"
 
+#include "logging.h"
+
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <vector>
@@ -8,6 +10,19 @@
 // SendInput needs nothing kept open.
 struct TextInjector::Backend {};
 void TextInjector::BackendDeleter::operator()(Backend* backend) const { delete backend; }
+
+namespace {
+// SendInput, saying when it inserted fewer events than asked.  (Typing into a
+// window of an app running as administrator is blocked without any sign,
+// neither here nor in GetLastError().)
+void sendInput(INPUT* events, UINT count)
+{
+    const UINT sent = SendInput(count, events, sizeof(INPUT));
+    if (sent != count)
+        qCWarning(lcInject, "SendInput inserted %u of %u key events (error %lu)",
+                  sent, count, GetLastError());
+}
+} // namespace
 
 void TextInjector::injectUnicode(const QString& text)
 {
@@ -30,7 +45,7 @@ void TextInjector::injectUnicode(const QString& text)
         up.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
         events.push_back(up);
     }
-    SendInput(UINT(events.size()), events.data(), sizeof(INPUT));
+    sendInput(events.data(), UINT(events.size()));
 }
 
 void TextInjector::tapKey(Key key, int count)
@@ -48,7 +63,7 @@ void TextInjector::tapKey(Key key, int count)
         up.ki.dwFlags = KEYEVENTF_KEYUP;
         events.push_back(up);
     }
-    SendInput(UINT(events.size()), events.data(), sizeof(INPUT));
+    sendInput(events.data(), UINT(events.size()));
 }
 
 void TextInjector::sendPasteShortcut()
@@ -58,5 +73,5 @@ void TextInjector::sendPasteShortcut()
     in[1].type = INPUT_KEYBOARD; in[1].ki.wVk = 'V';
     in[2].type = INPUT_KEYBOARD; in[2].ki.wVk = 'V';        in[2].ki.dwFlags = KEYEVENTF_KEYUP;
     in[3].type = INPUT_KEYBOARD; in[3].ki.wVk = VK_CONTROL; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(4, in, sizeof(INPUT));
+    sendInput(in, 4);
 }

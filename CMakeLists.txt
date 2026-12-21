@@ -103,6 +103,7 @@ add_library(tracktype_core STATIC
     src/core/keystrokes.cpp          src/core/keystrokes.h
     src/core/languagepolicy.cpp      src/core/languagepolicy.h
     src/core/languages.cpp           src/core/languages.h
+    src/core/logging.cpp             src/core/logging.h
     src/core/modelmanager.cpp        src/core/modelmanager.h
     src/core/nonspeechfilter.cpp     src/core/nonspeechfilter.h
     src/core/pcmconverter.cpp        src/core/pcmconverter.h

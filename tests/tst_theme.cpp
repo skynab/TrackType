@@ -40,7 +40,7 @@ void ThemeTest::leavesOtherTextAlone()
 
 void ThemeTest::unknownTokenIsKept()
 {
-    QTest::ignoreMessage(QtWarningMsg, "Theme: unknown colour token '@nope'");
+    QTest::ignoreMessage(QtWarningMsg, "unknown colour token '@nope'");
     QCOMPARE(Theme::css("color: @nope;"), QStringLiteral("color: @nope;"));
 }
 
@@ -65,7 +65,7 @@ void ThemeTest::everySheetLoadsWithKnownTokens()
 
 void ThemeTest::missingSheetIsEmpty()
 {
-    QTest::ignoreMessage(QtWarningMsg, "Theme: no style sheet :/styles/nope.qss");
+    QTest::ignoreMessage(QtWarningMsg, "no style sheet :/styles/nope.qss");
     QVERIFY(Theme::sheet("nope").isEmpty());
 }
 

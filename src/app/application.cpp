@@ -1,6 +1,7 @@
 #include "application.h"
 
 #include "launchonstartup.h"
+#include "logging.h"
 #include "mainwindow.h"
 #include "modelmanager.h"
 
@@ -53,12 +54,18 @@ void Application::start()
 void Application::registerHotkey(Report report)
 {
     const QKeySequence seq(m_app.settings().hotkey);
-    if (m_hotkey.setShortcut(seq))
+    if (m_hotkey.setShortcut(seq)) {
+        qCDebug(lcHotkey, "registered '%s'", qUtf8Printable(seq.toString()));
         return;
+    }
 
     // Only the first chord is registered (and named).
     const QString key = QKeySequence(seq[0]).toString(QKeySequence::NativeText);
-    const QString why = GlobalHotkey::supportsKey(seq)
+    const bool supported = GlobalHotkey::supportsKey(seq);
+    qCWarning(lcHotkey, "could not register '%s': %s", qUtf8Printable(seq.toString()),
+              supported ? "the OS refused it (in use, or no X display)"
+                        : "no native key for it on this platform");
+    const QString why = supported
         ? tr("Another application may already be using it.")
         : tr("That key cannot be used as a global hotkey here.");
     m_window->showWarning(

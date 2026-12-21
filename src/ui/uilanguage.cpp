@@ -1,6 +1,7 @@
 #include "uilanguage.h"
 
 #include "languages.h"
+#include "logging.h"
 
 #include <QCoreApplication>
 #include <QStandardPaths>
@@ -53,7 +54,8 @@ void UiLanguage::show(const QString& lang)
     m_translator = m_loader(lang);
     if (m_translator)
         m_app->installTranslator(m_translator.get());
-    // No translation for `lang`: English is shown.
+    else
+        qCWarning(lcUi, "no translation for '%s'; showing English", qUtf8Printable(lang));
 }
 
 std::unique_ptr<QTranslator> UiLanguage::loadTranslator(const QString& lang)
