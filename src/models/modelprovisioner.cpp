@@ -2,11 +2,15 @@
 
 #include "modeldownloader.h"
 
+#include <QDir>
 #include <QFileInfo>
+#include <utility>
 
-ModelProvisioner::ModelProvisioner(const QString& modelsDir, QObject* parent)
+ModelProvisioner::ModelProvisioner(const QString& modelsDir, Catalog catalog,
+                                   QObject* parent)
     : QObject(parent)
     , m_modelsDir(modelsDir)
+    , m_catalog(std::move(catalog))
 {
 }
 
@@ -31,10 +35,33 @@ void ModelProvisioner::provision(const ModelInfo& model)
     const QString path = modelPath(model.name);
     const QFileInfo file(path);
     if (file.exists() && file.size() > 0) {
+        if (model.size > 0 && file.size() != model.size) {
+            emit failed(tr("The model file %1 is incomplete or damaged "
+                           "(%2 bytes; %3 expected).")
+                            .arg(QDir::toNativeSeparators(path))
+                            .arg(file.size()).arg(model.size));
+            return;
+        }
         emit ready(path);
         return;
     }
 
+    startDownload(model);
+}
+
+void ModelProvisioner::download(const ModelInfo& model)
+{
+    if (m_downloader) {
+        if (m_downloading.name == model.name)
+            return;   // already on its way
+        dropDownload();
+    }
+    startDownload(model);
+}
+
+void ModelProvisioner::startDownload(const ModelInfo& model)
+{
+    const QString path = modelPath(model.name);
     m_downloading = model;
     m_downloader  = new ModelDownloader(this);
     connect(m_downloader, &ModelDownloader::progress, this, &ModelProvisioner::progress);

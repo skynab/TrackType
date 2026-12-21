@@ -1,7 +1,6 @@
 #include "appcontroller.h"
 
 #include "dictationcontroller.h"
-#include "modelmanager.h"
 #include "modelprovisioner.h"
 #include "pcmsource.h"
 #include "sttengine.h"
@@ -34,13 +33,21 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
     });
     connect(m_models, &ModelProvisioner::failed, this, [this](const QString& error){
         setModelPhase(ModelPhase::Failed);
-        emit modelDownloadFailed(error);
+        emit modelFailed(error);
     });
 
     connect(m_dictation, &DictationController::statusChanged, this, &AppController::notify);
     connect(m_dictation, &DictationController::undoAvailableChanged,
             this, &AppController::notify);
-    connect(m_dictation, &DictationController::errorOccurred, this, &AppController::setError);
+    connect(m_dictation, &DictationController::errorOccurred, this, [this](const QString& msg){
+        setError(msg);
+        emit errorOccurred(msg);
+    });
+    connect(m_dictation, &DictationController::modelLoadFailed, this, [this](const QString& msg){
+        m_modelPhase = ModelPhase::Failed;
+        setError(msg);   // the status dot shows why there is no model
+        emit modelFailed(msg);
+    });
     connect(m_dictation, &DictationController::previewChanged,
             this, &AppController::previewChanged);
     connect(m_source, &PcmSource::levelChanged, this, &AppController::inputLevelChanged);
@@ -91,7 +98,6 @@ void AppController::setError(const QString& message)
     m_error       = message;
     m_errorStatus = status();
     notify();
-    emit errorOccurred(message);
 }
 
 void AppController::notify()
@@ -110,7 +116,7 @@ void AppController::start()
 // request is answered).
 void AppController::provisionModel()
 {
-    m_models->provision(ModelManager::modelInfo(m_settings.sttModel));
+    m_models->provision(m_settings.sttModel);
 }
 
 void AppController::applySettings(const AppSettings& settings)
@@ -202,4 +208,9 @@ void AppController::hotkeyReleased()
 void AppController::cancelModelDownload()
 {
     m_models->cancel();
+}
+
+void AppController::downloadModelAgain()
+{
+    m_models->download(m_settings.sttModel);
 }

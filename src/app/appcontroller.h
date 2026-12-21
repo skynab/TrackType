@@ -117,16 +117,22 @@ public slots:
     void hotkeyPressed();
     void hotkeyReleased();
 
-    // Stop the model download; modelDownloadFailed() reports it.
+    // Stop the model download; modelFailed() reports it.
     void cancelModelDownload();
+    // Download the chosen model again, even if its file is there (after
+    // modelFailed(): a damaged file, one that would not load, or a failed
+    // download).  The file is replaced only by a verified download.
+    void downloadModelAgain();
 
 signals:
     // A model download began (the file was not on disk); progress follows.
     void modelDownloadStarted();
     // `total` is -1 when the server does not say how large the file is.
     void modelDownloadProgress(qint64 received, qint64 total);
-    // The download failed or was canceled; `error` is human-readable.
-    void modelDownloadFailed(const QString& error);
+    // The chosen model is not usable: its download failed or was canceled,
+    // the file on disk is damaged, or the recognizer could not load it.
+    // `error` is human-readable; downloadModelAgain() is the way out.
+    void modelFailed(const QString& error);
     // The model file is in place and the engine is loading it.
     void modelLoading();
     // Dictation just started or stopped and the user wants to hear it.
@@ -136,6 +142,7 @@ signals:
     // start), so whatever showed the request shows what happened instead.
     void stateChanged();
     // A problem to show the user; error() holds it until the status changes.
+    // (A model that is not usable is reported through modelFailed() instead.)
     void errorOccurred(const QString& message);
     // Text to preview near the toolbar; empty hides the preview.
     void previewChanged(const QString& text);
@@ -152,6 +159,7 @@ private:
 
     void provisionModel();
     void setModelPhase(ModelPhase phase);
+    // Hold `message` in error() until the status changes.
     void setError(const QString& message);
     // The one place stateChanged() is sent from; drops an error the status has
     // moved on from.

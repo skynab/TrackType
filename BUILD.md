@@ -56,8 +56,12 @@ ctest --test-dir build-tests --output-on-failure
 On first run the app downloads `ggml-base.en.bin` into the per-user data
 directory (`QStandardPaths::AppLocalDataLocation/models/`) with a progress
 dialog and SHA-256 verification; if offline it reports the failure and continues.
-You can also drop a `ggml-*.bin` there by hand, or pick a different model in
-**Settings → Speech model**.
+You can also put one of the catalog's model files there by hand (an offline
+install, say), or pick a different model in **Settings → Speech model**.  A file
+whose size differs from the catalog's is not loaded (a truncated copy can load
+and decode garbage); the app says so and offers **Download Again**, which
+replaces it once a new copy is verified.  The same offer follows a failed
+download and a model the recognizer cannot load.
 
 ## Microphone & input permissions
 

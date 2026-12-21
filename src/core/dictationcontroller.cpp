@@ -124,7 +124,7 @@ void DictationController::onModelLoadFailed(const QString& message)
     m_modelReady = false;
     setStatus(Status::NoModel);
     // After the status, so the error is what the user is left looking at.
-    emit errorOccurred(message);
+    emit modelLoadFailed(message);
 }
 
 void DictationController::onCaptureError(const QString& message)

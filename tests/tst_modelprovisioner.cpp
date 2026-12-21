@@ -19,6 +19,9 @@ private slots:
     void cleanup();
 
     void presentModelIsReadyAtOnce();
+    void wrongSizedFileIsReportedAndKept();
+    void downloadReplacesThePresentFile();
+    void namesAreLookedUpInTheCatalog();
     void missingModelIsDownloaded();
     void checksumMismatchFails();
     void cancelReportsFailure();
@@ -97,6 +100,61 @@ void ModelProvisionerTest::presentModelIsReadyAtOnce()
     QCOMPARE(m_ready->at(0).at(0).toString(), m_prov->modelPath(QStringLiteral("a.bin")));
     QCOMPARE(m_starts->count(), 0);
     QVERIFY(!m_prov->isDownloading());
+}
+
+// A file of another size than the catalog's (a truncated copy, say) is not
+// loaded; nor is it deleted or replaced unasked, since the user may have put
+// it there.
+void ModelProvisionerTest::wrongSizedFileIsReportedAndKept()
+{
+    QDir().mkpath(modelsDir());
+    QFile f(m_prov->modelPath(QStringLiteral("a.bin")));
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("mod");
+    f.close();
+
+    m_prov->provision(source(QStringLiteral("a.bin"), "model a"));
+    QCOMPARE(m_failed->count(), 1);    // before provision() returned
+    QVERIFY(m_failed->at(0).at(0).toString().contains(QStringLiteral("a.bin")));
+    QCOMPARE(m_ready->count(), 0);
+    QCOMPARE(m_starts->count(), 0);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    QCOMPARE(f.readAll(), QByteArray("mod"));
+}
+
+void ModelProvisionerTest::downloadReplacesThePresentFile()
+{
+    QDir().mkpath(modelsDir());
+    QFile f(m_prov->modelPath(QStringLiteral("a.bin")));
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("model x");                // the right size, but it would not load
+    f.close();
+
+    const ModelInfo a = source(QStringLiteral("a.bin"), "model a");
+    m_prov->download(a);
+    m_prov->download(a);               // asked twice: one download
+    QCOMPARE(m_starts->count(), 1);
+    QTRY_COMPARE(m_ready->count(), 1);
+    QCOMPARE(m_failed->count(), 0);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    QCOMPARE(f.readAll(), QByteArray("model a"));
+    QCOMPARE(modelFiles(), QStringList{QStringLiteral("a.bin")});
+}
+
+void ModelProvisionerTest::namesAreLookedUpInTheCatalog()
+{
+    const ModelInfo a = source(QStringLiteral("a.bin"), "model a");
+    QStringList asked;
+    ModelProvisioner prov(modelsDir(), [&](const QString& name){
+        asked << name;
+        return a;
+    });
+    QSignalSpy ready(&prov, &ModelProvisioner::ready);
+
+    prov.provision(QStringLiteral("a.bin"));
+    QTRY_COMPARE(ready.count(), 1);
+    QCOMPARE(asked, QStringList{QStringLiteral("a.bin")});
+    QCOMPARE(ready.at(0).at(0).toString(), prov.modelPath(QStringLiteral("a.bin")));
 }
 
 void ModelProvisionerTest::missingModelIsDownloaded()

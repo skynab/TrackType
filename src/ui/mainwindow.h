@@ -62,6 +62,9 @@ private:
     QString exitButtonToolTip() const;   // depends on "Top X minimizes app"
     void showDownloadDialog();
     void closeDownloadDialog();
+    // The chosen model is not usable (AppController::modelFailed): say why and
+    // offer to download it again.
+    void showModelFailed(const QString& error);
 
     void onSettingsClicked();
     void onExitClicked();

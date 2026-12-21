@@ -1,7 +1,10 @@
 #include <QtTest>
+#include <QCryptographicHash>
+#include <QDir>
 #include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QUrl>
 
 #include <memory>
 
@@ -11,7 +14,9 @@
 
 // AppController with fakes for the microphone, the recognizer and the focused
 // window, a real ModelProvisioner over a folder that already holds the model
-// files (so nothing is downloaded), and a new settings file for each test.
+// files, and a new settings file for each test.  The provisioner's catalog is
+// the real one with stand-in files: each model is the 5 bytes "model", and
+// downloads come from a local copy (file://), so nothing touches the network.
 class AppControllerTest : public QObject
 {
     Q_OBJECT
@@ -34,6 +39,8 @@ private slots:
     void downloadShowsOverALoadedModel();
     void failedStartIsReportedWithItsError();
     void errorLastsUntilTheStatusChanges();
+    void damagedModelFileCanBeDownloadedAgain();
+    void loadFailureIsAModelFailure();
     void sessionControlsGoThroughTheController();
     void microphoneLevelAndListPassThrough();
     void settingsAreLoadedFromTheStore();
@@ -46,6 +53,8 @@ private:
     // The same, started and its model loaded.
     void makeReady(const AppSettings& settings = AppSettings{});
     QString modelPath(const QString& name) const { return m_dir.filePath(name); }
+    // The catalog entry for `name`, describing the stand-in.
+    ModelInfo standIn(const QString& name) const;
 
     QTemporaryDir     m_dir;
     // A new file per test: QSettings caches an open file per process, so
@@ -62,12 +71,25 @@ private:
 void AppControllerTest::initTestCase()
 {
     QVERIFY(m_dir.isValid());
-    // Stand-ins for downloaded models: the provisioner only checks they exist.
+    // Stand-ins for downloaded models, and the "remote" copies to download.
+    QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("remote")));
     for (const ModelInfo& m : ModelManager::catalog()) {
-        QFile f(modelPath(m.name));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("model");
+        for (const QString& path : {modelPath(m.name), m_dir.filePath("remote/" + m.name)}) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("model");
+        }
     }
+}
+
+ModelInfo AppControllerTest::standIn(const QString& name) const
+{
+    ModelInfo m = ModelManager::modelInfo(name);
+    m.url    = QUrl::fromLocalFile(m_dir.filePath("remote/" + m.name)).toString();
+    m.sha256 = QString::fromLatin1(
+        QCryptographicHash::hash("model", QCryptographicHash::Sha256).toHex());
+    m.size   = 5;
+    return m;
 }
 
 void AppControllerTest::init()
@@ -75,7 +97,9 @@ void AppControllerTest::init()
     m_source = new FakeSource;
     m_engine = new FakeEngine;
     m_sink   = new FakeSink;
-    m_models = new ModelProvisioner(m_dir.path());
+    m_models = new ModelProvisioner(m_dir.path(), [this](const QString& name){
+        return standIn(name);
+    });
     m_store  = std::make_unique<QSettings>(
         m_dir.filePath(QStringLiteral("settings-%1.ini").arg(++m_storeCount)),
         QSettings::IniFormat);
@@ -330,6 +354,58 @@ void AppControllerTest::errorLastsUntilTheStatusChanges()
     QVERIFY(m_app->error().isEmpty());
     m_app->setDictating(true);
     QVERIFY(m_app->error().isEmpty());
+}
+
+void AppControllerTest::damagedModelFileCanBeDownloadedAgain()
+{
+    using Status = AppController::Status;
+    const QString path = modelPath(QStringLiteral("ggml-tiny.en.bin"));
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("mod");                            // truncated
+    }
+    AppSettings s;
+    s.sttModel = QStringLiteral("ggml-tiny.en.bin");
+    makeController(s);
+    QSignalSpy failed(m_app, &AppController::modelFailed);
+
+    m_app->start();
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(m_app->status(), Status::NoModel);
+    QCOMPARE(m_engine->loads, 0);                  // never handed to the recognizer
+
+    m_app->downloadModelAgain();
+    QCOMPARE(m_app->status(), Status::Downloading);
+    QTRY_COMPARE(m_app->status(), Status::Loading);
+    QCOMPARE(m_engine->loadedPath, path);
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    QCOMPARE(f.readAll(), QByteArray("model"));    // replaced by the verified copy
+    m_engine->finishLoading();
+    QCOMPARE(m_app->status(), Status::Ready);
+}
+
+void AppControllerTest::loadFailureIsAModelFailure()
+{
+    using Status = AppController::Status;
+    makeController();
+    QSignalSpy failed(m_app, &AppController::modelFailed);
+    QSignalSpy errors(m_app, &AppController::errorOccurred);
+    m_app->start();
+
+    emit m_engine->modelLoadFailed(QStringLiteral("Failed to load speech model: x"));
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.first().first().toString(), QStringLiteral("Failed to load speech model: x"));
+    QCOMPARE(errors.count(), 0);                   // one report, not two
+    QCOMPARE(m_app->status(), Status::NoModel);
+    QCOMPARE(m_app->error(), QStringLiteral("Failed to load speech model: x"));
+
+    const int loads = m_engine->loads;
+    m_app->downloadModelAgain();                   // even though the file is there
+    QCOMPARE(m_app->status(), Status::Downloading);
+    QTRY_COMPARE(m_engine->loads, loads + 1);
+    QCOMPARE(m_app->status(), Status::Loading);
 }
 
 void AppControllerTest::sessionControlsGoThroughTheController()

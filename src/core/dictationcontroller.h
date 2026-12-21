@@ -58,7 +58,7 @@ public:
 
     // Load (or switch to) the speech model at `path`.  A running session is
     // stopped first; status() is Unavailable until the engine reports the model
-    // loaded, or NoModel (with errorOccurred()) if it could not be.
+    // loaded, or NoModel (with modelLoadFailed()) if it could not be.
     void loadModel(const QString& path);
 
 public slots:
@@ -77,8 +77,10 @@ public slots:
 signals:
     // status() changed (also re-sent when Ready is reasserted).
     void statusChanged(DictationController::Status status);
-    // A problem to show the user (microphone, model or recognizer).
+    // A problem to show the user (microphone or recognizer).
     void errorOccurred(const QString& message);
+    // The model could not be loaded; status() is NoModel.  Human-readable.
+    void modelLoadFailed(const QString& message);
     // Text to preview near the toolbar; empty hides the preview.
     void previewChanged(const QString& text);
     void undoAvailableChanged(bool available);

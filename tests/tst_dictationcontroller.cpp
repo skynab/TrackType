@@ -362,8 +362,9 @@ void DictationControllerTest::modelLoadFailureIsReported()
     QList<QString> order;   // status changes and errors, in the order emitted
     connect(m_ctl, &DictationController::statusChanged, m_ctl,
             [&](Status s){ order << QString::fromLatin1(QMetaEnum::fromType<Status>().valueToKey(int(s))); });
-    connect(m_ctl, &DictationController::errorOccurred, m_ctl,
+    connect(m_ctl, &DictationController::modelLoadFailed, m_ctl,
             [&](const QString& msg){ order << msg; });
+    QSignalSpy errors(m_ctl, &DictationController::errorOccurred);
 
     m_ctl->loadModel(QStringLiteral("broken.bin"));
     emit m_engine->modelLoadFailed(QStringLiteral("Failed to load speech model: broken.bin"));
@@ -372,6 +373,7 @@ void DictationControllerTest::modelLoadFailureIsReported()
     // The error comes last, so it is what the user is left looking at.
     QCOMPARE(order, (QList<QString>{QStringLiteral("Unavailable"), QStringLiteral("NoModel"),
                                    QStringLiteral("Failed to load speech model: broken.bin")}));
+    QCOMPARE(errors.count(), 0);   // reported as a model failure only
 
     m_ctl->start();
     QVERIFY(!m_ctl->isDictating());
