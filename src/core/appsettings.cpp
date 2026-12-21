@@ -28,6 +28,13 @@ constexpr char kCommands[]         = "commands";
 constexpr char kLanguage[]         = "language";
 constexpr char kWindowPosition[]   = "window/pos";      // WindowState
 
+// Which format the preferences were saved in (AppSettings::kStoreVersion):
+//   none  Builds before versions.  An empty "commands" map could be a list the
+//         user emptied or one never written; it loads as the built-in commands.
+//   1     save() writes "commands" every time, so what is stored (even nothing)
+//         is the user's list.
+constexpr char kStoreVersionKey[]  = "settings/version";
+
 // The settings file: QSettings(organization, application).  Named here rather
 // than left to a default-constructed QSettings: that one uses
 // organizationDomain() on macOS (com.tracktype-app.TrackType.plist instead of
@@ -123,9 +130,12 @@ AppSettings AppSettings::load(const QSettings& store)
     s.hotkeyPushToTalk = store.value(kHotkeyPushToTalk, s.hotkeyPushToTalk).toBool();
     s.language         = store.value(kLanguage,         s.language).toString();
 
-    // Nothing stored (first run) keeps the built-in commands.
+    // A first run (nothing saved yet) keeps the built-in commands.  From
+    // version 1 a saved list is the user's even when empty: a store that drops
+    // an empty map reads as no value, which then means "none" too.
+    const int version = store.value(kStoreVersionKey, 0).toInt();
     const QVariantMap stored = store.value(kCommands).toMap();
-    if (!stored.isEmpty()) {
+    if (version >= 1 || !stored.isEmpty()) {
         s.commands.clear();
         for (auto it = stored.constBegin(); it != stored.constEnd(); ++it)
             s.commands.insert(it.key(), it.value().toString());
@@ -135,6 +145,7 @@ AppSettings AppSettings::load(const QSettings& store)
 
 void AppSettings::save(QSettings& store) const
 {
+    store.setValue(kStoreVersionKey,  kStoreVersion);
     store.setValue(kOpacity,          windowOpacity);
     store.setValue(kAlwaysOnTop,      alwaysOnTop);
     store.setValue(kStartMinimized,   startMinimized);

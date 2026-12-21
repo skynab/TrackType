@@ -16,7 +16,9 @@ private slots:
     void emptyStoreLoadsDefaults();
     void readsTheKeysExistingInstallsUse();
     void saveThenLoadRoundTrips();
-    void emptyCommandMapLoadsBuiltInCommands();
+    void unversionedEmptyCommandMapLoadsBuiltInCommands();
+    void emptiedCommandListStaysEmpty();
+    void saveWritesTheStoreVersion();
     void outOfRangeEnumsFallBackToDefaults();
     void windowPositionReadsTheExistingKey();
     void windowPositionMissingLoadsAsNone();
@@ -158,15 +160,48 @@ void AppSettingsTest::saveThenLoadRoundTrips()
     compareAll(AppSettings::load(store), want);
 }
 
-// An empty map is what the settings table saves when every row was removed;
-// like a first run, it loads as the built-in commands.
-void AppSettingsTest::emptyCommandMapLoadsBuiltInCommands()
+// A file from before store versions: an empty map there cannot be told from
+// one never written, so, as those builds did, it loads as the built-in commands.
+void AppSettingsTest::unversionedEmptyCommandMapLoadsBuiltInCommands()
 {
     {
         QSettings store(storePath(), QSettings::IniFormat);
         store.setValue("commands", QVariantMap{});
     }
     const QSettings store(storePath(), QSettings::IniFormat);
+    QVERIFY(AppSettings::load(store).commands == TranscriptProcessor::defaultCommands());
+}
+
+// Removing every voice command in Settings is kept across a restart, also
+// where the store drops the empty map (the key is then missing).
+void AppSettingsTest::emptiedCommandListStaysEmpty()
+{
+    AppSettings s;
+    s.commands.clear();
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        s.save(store);
+    }
+    {
+        const QSettings store(storePath(), QSettings::IniFormat);
+        QVERIFY(AppSettings::load(store).commands.isEmpty());
+    }
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        store.remove("commands");
+    }
+    const QSettings store(storePath(), QSettings::IniFormat);
+    QVERIFY(AppSettings::load(store).commands.isEmpty());
+}
+
+void AppSettingsTest::saveWritesTheStoreVersion()
+{
+    {
+        QSettings store(storePath(), QSettings::IniFormat);
+        AppSettings{}.save(store);
+    }
+    const QSettings store(storePath(), QSettings::IniFormat);
+    QCOMPARE(store.value("settings/version").toInt(), AppSettings::kStoreVersion);
     QVERIFY(AppSettings::load(store).commands == TranscriptProcessor::defaultCommands());
 }
 

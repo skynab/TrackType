@@ -52,7 +52,7 @@ struct AppSettings {
     bool    hotkeyPushToTalk = false;  // hold-to-talk vs. press-to-toggle
 
     // Voice commands: spoken phrase → output text (the "{|}" marker positions the
-    // caret).  An empty stored map loads as these built-in defaults.
+    // caret).  Starts as the built-in commands; the user may remove them all.
     QMap<QString, QString> commands = TranscriptProcessor::defaultCommands();
 
     // Language (ISO code: "en", "fr", "es", "zh_CN", "ja", "ko", …)
@@ -85,13 +85,20 @@ struct AppSettings {
 
     static constexpr double kMinOpacity = 0.2;   // the Settings slider's minimum
 
-    // Read every preference from `store`.  A missing value, or one that cannot
-    // be read as its type, gets the default above.  Combinations and ranges are
-    // left as stored: normalized() applies those rules.
+    // Read every preference from `store`, as the version that wrote it meant
+    // it (kStoreVersion).  A missing value, or one that cannot be read as its
+    // type, gets the default above.  Combinations and ranges are left as
+    // stored: normalized() applies those rules.
     static AppSettings load(const QSettings& store);
 
-    // Write every preference to `store`.
+    // Write every preference to `store`, and kStoreVersion with them.
     void save(QSettings& store) const;
+
+    // The version of the stored format save() writes.  A file without one was
+    // written by a build from before versions; load() reads each version the
+    // way it was meant, so a change of meaning (or a renamed key) bumps this
+    // and adds a case there, and existing settings carry over.
+    static constexpr int kStoreVersion = 1;
 
     // The user's settings file, the one existing installs already have.
     static std::unique_ptr<QSettings> openStore();
