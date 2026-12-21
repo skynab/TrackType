@@ -116,13 +116,22 @@ add_library(tracktype_core STATIC
                                      src/core/sttengine.h   # Q_OBJECT, no .cpp: listed for AUTOMOC
                                      src/core/textsink.h
     src/core/textnormalizer.cpp      src/core/textnormalizer.h
-    src/core/theme.cpp               src/core/theme.h
     src/core/threadedsttengine.cpp   src/core/threadedsttengine.h
     src/core/transcriptprocessor.cpp src/core/transcriptprocessor.h
     src/core/utterancesegmenter.cpp  src/core/utterancesegmenter.h
 )
 target_include_directories(tracktype_core PUBLIC src/core)
 target_link_libraries(tracktype_core PUBLIC Qt6::Core)
+
+# TrackType's colours and style sheets (Theme): what the windows and the
+# status dot are drawn in.  Qt Core only (the sheets are resources), so the
+# app's status display uses it without widgets; kept out of core, which is the
+# dictation pipeline and the settings.
+add_library(tracktype_theme STATIC
+    src/theme/theme.cpp              src/theme/theme.h
+)
+target_include_directories(tracktype_theme PUBLIC src/theme)
+target_link_libraries(tracktype_theme PUBLIC tracktype_core)   # logging
 
 # Microphone capture (Qt Multimedia).
 add_library(tracktype_audio STATIC
@@ -175,7 +184,7 @@ add_library(tracktype_app STATIC
 )
 target_include_directories(tracktype_app PUBLIC src/app)
 # Gui for QKeySequence (the hotkey SystemIntegration registers and names).
-target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models Qt6::Gui)
+target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models tracktype_theme Qt6::Gui)
 
 # UI pieces with logic worth testing (the Settings dialog and its widgets, the
 # UI language, docking the toolbar to a screen edge), run on the offscreen
@@ -189,7 +198,7 @@ add_library(tracktype_ui STATIC
 target_include_directories(tracktype_ui PUBLIC src/ui)
 # Settings draws the logo (Svg).  The microphones it lists are passed in, so
 # it needs no audio library.
-target_link_libraries(tracktype_ui PUBLIC tracktype_core Qt6::Widgets Qt6::Svg)
+target_link_libraries(tracktype_ui PUBLIC tracktype_core tracktype_theme Qt6::Widgets Qt6::Svg)
 target_link_libraries(tracktype_ui PRIVATE tracktype_version)   # Settings' version line
 
 # The global hotkey and launch at login, one file per OS (<name>_win.cpp,
@@ -286,6 +295,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_core
     tracktype_audio
     tracktype_stt
+    tracktype_theme
     tracktype_inject
     tracktype_models
     tracktype_platform

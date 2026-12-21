@@ -167,7 +167,6 @@ TrackType/
     │   ├── appsettings         — Every preference, its default and its saved key;
     │   │                         the window position (WindowState)
     │   ├── languages           — The UI and speech languages the settings offer
-    │   ├── theme               — The colour palette and style-sheet colour tokens
     │   └── …                   — speech detection, PCM conversion, transcript processing
     ├── app/              — AppController: the settings (loaded, applied, saved),
     │                       the app's one status, and what the controls do, with no
@@ -175,6 +174,8 @@ TrackType/
     │                       SystemIntegration: the hotkey, launch at login and UI
     │                       language kept in step with the settings;
     │                       Application: builds the real parts and the window
+    ├── theme/            — Theme: the colour palette and style-sheet colour tokens
+    │                       (tracktype_theme, Qt Core only)
     ├── audio/            — Microphone capture (AudioCapture)
     ├── stt/              — whisper.cpp speech recognition: WhisperDecoder (the whisper
     │                       calls), WhisperSttEngine (a ThreadedSttEngine that loads it)
