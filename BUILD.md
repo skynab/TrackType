@@ -39,11 +39,12 @@ ctest --test-dir build-tests --output-on-failure
   `SpeechDetector`, `NonSpeechFilter`, `LanguagePolicy`, `Theme`, `Wer` run headless
   everywhere (set `QT_QPA_PLATFORM=offscreen`).
 - The `Whisper` end-to-end test (WAV → engine → processor) only runs when a model
-  and WAV are provided, so it is skipped unless you point it at them:
+  and WAV are provided, so it is skipped unless you point it at them.  The clip
+  comes with the whisper.cpp sources in the build folder (CI does the same):
 
   ```sh
   TRACKTYPE_TEST_MODEL=/path/ggml-tiny.en.bin \
-  TRACKTYPE_TEST_WAV=/path/jfk.wav \
+  TRACKTYPE_TEST_WAV=build-tests/_deps/whisper-src/samples/jfk.wav \
   ctest --test-dir build-tests -R Whisper --output-on-failure
   ```
 - `DictationEval` measures dictation accuracy (word error rate) over a folder of

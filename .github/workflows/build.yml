@@ -5,6 +5,25 @@ on:
     branches: ["**"]
   pull_request:
 
+# Everything CI fetches from outside is pinned, and checked where nothing else
+# checks it: actions by commit SHA (the tag in the comment), files by version
+# and SHA-256.  To update one, change its version and hash together.
+# (Packages from apt, Homebrew, NuGet and Qt's installer come through those
+# tools, which check what they download themselves.)
+env:
+  # Whisper integration test model, at a fixed revision of the Hugging Face
+  # repo.  Its hash is the catalog's (src/core/modelmanager.cpp).
+  TEST_MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en.bin
+  TEST_MODEL_SHA256: 921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f
+  # AppImage tools: tagged releases, not the moving "continuous" one.
+  LINUXDEPLOY_URL: https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+  LINUXDEPLOY_SHA256: c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
+  LINUXDEPLOY_QT_URL: https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+  LINUXDEPLOY_QT_SHA256: 15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724
+  # WiX: the tool and its extensions, exact versions.
+  WIX_VERSION: 4.0.6
+  WIX_EXT_VERSION: 4.0.5
+
 jobs:
   test:
     name: Unit Tests (${{ matrix.name }})
@@ -20,7 +39,7 @@ jobs:
             name: Windows
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
 
       - uses: ./.github/actions/install-qt
 
@@ -57,7 +76,7 @@ jobs:
     name: ${{ matrix.name }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
 
       - uses: ./.github/actions/install-qt
 
@@ -65,9 +84,9 @@ jobs:
       - name: Install WiX (Windows)
         if: matrix.name == 'Windows'
         run: |
-          dotnet tool install --global wix --version "4.*"
-          wix extension add --global WixToolset.UI.wixext/4.0.5
-          wix extension add --global WixToolset.Bal.wixext/4.0.5
+          dotnet tool install --global wix --version "$env:WIX_VERSION"
+          wix extension add --global "WixToolset.UI.wixext/$env:WIX_EXT_VERSION"
+          wix extension add --global "WixToolset.Bal.wixext/$env:WIX_EXT_VERSION"
 
       # ── Build ─────────────────────────────────────────────────────────────────
       # BUILD_TESTS: the whisper integration test below builds on this Release
@@ -83,30 +102,28 @@ jobs:
       # everything that links whisper).
       - name: Cache whisper test model (Linux)
         if: matrix.name == 'Linux'
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4.3.0
         with:
           path: test-assets
-          key: whisper-test-assets-tiny-en-jfk-v1
+          key: whisper-test-model-${{ env.TEST_MODEL_SHA256 }}
 
-      - name: Fetch whisper test assets (Linux)
+      # Checked every run, cached or not.  The clip, jfk.wav, comes with the
+      # whisper.cpp sources CMake fetched (and checked) at configure time.
+      - name: Fetch whisper test model (Linux)
         if: matrix.name == 'Linux'
         run: |
           mkdir -p test-assets
           if [ ! -f test-assets/ggml-tiny.en.bin ]; then
-            curl -fL -o test-assets/ggml-tiny.en.bin \
-              https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+            curl -fL -o test-assets/ggml-tiny.en.bin "$TEST_MODEL_URL"
           fi
-          if [ ! -f test-assets/jfk.wav ]; then
-            curl -fL -o test-assets/jfk.wav \
-              https://raw.githubusercontent.com/ggerganov/whisper.cpp/v1.9.1/samples/jfk.wav
-          fi
+          echo "$TEST_MODEL_SHA256  test-assets/ggml-tiny.en.bin" | sha256sum -c -
 
       - name: Whisper integration test (Linux)
         if: matrix.name == 'Linux'
         env:
           QT_QPA_PLATFORM: offscreen
           TRACKTYPE_TEST_MODEL: ${{ github.workspace }}/test-assets/ggml-tiny.en.bin
-          TRACKTYPE_TEST_WAV: ${{ github.workspace }}/test-assets/jfk.wav
+          TRACKTYPE_TEST_WAV: ${{ github.workspace }}/build/_deps/whisper-src/samples/jfk.wav
         run: |
           cmake --build build --config Release --parallel --target tst_whisperengine
           ctest --test-dir build -C Release -R Whisper --output-on-failure
@@ -115,9 +132,13 @@ jobs:
       - name: Package (Linux)
         if: matrix.name == 'Linux'
         run: |
-          # Download linuxdeploy + Qt plugin
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          # linuxdeploy + its Qt plugin, checked before either is run
+          curl -fsSL -o linuxdeploy-x86_64.AppImage "$LINUXDEPLOY_URL"
+          curl -fsSL -o linuxdeploy-plugin-qt-x86_64.AppImage "$LINUXDEPLOY_QT_URL"
+          sha256sum -c - <<EOF
+          $LINUXDEPLOY_SHA256  linuxdeploy-x86_64.AppImage
+          $LINUXDEPLOY_QT_SHA256  linuxdeploy-plugin-qt-x86_64.AppImage
+          EOF
           chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
 
           # Install the binary so linuxdeploy can find it
@@ -184,7 +205,7 @@ jobs:
       # ── Upload artifacts ──────────────────────────────────────────────────────
       - name: Upload (Linux)
         if: matrix.name == 'Linux'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: TrackType-Linux
           path: TrackType-Linux.AppImage
@@ -200,21 +221,21 @@ jobs:
 
       - name: Upload (Linux .deb)
         if: matrix.name == 'Linux'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: TrackType-Linux-deb
           path: dist-packages/*.deb
 
       - name: Upload (macOS)
         if: matrix.name == 'macOS'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: TrackType-macOS
           path: TrackType-macOS.dmg
 
       - name: Upload (Windows)
         if: matrix.name == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: TrackType-Windows
           path: TrackType-Windows-Setup.exe
