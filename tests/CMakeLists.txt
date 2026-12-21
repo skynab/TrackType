@@ -61,6 +61,10 @@ target_sources(tst_wer PRIVATE wer.cpp)
 # and a superseded download dropped.
 tracktype_test(ModelProvisioner tst_modelprovisioner.cpp tracktype_models)
 
+# One download: the file it replaces is kept unless a verified copy arrives,
+# and a server that stops sending fails it (a local server that goes quiet).
+tracktype_test(ModelDownloader tst_modeldownloader.cpp tracktype_models)
+
 # The app without its windows: settings reach the pipeline only when they
 # change, the model is provisioned and loaded, hotkey toggle / push-to-talk,
 # the start/stop cue, one status from the model's download to the session.

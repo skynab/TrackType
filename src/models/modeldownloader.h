@@ -12,8 +12,12 @@ QT_END_NAMESPACE
 
 // Downloads a single file via QNetworkAccessManager: streams to a ".part" temp
 // file, reports progress, verifies a SHA-256 checksum, and renames into place on
-// success.  Network failures (offline, DNS, refused, HTTP error) are reported
-// through finished(false, …) rather than crashing.
+// success.  Network failures (offline, DNS, refused, HTTP error, or a server
+// that stops sending for kStallTimeoutMs) are reported through
+// finished(false, …) rather than crashing or waiting forever.
+//
+// The file at the destination, if any, stays as it was until a verified copy
+// replaces it in one step: a failed or canceled download never loses it.
 class ModelDownloader : public QObject
 {
     Q_OBJECT
@@ -31,6 +35,12 @@ public:
     // Stop the download.  Before returning, the partial file is deleted and
     // finished(false, …) is emitted.
     void cancel();
+
+    // A download that receives nothing for this long fails, so a dead
+    // connection cannot leave the progress dialog up forever.  Tests shorten
+    // it; it applies to the next start().
+    static constexpr int kStallTimeoutMs = 30000;
+    void setStallTimeout(int ms) { m_stallTimeoutMs = ms; }
 
 signals:
     // total is -1 when the server does not advertise a content length.
@@ -53,4 +63,5 @@ private:
     QString                m_partPath;
     QString                m_expectedSha;
     QCryptographicHash     m_hash{QCryptographicHash::Sha256};
+    int                    m_stallTimeoutMs = kStallTimeoutMs;
 };

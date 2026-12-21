@@ -8,6 +8,25 @@
 #include <QNetworkRequest>
 #include <QUrl>
 
+#include <filesystem>
+#include <system_error>
+
+namespace {
+// Move `from` to `to`, replacing `to` if it exists, in one step: `to` is the
+// old file or the new one, never missing.  (QFile::rename() will not replace
+// a file, so it would need a remove() first, which loses the old file if the
+// rename then fails.)  std::filesystem::rename() replaces, on every OS.
+bool replaceFile(const QString& from, const QString& to, QString* error)
+{
+    std::error_code ec;
+    std::filesystem::rename(QFileInfo(from).filesystemAbsoluteFilePath(),
+                            QFileInfo(to).filesystemAbsoluteFilePath(), ec);
+    if (ec && error)
+        *error = QString::fromStdString(ec.message());
+    return !ec;
+}
+} // namespace
+
 ModelDownloader::ModelDownloader(QObject* parent)
     : QObject(parent)
     , m_nam(new QNetworkAccessManager(this))
@@ -49,6 +68,9 @@ void ModelDownloader::start(const QString& url, const QString& destPath,
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                      QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setHeader(QNetworkRequest::UserAgentHeader, "TrackType");
+    // Aborts the reply when no data has moved for this long (not a limit on
+    // the whole download, which may take minutes on a slow link).
+    req.setTransferTimeout(m_stallTimeoutMs);
 
     m_reply = m_nam->get(req);
     connect(m_reply, &QNetworkReply::readyRead, this, &ModelDownloader::onReadyRead);
@@ -70,7 +92,8 @@ void ModelDownloader::cancel()
 
 void ModelDownloader::onReadyRead()
 {
-    if (!m_reply || !m_file)
+    // A reply the transfer timeout aborted is closed: nothing to read.
+    if (!m_reply || !m_file || !m_reply->isOpen())
         return;
     const QByteArray chunk = m_reply->readAll();
     if (chunk.isEmpty())
@@ -95,7 +118,17 @@ void ModelDownloader::onReplyFinished()
     if (!m_reply)
         return;
 
-    if (m_reply->error() != QNetworkReply::NoError) {
+    switch (m_reply->error()) {
+    case QNetworkReply::NoError:
+        break;
+    // Our own cancel() disconnects first, so a canceled reply that reaches
+    // here was aborted by the transfer timeout.
+    case QNetworkReply::OperationCanceledError:
+    case QNetworkReply::TimeoutError:
+        fail(tr("The download stalled: nothing arrived for %1 seconds.")
+                 .arg(m_stallTimeoutMs / 1000.0));
+        return;
+    default:
         fail(m_reply->errorString());   // offline / DNS / refused / HTTP error
         return;
     }
@@ -114,10 +147,10 @@ void ModelDownloader::onReplyFinished()
         }
     }
 
-    // Atomically move into place (replace any existing file).
-    QFile::remove(m_destPath);
-    if (!QFile::rename(m_partPath, m_destPath)) {
-        fail(tr("Could not finalize the downloaded file."));
+    // Into place in one step, replacing any existing file.
+    QString why;
+    if (!replaceFile(m_partPath, m_destPath, &why)) {
+        fail(tr("Could not finalize the downloaded file: %1").arg(why));
         return;
     }
 
