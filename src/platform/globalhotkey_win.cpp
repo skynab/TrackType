@@ -1,8 +1,10 @@
-// GlobalHotkey on Windows: RegisterHotKey, reported as WM_HOTKEY.
+// GlobalHotkey on Windows: RegisterHotKey, reported as WM_HOTKEY.  That tells
+// only of the press, so the release is found by watching the key afterwards.
 #include "globalhotkey.h"
 
 #include <QAbstractNativeEventFilter>
 #include <QCoreApplication>
+#include <QTimer>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -10,6 +12,10 @@
 namespace {
 
 constexpr int kHotkeyId = 1;   // one hotkey per app; WM_HOTKEY carries the id
+
+// How often a held hotkey is checked for its release: well under what a user
+// notices, and a handful of cheap calls per second while it is held.
+constexpr int kReleasePollMs = 20;
 
 // The virtual-key code for a Qt key, or 0 if there is none.
 UINT qtKeyToVk(int key)
@@ -49,11 +55,18 @@ UINT qtKeyToVk(int key)
 
 } // namespace
 
-// A hotkey RegisterHotKey accepted; watches the app's messages for WM_HOTKEY.
+// A hotkey RegisterHotKey accepted; watches the app's messages for WM_HOTKEY,
+// then the key itself (GetAsyncKeyState, which sees it whichever app has the
+// focus) until it is let go.
 struct GlobalHotkey::Native : QAbstractNativeEventFilter
 {
-    explicit Native(GlobalHotkey* owner) : owner(owner)
+    Native(GlobalHotkey* owner, UINT vk) : owner(owner), vk(vk)
     {
+        releasePoll.setInterval(kReleasePollMs);
+        releasePoll.callOnTimeout(owner, [this]{
+            if (!(GetAsyncKeyState(int(this->vk)) & 0x8000))
+                release();
+        });
         qApp->installNativeEventFilter(this);
     }
 
@@ -68,16 +81,26 @@ struct GlobalHotkey::Native : QAbstractNativeEventFilter
         if (type == "windows_generic_MSG") {
             const MSG* msg = static_cast<MSG*>(message);
             if (msg->message == WM_HOTKEY && int(msg->wParam) == kHotkeyId) {
-                // RegisterHotKey reports only the press; emit both so toggle works
-                // and push-to-talk at least starts (see globalhotkey.h).
+                // MOD_NOREPEAT: no WM_HOTKEY while held, so a press while one
+                // is still watched means its release was missed.  Report it.
+                if (releasePoll.isActive())
+                    release();
                 emit owner->pressed();
-                emit owner->released();
+                releasePoll.start();
             }
         }
         return false;
     }
 
+    void release()
+    {
+        releasePoll.stop();
+        emit owner->released();
+    }
+
     GlobalHotkey* owner;
+    UINT          vk;            // the key to watch for its release
+    QTimer        releasePoll;   // runs while the hotkey is held
 };
 
 void GlobalHotkey::NativeDeleter::operator()(Native* native) const { delete native; }
@@ -100,5 +123,5 @@ GlobalHotkey::NativePtr GlobalHotkey::registerNative(int key, int mods)
     if (!RegisterHotKey(nullptr, kHotkeyId, m, vk))
         return nullptr;
 
-    return NativePtr(new Native(this));
+    return NativePtr(new Native(this, vk));
 }

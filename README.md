@@ -57,9 +57,9 @@ each paste.
 **Global hotkey** (Settings → *Dictation hotkey*) toggles dictation from any app
 via a system-wide shortcut, with an optional push-to-talk (hold) mode. It uses
 `RegisterHotKey` (Windows), Carbon `RegisterEventHotKey` (macOS), and `XGrabKey`
-(Linux, X11/XWayland — pure Wayland has no global-hotkey API). Note: on Windows,
-`RegisterHotKey` reports only key-press, so push-to-talk there behaves like
-toggle. If the system refuses the hotkey (another app already uses it, or the
+(Linux, X11/XWayland — pure Wayland has no global-hotkey API). On Windows,
+`RegisterHotKey` reports only the press, so TrackType watches the key until it
+is let go. If the system refuses the hotkey (another app already uses it, or the
 key cannot be registered), TrackType says so: at once when you pick it in
 Settings, or with a tray notification at launch.
 

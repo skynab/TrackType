@@ -199,8 +199,7 @@ void AppController::hotkeyPressed()
 
 void AppController::hotkeyReleased()
 {
-    // Only push-to-talk reacts to release.  (On Windows the release comes
-    // right after the press, so push-to-talk there behaves like toggle.)
+    // Only push-to-talk reacts to release.
     if (m_settings.hotkeyPushToTalk)
         setDictating(false);
 }

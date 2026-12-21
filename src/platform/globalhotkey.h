@@ -6,8 +6,8 @@
 
 // System-wide hotkey: emits pressed()/released() for a key combination no matter
 // which window has focus.
-//   Windows — RegisterHotKey (press only; released() fires right after pressed(),
-//             so push-to-talk degrades to toggle on Windows).
+//   Windows — RegisterHotKey for the press; the release is seen by checking
+//             the key (GetAsyncKeyState) every 20 ms while it is held.
 //   macOS   — Carbon RegisterEventHotKey (true press + release).
 //   Linux   — X11 XGrabKey on a dedicated connection/thread (press + release;
 //             X11 / XWayland only — pure Wayland has no global-hotkey API).
