@@ -35,10 +35,14 @@ cmake --build build-tests --config Debug --parallel
 ctest --test-dir build-tests --output-on-failure
 ```
 
-- `AppSettings`, `TextNormalizer`, `TranscriptProcessor`, `AudioCapture`, `PcmConverter`,
-  `SpeechDetector`, `NonSpeechFilter`, `LanguagePolicy`, `ThreadedSttEngine`, `X11Typing`,
-  `Theme`, `Wer` run headless
-  everywhere (set `QT_QPA_PLATFORM=offscreen`).
+- All but the two below are fast and run headless everywhere (set
+  `QT_QPA_PLATFORM=offscreen`). They do not link whisper.cpp, so you can build
+  them without compiling it, as CI does:
+
+  ```sh
+  cmake --build build-tests --config Debug --parallel --target tracktype_fast_tests
+  ctest --test-dir build-tests -C Debug -E "Whisper|DictationEval" --output-on-failure
+  ```
 - The `Whisper` end-to-end test (WAV → engine → processor) only runs when a model
   and WAV are provided, so it is skipped unless you point it at them.  The clip
   comes with the whisper.cpp sources in the build folder (CI does the same):

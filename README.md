@@ -5,15 +5,11 @@ built in C++17 + Qt6. Speak into your microphone and TrackType types what you sa
 into whatever application currently has keyboard focus — your editor, browser,
 chat window, or anywhere else you can type.
 
-> **Status:** TrackType is being rebuilt from the cross-platform desktop
-> skeleton of a former dwell-clicker (TrackClick). The shared foundation —
-> frameless always-on-top toolbar, system tray, persistent settings, live
-> multilingual UI, and the Windows/macOS/Linux build & packaging pipeline — is in
-> place. The dictation engine (microphone capture → speech recognition → text
-> injection) is being added incrementally. The build/requirements/structure
-> sections below track the current code.
+Speech is recognized on your own computer, with
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp): once the speech model is
+downloaded, dictating needs no network.
 
-## Planned features
+## Features
 
 - **Speak to type** — dictate into any focused application
 - **Floating toolbar** — frameless, always-on-top, draggable
@@ -23,7 +19,7 @@ chat window, or anywhere else you can type.
   for a line break, etc. (user-editable command map)
 - **Multilingual UI** — English, Čeština, Français, Español, 中文简体, 日本語,
   한국어, and more; language switches live without restart
-- **System tray** — minimize to tray; double-click to restore
+- **System tray** — minimize to tray; click the icon to restore
 - **Persistent settings** — window position and all preferences saved across sessions
 
 ## Requirements
@@ -71,16 +67,17 @@ Settings, or with a tray notification at launch.
 2. **Start dictating** by clicking the mic **Dictate** toggle in the toolbar, the
    tray menu (*Start Dictation*), or the global **hotkey** (Settings → *Dictation
    hotkey*; toggle or push-to-talk). The toolbar dot shows state: grey idle,
-   green listening, blue transcribing, orange injecting, amber paused, red error.
+   green listening, blue transcribing, orange injecting (or getting the
+   speech model ready), amber paused, red error.
 3. **Recognized speech is typed** into whatever window has focus. A preview popup
    shows the in-progress text before it is committed.
 4. **Pause / Resume** (tray) keeps the engine warm but stops typing; **Undo Last
-   Injection** removes the last committed text.
+   Injection** removes the last committed text (and any live partial after it,
+   which is typed again as you go on).
 5. **Voice commands** (Settings → *Voice commands*) map a spoken phrase to output
    text — built in: *"new line"* → newline, *"period"* → `.`, *"brackets"* →
    `[]` with the caret placed between. The table is editable and saved; the
-   `{|}` marker in an output positions the caret. This is the seam the full
-   command system will build on.
+   `{|}` marker in an output positions the caret.
 
 See [BUILD.md](BUILD.md) for building, tests, model setup, and per-OS permissions.
 
@@ -94,7 +91,8 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 
 # Run
-./build/TrackType              # Linux/macOS
+./build/TrackType              # Linux
+open build/TrackType.app       # macOS
 .\build\Release\TrackType.exe  # Windows
 ```
 
@@ -127,9 +125,9 @@ time that language is selected.
 
 | Platform | Path |
 |---|---|
-| macOS | `~/Library/Application Support/TrackType/translations/` |
+| macOS | `~/Library/Application Support/TrackType/TrackType/translations/` |
 | Windows | `%LOCALAPPDATA%\TrackType\TrackType\translations\` |
-| Linux | `~/.local/share/TrackType/translations/` |
+| Linux | `~/.local/share/TrackType/TrackType/translations/` |
 
 ### Adding a new language
 

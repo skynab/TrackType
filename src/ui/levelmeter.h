@@ -7,8 +7,8 @@ class QPropertyAnimation;
 QT_END_NAMESPACE
 
 // Small horizontal microphone-level meter for the toolbar.  It subclasses
-// QProgressBar so it inherits the app-wide orange progress-bar style (see
-// BASE_STYLE in mainwindow.cpp) and animates smoothly toward each new input
+// QProgressBar so it inherits the orange progress-bar style of
+// styles/toolbar.qss and animates smoothly toward each new input
 // level so the bar glides instead of flickering with every audio buffer.
 class LevelMeter : public QProgressBar
 {
