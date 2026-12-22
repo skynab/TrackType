@@ -6,6 +6,7 @@
 #include <deque>
 
 #include "transcriptprocessor.h"
+#include "typedtext.h"
 
 class PcmSource;
 class SttEngine;
@@ -16,11 +17,11 @@ class TextSink;
 //
 //      PcmSource → SttEngine → TranscriptProcessor → TextSink
 //
-//  It owns the session's state (dictating, paused, what recognition is doing)
-//  and the bookkeeping that goes with it: the live partial on screen, which
-//  the next partial or the final replaces, and the last committed text, for
-//  undo.  Of the model it knows only whether one is loaded (isReady()): how far
-//  a model download or load has come, and why it failed, is AppController's.
+//  It owns the session's state (dictating, paused, what recognition is doing);
+//  TypedText keeps what is on screen: the live partial, which the next partial
+//  or the final replaces, and the last committed text, for undo.  Of the model
+//  it knows only whether one is loaded (isReady()): how far a model download or
+//  load has come, and why it failed, is AppController's.
 //
 //  No GUI.  The toolbar, tray and hotkey call start()/stop()/togglePause()/
 //  undoLastInjection() and show status(); tests drive it with fakes.  The
@@ -49,7 +50,7 @@ public:
     bool   isReady() const     { return m_modelReady; }   // a model is loaded: a session can start
     bool   isDictating() const { return m_dictating; }
     bool   isPaused() const    { return m_dictating && m_session.paused; }
-    bool   canUndo() const     { return m_lastInjectedLen > 0; }
+    bool   canUndo() const     { return m_typed.canUndo(); }
     // Worked out from the above, so it cannot disagree with them.
     Status status() const;
 
@@ -76,8 +77,9 @@ public slots:
     void stop();
     // Stop typing recognized text, keeping recognition running.  Dictating only.
     void togglePause();
-    // Delete the last committed text, if it can be.  errorOccurred() if the
-    // sink could not.
+    // Delete the last committed text, if it can be.  A live partial after it is
+    // deleted too, until the next partial or the final types it again.
+    // errorOccurred() if the sink could not.
     void undoLastInjection();
 
 signals:
@@ -106,7 +108,9 @@ private:
     // Run `change`, then send statusChanged() if status() is not what it was.
     template <typename Change> void changeStatus(Change&& change);
     void setActivity(Status activity);
-    void setLastInjected(int length);
+    // Run `change` on m_typed, then send undoAvailableChanged() if canUndo() is
+    // not what it was.  Returns what `change` does: why it could not type.
+    template <typename Change> QString changeTyped(Change&& change);
     void reportTypingFailure(const QString& message);
 
     // How long "Injecting" shows before falling back to "Listening".
@@ -117,13 +121,11 @@ private:
     TextSink*  m_sink;
 
     // What a session needs to type its finals: they go by its own formatting,
-    // retract its own live partial, and are not typed if it was paused.
+    // and are not typed if it was paused.
     struct Session
     {
         TranscriptProcessor processor;   // recognition → text to type
         bool paused = false;
-        // In Backspace presses (Keystrokes::count), not QChars.
-        int  pendingPartialLen = 0;      // the live partial on screen
     };
 
     // The current session, or the last one while not dictating.
@@ -134,6 +136,8 @@ private:
     // final before a session's stopped() is that session's, and every partial
     // before it is stale.
     std::deque<Session> m_ending;
+    // What is on screen, whichever session typed it.
+    TypedText m_typed;
 
     bool   m_modelReady     = false;
     bool   m_dictating      = false;
@@ -141,5 +145,4 @@ private:
     // What recognition is doing while dictating and not paused: Listening,
     // Transcribing or Injecting.
     Status m_activity = Status::Listening;
-    int    m_lastInjectedLen = 0;   // the last committed final, in Backspace presses
 };

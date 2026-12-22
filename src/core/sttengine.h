@@ -72,7 +72,9 @@ signals:
     // emitted repeatedly and superseded before the matching finalTranscript().
     void partialTranscript(const QString& text);
 
-    // Stable, finalized text for a completed utterance/segment.
+    // Stable, finalized text for a completed utterance/segment.  Every utterance
+    // that sent a partialTranscript() ends with one, empty if there turned out
+    // to be nothing to type (only noise, or it could not be decoded).
     void finalTranscript(const QString& text);
 
     // loadModel() completed successfully; the engine is now ready.

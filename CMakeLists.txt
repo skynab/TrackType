@@ -116,6 +116,7 @@ add_library(tracktype_core STATIC
     src/core/textnormalizer.cpp      src/core/textnormalizer.h
     src/core/threadedsttengine.cpp   src/core/threadedsttengine.h
     src/core/transcriptprocessor.cpp src/core/transcriptprocessor.h
+    src/core/typedtext.cpp           src/core/typedtext.h
     src/core/utterancesegmenter.cpp  src/core/utterancesegmenter.h
 )
 target_include_directories(tracktype_core PUBLIC src/core)

@@ -419,7 +419,9 @@ void ThreadedSttEngineTest::decodeFailureIsReportedOncePerSession()
     r.engine->feedAudio(utterance() + utterance());
     QVERIFY(stopAndWait(*r.engine));
     QCOMPARE(errors.count(), 1);
-    QCOMPARE(finals.count(), 0);
+    QCOMPARE(finals.count(), 2);   // each utterance still ends, without text
+    for (const QList<QVariant>& args : finals)
+        QCOMPARE(args.at(0).toString(), QString());
 
     r.engine->start();
     r.engine->feedAudio(utterance());

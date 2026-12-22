@@ -100,7 +100,7 @@ struct ClipResult
     QString        name;
     QString        reference;
     QString        hypothesis;
-    QStringList    segments;       // one per finalTranscript, i.e. per utterance
+    QStringList    segments;       // one per finalTranscript with text
     Wer::Alignment wer;
     int            audioMs = 0;    // clip + tail silence
     qint64         wallMs  = 0;
@@ -199,7 +199,7 @@ void DictationEval::evaluateClips()
     WhisperSttEngine engine;
     connect(&engine, &SttEngine::stopped, &engine, [&]{ ++stops; });
     connect(&engine, &SttEngine::finalTranscript, &engine,
-            [&](const QString& t){ finals << t; });
+            [&](const QString& t){ if (!t.isEmpty()) finals << t; });
     connect(&engine, &SttEngine::errorOccurred, &engine,
             [&](const QString& m){ errors << m; });
     connect(&engine, &SttEngine::modelLoadFailed, &engine,

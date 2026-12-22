@@ -34,6 +34,8 @@ private slots:
     void undoRemovesLastFinal();
     void partialsPreviewedButNotTypedByDefault();
     void livePartialsAreReplacedByFinal();
+    void emptyFinalRetractsTheLivePartial();
+    void emptyFinalAfterStopRetractsTheLivePartial();
     void pausedFinalsAreNotTyped();
     void finalFlushedAfterStopIsTyped();
     void finalFlushedAfterPausedStopIsNotTyped();
@@ -54,6 +56,8 @@ private slots:
     void failedPartialIsNotRetracted();
     void failedRetractionDoesNotTypeTheFinal();
     void failedUndoIsReported();
+    void undoDuringALivePartial();
+    void undoBeforeTheEndedSessionsFinal();
 
 private:
     void makeReady();
@@ -295,6 +299,42 @@ void DictationControllerTest::livePartialsAreReplacedByFinal()
         QStringLiteral("bs:9"), QStringLiteral("type:Hello world."),
     }));
     QCOMPARE(m_sink->text, QStringLiteral("Hello world."));
+}
+
+// A noise previewed as words turns out to be nothing: its text goes, and what
+// was typed before can still be undone.
+void DictationControllerTest::emptyFinalRetractsTheLivePartial()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_ctl->start();
+    emit m_engine->finalTranscript(QStringLiteral("Hello."));
+    QSignalSpy preview(m_ctl, &DictationController::previewChanged);
+    emit m_engine->partialTranscript(QStringLiteral("(cough)"));
+    QCOMPARE(m_ctl->status(), Status::Transcribing);
+
+    emit m_engine->finalTranscript(QString());
+    QCOMPARE(m_sink->text, QStringLiteral("Hello."));
+    QCOMPARE(m_ctl->status(), Status::Listening);
+    QCOMPARE(preview.last().at(0).toString(), QString());
+
+    m_ctl->undoLastInjection();
+    QCOMPARE(m_sink->text, QString());
+}
+
+void DictationControllerTest::emptyFinalAfterStopRetractsTheLivePartial()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_ctl->start();
+    emit m_engine->partialTranscript(QStringLiteral("(cough)"));
+    m_ctl->stop();
+    m_status->clear();
+
+    emit m_engine->finalTranscript(QString());
+    m_engine->finishStopping();
+    QCOMPARE(m_sink->text, QString());
+    QVERIFY(statuses().isEmpty());   // stays Idle
 }
 
 void DictationControllerTest::pausedFinalsAreNotTyped()
@@ -665,6 +705,48 @@ void DictationControllerTest::failedUndoIsReported()
     m_ctl->undoLastInjection();
     QCOMPARE(errors.count(), 1);
     QVERIFY(!m_ctl->canUndo());
+}
+
+// Backspace deletes at the caret, where the partial is: undo takes both, and
+// the final types its own text again.
+void DictationControllerTest::undoDuringALivePartial()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_sink->text = QStringLiteral("Mine|");
+    m_ctl->start();
+    emit m_engine->finalTranscript(QStringLiteral("hello there."));
+    emit m_engine->partialTranscript(QStringLiteral("next bit"));
+    QSignalSpy undo(m_ctl, &DictationController::undoAvailableChanged);
+
+    m_ctl->undoLastInjection();
+    QCOMPARE(m_sink->text, QStringLiteral("Mine|"));
+    QVERIFY(!m_ctl->canUndo());
+    QCOMPARE(undo.count(), 1);
+
+    emit m_engine->finalTranscript(QStringLiteral("next bit done."));
+    QCOMPARE(m_sink->text, QStringLiteral("Mine| Next bit done."));
+    m_ctl->undoLastInjection();
+    QCOMPARE(m_sink->text, QStringLiteral("Mine|"));
+}
+
+// The partial of a session that was stopped is still on screen until its final
+// comes, even once a new session has started.
+void DictationControllerTest::undoBeforeTheEndedSessionsFinal()
+{
+    m_ctl->setInjectPartials(true);
+    makeReady();
+    m_ctl->start();
+    emit m_engine->finalTranscript(QStringLiteral("one."));
+    emit m_engine->partialTranscript(QStringLiteral("two"));
+    m_ctl->stop();
+    m_ctl->start();
+
+    m_ctl->undoLastInjection();
+    QCOMPARE(m_sink->text, QString());
+    emit m_engine->finalTranscript(QStringLiteral("two."));
+    m_engine->finishStopping();
+    QCOMPARE(m_sink->text, QStringLiteral(" Two."));
 }
 
 QTEST_GUILESS_MAIN(DictationControllerTest)

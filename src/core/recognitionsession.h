@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QString>
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "languagepolicy.h"
@@ -56,9 +57,12 @@ public:
         std::function<int()> lagMs;
         // A preview of the utterance in progress; the next one replaces it.
         std::function<void(const QString& text)> partial;
-        // The finished utterance's text.
+        // The finished utterance's text.  Called once for every utterance
+        // decoded, even with nothing to type (only noise, or the decode failed):
+        // empty then, so the caller can drop the utterance's partials.
         std::function<void(const QString& text)> final;
-        // A decode failed (first time this session only).
+        // A decode failed (first time this session only).  For a final's
+        // decode, called after final().
         std::function<void()> failed;
     };
 
@@ -94,7 +98,8 @@ private:
     bool partialAllowed() const;
     int  decodePartial(const QByteArray& pcm);
     void decodeFinal(const QByteArray& pcm, int voicedMs);
-    QString decode(const QByteArray& pcm, bool partial, int voicedMs);
+    void reportFailure();
+    std::optional<QString> decode(const QByteArray& pcm, bool partial, int voicedMs);
     QString chooseLanguage(const std::vector<float>& samples, bool partial, int voicedMs);
     void rememberContext(const QString& text);
 

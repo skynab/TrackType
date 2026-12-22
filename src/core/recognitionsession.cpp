@@ -63,29 +63,42 @@ int RecognitionSession::decodePartial(const QByteArray& pcm)
 {
     QElapsedTimer cost;
     cost.start();
-    const QString text = decode(pcm, /*partial*/ true, 0);
-    if (!text.isEmpty() && m_handlers.partial)
-        m_handlers.partial(text);
+    const std::optional<QString> text = decode(pcm, /*partial*/ true, 0);
+    if (!text)
+        reportFailure();
+    else if (!text->isEmpty() && m_handlers.partial)
+        m_handlers.partial(*text);
     return int(cost.elapsed());
 }
 
 void RecognitionSession::decodeFinal(const QByteArray& pcm, int voicedMs)
 {
-    const QString text = decode(pcm, /*partial*/ false, voicedMs);
-    if (text.isEmpty())
-        return;
+    const std::optional<QString> text = decode(pcm, /*partial*/ false, voicedMs);
+    // Even with no text: its partials may be on screen, and this ends them.
     if (m_handlers.final)
-        m_handlers.final(text);
-    rememberContext(text);
+        m_handlers.final(text.value_or(QString()));
+    // After the final, so the failure is what the user is left looking at.
+    if (!text)
+        reportFailure();
+    else if (!text->isEmpty())
+        rememberContext(*text);
+}
+
+void RecognitionSession::reportFailure()
+{
+    if (m_failureReported || !m_handlers.failed)
+        return;
+    m_failureReported = true;
+    m_handlers.failed();
 }
 
 // `partial`: a quick preview; otherwise the final text, for an utterance with
-// `voicedMs` of speech.  Empty when nothing was said or decoding failed.
-QString RecognitionSession::decode(const QByteArray& pcm, bool partial, int voicedMs)
+// `voicedMs` of speech.  Empty when nothing was said, nullopt if decoding failed.
+std::optional<QString> RecognitionSession::decode(const QByteArray& pcm, bool partial, int voicedMs)
 {
     const qsizetype n = pcm.size() / PcmFormat::kBytesPerSample;
     if (n <= 0 || !m_decoder)
-        return {};
+        return QString();
 
     std::vector<float> samples(static_cast<size_t>(n));
     for (qsizetype i = 0; i < n; ++i)
@@ -100,15 +113,7 @@ QString RecognitionSession::decode(const QByteArray& pcm, bool partial, int voic
     if (m_options.useContext)
         request.prompt = m_context;
 
-    const std::optional<QString> text = m_decoder->transcribe(samples, request);
-    if (!text) {
-        if (!m_failureReported && m_handlers.failed) {
-            m_failureReported = true;
-            m_handlers.failed();
-        }
-        return {};
-    }
-    return *text;
+    return m_decoder->transcribe(samples, request);
 }
 
 // The language for this decode (see LanguagePolicy): a code, or "auto" to let

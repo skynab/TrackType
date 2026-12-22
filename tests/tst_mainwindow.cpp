@@ -349,7 +349,14 @@ void MainWindowTest::trayShowsAndHidesTheWindow()
     m_window->hide();
     auto* tray = m_window->findChild<TrayMenu*>();
     QVERIFY(tray);
+    // Another window has the focus each time the toolbar comes back, as in use.
+    // (The offscreen platform needs it too: it does not report that a hidden
+    // window lost the focus, so showing the same one again would change nothing.)
+    QWidget other;
+    other.show();
     for (const auto& request : {&TrayMenu::showHideRequested, &TrayMenu::iconActivated}) {
+        other.activateWindow();
+        QTRY_VERIFY(other.isActiveWindow());
         emit (tray->*request)();
         QVERIFY(m_window->isVisible());
         QTRY_VERIFY(m_window->isActiveWindow());

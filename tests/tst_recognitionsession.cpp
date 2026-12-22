@@ -22,6 +22,7 @@ public:
     bool      multilingual = false;
     Detection detection{QStringLiteral("de"), 0.9f};
     bool      fail = false;
+    bool      noise = false;   // finals have no text, as for a cough
     int       detections = 0;
     QList<Request> requests;
 
@@ -39,6 +40,8 @@ public:
             return std::nullopt;
         if (request.preview)
             return QStringLiteral("partial");
+        if (noise)
+            return QString();
         return QStringLiteral("final %1").arg(++m_finals);
     }
 
@@ -70,13 +73,14 @@ struct Harness
     QStringList partials;
     QStringList finals;
     int         failures = 0;
+    qsizetype   finalsAtFailure = 0;   // how many had come at the last failure
     int         lag = 0;   // what lagMs() answers
 
     RecognitionSession session{{
         [this]{ return lag; },
         [this](const QString& t){ partials << t; },
         [this](const QString& t){ finals << t; },
-        [this]{ ++failures; },
+        [this]{ ++failures; finalsAtFailure = finals.size(); },
     }};
 
     Harness() { session.setDecoder(&decoder); }
@@ -103,7 +107,9 @@ private slots:
     void contextPromptsTheNextDecode();
     void contextIsCutAtAWordBoundary();
     void partialsSkippedWhileBehindOrEnding();
+    void utteranceWithoutTextStillEnds();
     void failureReportedOncePerSession();
+    void failureFollowsItsFinal();
     void withoutDecoderAudioIsIgnored();
     void newDecoderDropsTheOpenUtterance();
     void endSessionFinalizesTheOpenUtterance();
@@ -224,6 +230,33 @@ void RecognitionSessionTest::partialsSkippedWhileBehindOrEnding()
     QVERIFY(h.decoder.previews().size() > 0);
 }
 
+// The partials of a noise may be on screen: an empty final ends them.
+void RecognitionSessionTest::utteranceWithoutTextStillEnds()
+{
+    Harness h;
+    h.session.setOptions({5, true});
+    h.decoder.noise = true;
+    h.say();
+    QVERIFY(!h.partials.isEmpty());
+    QCOMPARE(h.finals, QStringList{QString()});
+    QCOMPARE(h.failures, 0);
+
+    h.decoder.noise = false;
+    h.say();
+    QCOMPARE(h.finals, (QStringList{QString(), QStringLiteral("final 1")}));
+    QCOMPARE(h.decoder.finals().last().prompt, QString());   // nothing to continue
+}
+
+void RecognitionSessionTest::failureFollowsItsFinal()
+{
+    Harness h;
+    h.lag = -1;   // no partials: the final is what fails
+    h.decoder.fail = true;
+    h.say();
+    QCOMPARE(h.failures, 1);
+    QCOMPARE(h.finalsAtFailure, 1);
+}
+
 void RecognitionSessionTest::failureReportedOncePerSession()
 {
     Harness h;
@@ -231,7 +264,7 @@ void RecognitionSessionTest::failureReportedOncePerSession()
     h.say();
     h.say();
     QCOMPARE(h.failures, 1);
-    QVERIFY(h.finals.isEmpty());
+    QCOMPARE(h.finals, (QStringList{QString(), QString()}));   // both still end
     QVERIFY(h.partials.isEmpty());
 
     h.session.endSession();

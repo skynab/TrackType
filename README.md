@@ -160,6 +160,8 @@ TrackType/
     │                       headless (tracktype_core)
     │   ├── dictationcontroller — The dictation session (mic → speech recognition →
     │   │                         typed text), with no GUI; driven by the toolbar/tray/hotkey
+    │   ├── typedtext           — What was typed and can be taken back: the live
+    │   │                         partial and the last text, for undo
     │   ├── utterancesegmenter  — Splits the audio stream into utterances; paces previews
     │   ├── recognitionsession  — What is decoded and how (language, beam, prompt), over
     │   │                         any SpeechDecoder; unit-tested with a fake one

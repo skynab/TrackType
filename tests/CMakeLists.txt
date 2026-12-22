@@ -43,6 +43,7 @@ tracktype_test(SpeechDetector      tst_speechdetector.cpp      tracktype_core)  
 tracktype_test(TextNormalizer      tst_textnormalizer.cpp      tracktype_core)  # spacing/capitalization
 tracktype_test(ThreadedSttEngine   tst_threadedsttengine.cpp   tracktype_core)  # recognizer thread: loads, backlog, stopping
 tracktype_test(TranscriptProcessor tst_transcriptprocessor.cpp tracktype_core)  # command map + dictation passthrough
+tracktype_test(TypedText           tst_typedtext.cpp           tracktype_core)  # live partial and committed text: replace, commit, undo
 tracktype_test(UtteranceSegmenter  tst_utterancesegmenter.cpp  tracktype_core)  # utterances, lead-in, partial pacing, length cap
 # Theme: the style sheets' colour tokens, and the sheets themselves, embedded
 # with the rest of the app's resources.
