@@ -55,8 +55,10 @@ signals:
     // receiver that takes calls from any thread does not wait for the owner's.
     // The first may come before start() returns.
     void bufferReady(const QByteArray& pcm);
-    // The input level in [0, 1] (RMS of each buffer), for a live meter.
+    // The input level in [0, 1] (RMS of each buffer), for a live meter.  0 when
+    // capture ends, and none after that.
     void levelChanged(qreal level);
-    // Capture could not run.  `message` is human-readable for the UI.
+    // Capture could not start, or ended by itself (the input was unplugged):
+    // isCapturing() is false.  `message` is human-readable for the UI.
     void captureError(const QString& message);
 };

@@ -1,11 +1,13 @@
 #pragma once
 
+#include <QByteArray>
 #include <QList>
 #include <QString>
 
 #include "pcmsource.h"
 
 QT_BEGIN_NAMESPACE
+class QMediaDevices;
 class QThread;
 QT_END_NAMESPACE
 
@@ -49,15 +51,23 @@ public:
 
 public slots:
     // bufferReady() (on the capture thread), levelChanged() and captureError()
-    // (no input device, or the device/format could not be opened) come from
-    // PcmSource.
+    // (no input device, the device/format could not be opened, or the device
+    // was unplugged while capturing) come from PcmSource.
     void start() override;
     void stop() override;
 
+private slots:
+    // The device in use is gone, or stopped by itself: end the capture and say so.
+    void onDeviceLost();
+
 private:
+    void onInputsChanged();
+
     QThread*       m_thread = nullptr;
     CaptureWorker* m_worker = nullptr;   // lives on m_thread
+    QMediaDevices* m_devices = nullptr;  // says when a device comes or goes
     QString        m_requestedId;        // persisted id ("" → system default)
     bool           m_capturing = false;
-    int            m_session   = 0;      // tags the levels of each start()
+    int            m_session   = 0;      // tags what the worker sends for each start()
+    QByteArray     m_deviceId;           // the device being captured (QAudioDevice::id())
 };

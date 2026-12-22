@@ -17,6 +17,7 @@ class AudioCaptureTest : public QObject
 private slots:
     void startStop_loopIsClean();
     void buffersDoNotWaitForTheOwnersThread();
+    void lostDeviceEndsCaptureOnce();
 };
 
 void AudioCaptureTest::startStop_loopIsClean()
@@ -61,7 +62,9 @@ void AudioCaptureTest::buffersDoNotWaitForTheOwnersThread()
     }, Qt::DirectConnection);
     QThread* levelThread = nullptr;
     int levels = 0;
-    connect(&cap, &PcmSource::levelChanged, this, [&](qreal){
+    qreal lastLevel = -1;
+    connect(&cap, &PcmSource::levelChanged, this, [&](qreal level){
+        lastLevel = level;
         levelThread = QThread::currentThread();
         ++levels;
     }, Qt::DirectConnection);
@@ -86,7 +89,29 @@ void AudioCaptureTest::buffersDoNotWaitForTheOwnersThread()
     const int atStop = buffers;
     QTest::qWait(200);   // anything already queued is delivered now, or never
     QCOMPARE(buffers.load(), atStop);
-    QCOMPARE(levels, levelsBefore);
+    QCOMPARE(levels, levelsBefore + 1);   // only stop()'s own: silence
+    QCOMPARE(lastLevel, 0.0);
+}
+
+// A device cannot be unplugged here, so the loss is reported by hand.
+void AudioCaptureTest::lostDeviceEndsCaptureOnce()
+{
+    AudioCapture cap;
+    QSignalSpy errors(&cap, &PcmSource::captureError);
+    QVERIFY(QMetaObject::invokeMethod(&cap, "onDeviceLost"));
+    QCOMPARE(errors.count(), 0);   // not capturing: nothing was lost
+
+    cap.start();
+    if (!cap.isCapturing())
+        QSKIP("no microphone");
+    QVERIFY(QMetaObject::invokeMethod(&cap, "onDeviceLost"));
+    QVERIFY(!cap.isCapturing());
+    QVERIFY(QMetaObject::invokeMethod(&cap, "onDeviceLost"));   // both ways of telling
+    QCOMPARE(errors.count(), 1);
+
+    cap.start();   // and it can start again
+    QVERIFY(cap.isCapturing());
+    QCOMPARE(errors.count(), 1);
 }
 
 QTEST_MAIN(AudioCaptureTest)

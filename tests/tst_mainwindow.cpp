@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QProgressDialog>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
 #include <QSettings>
@@ -55,6 +56,7 @@ private slots:
     void closingHidesOrQuits();
     void trayQuitsWhateverClosingDoes();
     void onlyOneSettingsDialog();
+    void unpluggedMicrophoneShows();
 
 private:
     // The controller over the fakes, with `settings` saved, and the window.
@@ -453,6 +455,23 @@ void MainWindowTest::onlyOneSettingsDialog()
     });
     emit tray->settingsRequested();
     QVERIFY(reopened);
+}
+
+// The session ends, says why, and the level meter falls back to nothing.
+void MainWindowTest::unpluggedMicrophoneShows()
+{
+    makeWindow();
+    makeReady();
+    m_app->setDictating(true);
+    auto* meter = m_window->findChild<QProgressBar*>();
+    emit m_source->levelChanged(0.5);
+    QTRY_VERIFY(meter->value() > 50);
+
+    m_source->unplug();
+    QVERIFY(!m_app->isDictating());
+    QVERIFY(!button("dictateButton")->isChecked());
+    QCOMPARE(statusText(), QStringLiteral("The microphone was disconnected."));
+    QTRY_COMPARE(meter->value(), 0);
 }
 
 QTEST_MAIN(MainWindowTest)

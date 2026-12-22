@@ -38,7 +38,16 @@ public:
     {
         if (m_capturing && !lastRead.isEmpty())
             emit bufferReady(lastRead);
+        const bool was = m_capturing;
         m_capturing = false;
+        if (was)
+            emit levelChanged(0);
+    }
+    // What the real one does when the microphone is unplugged.
+    void unplug()
+    {
+        stop();
+        emit captureError(QStringLiteral("The microphone was disconnected."));
     }
 
 private:

@@ -30,8 +30,11 @@ public:
     // default); its levels carry `session`.
     Opened open(const QString& deviceId, int session);
     void   close();
+    QByteArray deviceId() const { return m_device.id(); }
 
 signals:
+    // The device stopped without being told to (it was unplugged, say).
+    void lost(int session);
     void captured(const QByteArray& pcm);
     void measured(qreal level, int session);
 
@@ -123,13 +126,21 @@ CaptureWorker::Opened CaptureWorker::open(const QString& deviceId, int session)
     // has it.
     m_source->setBufferSize(m_format.bytesForDuration(qint64(kBufferMs) * 1000));
     m_io = m_source->start();   // pull mode: read from the returned QIODevice
-    if (!m_io) {
+    if (!m_io || m_source->state() == QAudio::StoppedState) {
         qCWarning(lcAudio, "failed to start capture (state %d)",
                  int(m_source->state()));
         close();
         return Opened::CannotOpen;
     }
     connect(m_io, &QIODevice::readyRead, this, &CaptureWorker::onReadyRead);
+    // close() disconnects this first, so a stop seen here is not ours.
+    connect(m_source, &QAudioSource::stateChanged, this, [this](QAudio::State state){
+        if (state != QAudio::StoppedState)
+            return;
+        qCWarning(lcAudio, "'%s' stopped by itself (error %d)",
+                  qPrintable(m_device.description()), int(m_source->error()));
+        emit lost(m_session);
+    });
     m_reportedFullBuffer = false;
     qCDebug(lcAudio, "capturing from '%s' (%d Hz, %d ch, sample format %d; "
             "buffer %lld bytes = %lld ms)",
@@ -147,8 +158,8 @@ void CaptureWorker::close()
         m_io = nullptr;          // owned by m_source; do not delete separately
     }
     if (m_source) {
-        m_source->stop();
         m_source->disconnect(this);
+        m_source->stop();
         // Delete synchronously (not deleteLater): QAudioSource's destructor tears
         // down the backend stream and its audio thread here and now, so rapid
         // start/stop toggling can never accumulate live sources or threads.
@@ -218,6 +229,15 @@ AudioCapture::AudioCapture(QObject* parent)
             emit levelChanged(level);
     });
 
+    // A device that goes away: some backends stop the source, others only drop
+    // the device from the list.
+    connect(m_worker, &CaptureWorker::lost, this, [this](int session){
+        if (session == m_session)   // not one closed since
+            onDeviceLost();
+    });
+    m_devices = new QMediaDevices(this);
+    connect(m_devices, &QMediaDevices::audioInputsChanged, this, &AudioCapture::onInputsChanged);
+
     m_thread->start();
 }
 
@@ -265,7 +285,10 @@ void AudioCapture::start()
     const int     session  = ++m_session;
     const QString deviceId = m_requestedId;
     CaptureWorker::Opened opened = CaptureWorker::Opened::CannotOpen;
-    onWorkerAndWait(m_worker, [&]{ opened = m_worker->open(deviceId, session); });
+    onWorkerAndWait(m_worker, [&]{
+        opened     = m_worker->open(deviceId, session);
+        m_deviceId = m_worker->deviceId();   // this thread waits meanwhile
+    });
 
     switch (opened) {
     case CaptureWorker::Opened::Ok:
@@ -286,6 +309,27 @@ void AudioCapture::stop()
         return;
     m_capturing = false;   // from here on, levels still on their way are dropped
     onWorkerAndWait(m_worker, [w = m_worker]{ w->close(); });
+    emit levelChanged(0);
+}
+
+void AudioCapture::onInputsChanged()
+{
+    if (!m_capturing)
+        return;
+    for (const QAudioDevice& d : QMediaDevices::audioInputs()) {
+        if (d.id() == m_deviceId)
+            return;
+    }
+    qCWarning(lcAudio, "the microphone in use is no longer there");
+    onDeviceLost();
+}
+
+void AudioCapture::onDeviceLost()
+{
+    if (!m_capturing)
+        return;
+    stop();
+    emit captureError(tr("The microphone was disconnected."));
 }
 
 #include "audiocapture.moc"
