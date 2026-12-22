@@ -5,13 +5,10 @@
 
 #include <QDir>
 #include <QFileInfo>
-#include <utility>
 
-ModelProvisioner::ModelProvisioner(const QString& modelsDir, Catalog catalog,
-                                   QObject* parent)
+ModelProvisioner::ModelProvisioner(const QString& modelsDir, QObject* parent)
     : QObject(parent)
     , m_modelsDir(modelsDir)
-    , m_catalog(std::move(catalog))
 {
 }
 

@@ -62,8 +62,9 @@ You can also put one of the catalog's model files there by hand (an offline
 install, say), or pick a different model in **Settings → Speech model**.  Any
 other whisper model in ggml format can go there too, as a `.bin` file of any
 name: Settings lists it by file name the next time it opens.  TrackType has
-nothing to check such a file against, so it is used as it is, and if it is
-removed the default model is used again.  The folder is:
+nothing to check such a file against, so it is used as it is.  While a chosen one
+is missing the default model is used; your choice is kept, and used again once
+the file is back.  The folder is:
 
 | Platform | Models folder |
 |---|---|

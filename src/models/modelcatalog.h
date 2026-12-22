@@ -1,7 +1,9 @@
 #pragma once
 
-#include <QString>
 #include <QList>
+#include <QString>
+
+#include <optional>
 
 // One selectable whisper model: from the download catalog, or a file the user
 // added, which has no URL, checksum or expected size.
@@ -18,34 +20,50 @@ struct ModelInfo {
 // from and how it is checked, and the folder model files live in.
 // ModelProvisioner finds or downloads the files.
 //
-// Like the UI translations (uilanguage.h), models live under the per-user
-// writable QStandardPaths::AppLocalDataLocation, here in a "models/"
-// subdirectory.  A user can drop a whisper model in ggml format there by hand
-// (a .bin file of any name): it is offered under its file name, and used as it
-// is, since there is nothing to check it against.
-namespace ModelCatalog {
+// A user can drop a whisper model in ggml format in that folder by hand (a .bin
+// file of any name): it is offered under its file name, and used as it is,
+// since there is nothing to check it against.
+//
+// A plain value: Application makes the app's, tests make one over a folder and
+// models of their own.
+class ModelCatalog
+{
+public:
+    // `modelsDir` is the folder model files live in (defaultModelsDir() in the
+    // app); it need not exist.  `offered` are the models to download, default
+    // first; there must be one.
+    explicit ModelCatalog(const QString& modelsDir,
+                          const QList<ModelInfo>& offered = builtIn());
 
-// Default model used on first run ("ggml-base.en.bin").
-QString defaultModelName();
+    // The models TrackType offers for download (default first).
+    static QList<ModelInfo> builtIn();
+    // Default model used on first run ("ggml-base.en.bin").
+    static QString defaultModelName();
+    // Like the UI translations (uilanguage.h), models live under the per-user
+    // writable folder: <AppLocalDataLocation>/models.
+    static QString defaultModelsDir();
 
-// The download catalog (default first).
-QList<ModelInfo> all();
+    QString modelsDir() const { return m_modelsDir; }
 
-// Selectable models for the settings UI: the catalog, then the models the user
-// added, by name.  Looks in the folder each time, so a new file shows up.
-QList<ModelInfo> available();
+    // Selectable models for the settings UI: the ones offered for download,
+    // then the models the user added, by name.  Looks in the folder each time,
+    // so a new file shows up.
+    QList<ModelInfo> available() const;
 
-// The entry for `name`, from the catalog or for a file the user added, or the
-// default entry if it is neither (any more).
-ModelInfo modelInfo(const QString& name);
+    // The entry for `name`: a model offered for download, or a file the user
+    // added.  Nothing if it is neither (any more).
+    std::optional<ModelInfo> find(const QString& name) const;
 
-// `model`'s label in the current UI language (context "ModelCatalog").
-QString displayLabel(const ModelInfo& model);
+    // The model to use when `name` was chosen: find(), else the default.
+    ModelInfo modelInfo(const QString& name) const;
 
-// <AppLocalDataLocation>/models (ModelProvisioner finds and downloads files there)
-QString modelsDir();
+    // `model`'s label in the current UI language (context "ModelCatalog").
+    static QString displayLabel(const ModelInfo& model);
 
-// Have modelsDir() be `dir` instead (tests); empty: the folder above again.
-void setModelsDir(const QString& dir);
+private:
+    std::optional<ModelInfo> offeredModel(const QString& name) const;
+    std::optional<ModelInfo> addedModel(const QString& name) const;
 
-} // namespace ModelCatalog
+    QString          m_modelsDir;
+    QList<ModelInfo> m_offered;
+};

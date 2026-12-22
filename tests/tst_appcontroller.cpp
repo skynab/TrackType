@@ -7,9 +7,11 @@
 #include <QUrl>
 
 #include <memory>
+#include <optional>
 
 #include "appcontroller.h"
 #include "fakes.h"
+#include "testmodel.h"
 #include "modelprovisioner.h"
 
 // AppController with fakes for the microphone, the recognizer and the focused
@@ -47,6 +49,7 @@ private slots:
     void settingsAreLoadedFromTheStore();
     void applySavesAndReportsTheSettings();
     void windowStateIsSavedApart();
+    void missingModelKeepsTheChoice();
 
 private:
     // A controller over the fakes, with `settings` saved in its settings file.
@@ -54,8 +57,8 @@ private:
     // The same, started and its model loaded.
     void makeReady(const AppSettings& settings = AppSettings{});
     QString modelPath(const QString& name) const { return m_dir.filePath(name); }
-    // The catalog entry for `name`, describing the stand-in.
-    ModelInfo standIn(const QString& name) const;
+    // `m` from the catalog, describing the stand-in.
+    ModelInfo standIn(ModelInfo m) const;
 
     QTemporaryDir     m_dir;
     // A new file per test: QSettings caches an open file per process, so
@@ -65,6 +68,7 @@ private:
     FakeSource*       m_source = nullptr;
     FakeEngine*       m_engine = nullptr;
     FakeSink*         m_sink   = nullptr;
+    std::optional<ModelCatalog> m_catalog;   // the real one, of stand-ins
     ModelProvisioner* m_models = nullptr;
     AppController*    m_app    = nullptr;
 };
@@ -74,18 +78,21 @@ void AppControllerTest::initTestCase()
     QVERIFY(m_dir.isValid());
     // Stand-ins for downloaded models, and the "remote" copies to download.
     QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("remote")));
-    for (const ModelInfo& m : ModelCatalog::all()) {
+    for (const ModelInfo& m : ModelCatalog::builtIn()) {
         for (const QString& path : {modelPath(m.name), m_dir.filePath("remote/" + m.name)}) {
             QFile f(path);
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("model");
         }
     }
+    QList<ModelInfo> offered;
+    for (const ModelInfo& m : ModelCatalog::builtIn())
+        offered << standIn(m);
+    m_catalog.emplace(m_dir.path(), offered);
 }
 
-ModelInfo AppControllerTest::standIn(const QString& name) const
+ModelInfo AppControllerTest::standIn(ModelInfo m) const
 {
-    ModelInfo m = ModelCatalog::modelInfo(name);
     m.url    = QUrl::fromLocalFile(m_dir.filePath("remote/" + m.name)).toString();
     m.sha256 = QString::fromLatin1(
         QCryptographicHash::hash("model", QCryptographicHash::Sha256).toHex());
@@ -98,9 +105,7 @@ void AppControllerTest::init()
     m_source = new FakeSource;
     m_engine = new FakeEngine;
     m_sink   = new FakeSink;
-    m_models = new ModelProvisioner(m_dir.path(), [this](const QString& name){
-        return standIn(name);
-    });
+    m_models = new ModelProvisioner(m_dir.path());
     m_store  = std::make_unique<QSettings>(
         m_dir.filePath(QStringLiteral("settings-%1.ini").arg(++m_storeCount)),
         QSettings::IniFormat);
@@ -120,7 +125,7 @@ void AppControllerTest::cleanup()
 void AppControllerTest::makeController(const AppSettings& settings)
 {
     settings.save(*m_store);
-    m_app = new AppController(m_source, m_engine, m_sink, m_models, m_store.get());
+    m_app = new AppController(m_source, m_engine, m_sink, m_models, &*m_catalog, m_store.get());
 }
 
 void AppControllerTest::makeReady(const AppSettings& settings)
@@ -475,7 +480,7 @@ void AppControllerTest::settingsAreLoadedFromTheStore()
 {
     m_store->setValue("stt/language", "de");
     m_store->setValue("window/opacity", 5.0);   // out of range
-    m_app = new AppController(m_source, m_engine, m_sink, m_models, m_store.get());
+    m_app = new AppController(m_source, m_engine, m_sink, m_models, &*m_catalog, m_store.get());
     // English-only default model: decodes English whatever was stored.
     QCOMPARE(m_app->settings().sttLanguage, QStringLiteral("en"));
     QCOMPARE(m_app->settings().windowOpacity, 1.0);
@@ -522,6 +527,38 @@ void AppControllerTest::windowStateIsSavedApart()
     QCOMPARE(m_app->windowState().position, std::optional<QPoint>(QPoint(310, 75)));
     // Only the position is written: no preference is saved with it.
     QCOMPARE(m_store->allKeys().size(), before.size() + 1);
+}
+
+// The user's own model is gone for a while: the default stands in, saving other
+// settings keeps the choice, and it is used again once the file is back.
+void AppControllerTest::missingModelKeepsTheChoice()
+{
+    AppSettings s;
+    s.sttModel    = QStringLiteral("mine.bin");
+    s.sttLanguage = QStringLiteral("fr");
+    makeReady(s);
+    QCOMPARE(m_engine->loadedPath, modelPath(ModelCatalog::defaultModelName()));
+    QCOMPARE(m_engine->languages, QStringList{QStringLiteral("en")});   // what that one decodes
+    QVERIFY(m_app->canDownloadModel());
+
+    const int loads = m_engine->loads;
+    s = m_app->settings();
+    s.alwaysOnTop = !s.alwaysOnTop;
+    m_app->applySettings(s);
+    QCOMPARE(m_engine->loads, loads);
+    AppSettings saved = AppSettings::load(*m_store);
+    QCOMPARE(saved.sttModel, QStringLiteral("mine.bin"));
+    QCOMPARE(saved.sttLanguage, QStringLiteral("fr"));
+
+    QFile file(modelPath(s.sttModel));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(TestModel::multilingual());
+    file.close();
+    const auto remove = qScopeGuard([&]{ file.remove(); });
+    m_app->applySettings(m_app->settings());
+    QCOMPARE(m_engine->loadedPath, modelPath(s.sttModel));
+    QCOMPARE(m_engine->languages.last(), QStringLiteral("fr"));
+    QVERIFY(!m_app->canDownloadModel());
 }
 
 QTEST_GUILESS_MAIN(AppControllerTest)

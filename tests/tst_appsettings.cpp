@@ -28,7 +28,7 @@ private slots:
     void storeIsTheFileExistingInstallsUse();
     void normalizedDefaultsAreUnchanged();
     void normalizedClampsOpacity();
-    void normalizedFixesUnknownModelAndLanguages();
+    void normalizedFixesMissingModelNameAndLanguages();
     void normalizedKeepsTheUsersModel();
     void normalizedEnglishOnlyModelDecodesEnglish();
     void normalizedPartialsOnlyWhenTyping();
@@ -40,6 +40,8 @@ private:
     static void compareAll(const AppSettings& got, const AppSettings& want);
 
     QTemporaryDir m_dir;
+    // Over a folder without models of the user's.
+    const ModelCatalog m_models{m_dir.filePath(QStringLiteral("models"))};
     QString       m_path;
     int           m_count = 0;
 };
@@ -288,47 +290,46 @@ void AppSettingsTest::storeIsTheFileExistingInstallsUse()
 void AppSettingsTest::normalizedDefaultsAreUnchanged()
 {
     const AppSettings defaults;
-    compareAll(defaults.normalized(), defaults);
-    QCOMPARE(defaults.normalized().language, defaults.language);
+    compareAll(defaults.normalized(m_models), defaults);
+    QCOMPARE(defaults.normalized(m_models).language, defaults.language);
 }
 
 void AppSettingsTest::normalizedClampsOpacity()
 {
     AppSettings s;
     s.windowOpacity = 0.0;   // e.g. a hand-edited file
-    QCOMPARE(s.normalized().windowOpacity, AppSettings::kMinOpacity);
+    QCOMPARE(s.normalized(m_models).windowOpacity, AppSettings::kMinOpacity);
     s.windowOpacity = 3.0;
-    QCOMPARE(s.normalized().windowOpacity, 1.0);
+    QCOMPARE(s.normalized(m_models).windowOpacity, 1.0);
     s.windowOpacity = 0.5;
-    QCOMPARE(s.normalized().windowOpacity, 0.5);
+    QCOMPARE(s.normalized(m_models).windowOpacity, 0.5);
 }
 
-void AppSettingsTest::normalizedFixesUnknownModelAndLanguages()
+void AppSettingsTest::normalizedFixesMissingModelNameAndLanguages()
 {
     AppSettings s;
-    s.sttModel = "ggml-gone.bin";
+    s.sttModel = "";
     s.language = "xx";
-    QCOMPARE(s.normalized().sttModel, ModelCatalog::defaultModelName());
-    QCOMPARE(s.normalized().language, QStringLiteral("en"));
+    QCOMPARE(s.normalized(m_models).sttModel, ModelCatalog::defaultModelName());
+    QCOMPARE(s.normalized(m_models).language, QStringLiteral("en"));
 
     s.sttModel    = "ggml-base.bin";   // multilingual
     s.sttLanguage = "not-a-language";
-    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("en"));
+    QCOMPARE(s.normalized(m_models).sttLanguage, QStringLiteral("en"));
     s.sttLanguage = "auto";
-    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("auto"));
+    QCOMPARE(s.normalized(m_models).sttLanguage, QStringLiteral("auto"));
     s.sttLanguage = "fr";
-    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("fr"));
+    QCOMPARE(s.normalized(m_models).sttLanguage, QStringLiteral("fr"));
     s.language = "fr";
-    QCOMPARE(s.normalized().language, QStringLiteral("fr"));
+    QCOMPARE(s.normalized(m_models).language, QStringLiteral("fr"));
 }
 
-// A model the user added is kept while its file is there, and its speech
-// language with it if it is multilingual.
+// A model the user added is kept, and its speech language with it if it is
+// multilingual, also while its file is missing.
 void AppSettingsTest::normalizedKeepsTheUsersModel()
 {
     QTemporaryDir models;
-    ModelCatalog::setModelsDir(models.path());
-    const auto restore = qScopeGuard([]{ ModelCatalog::setModelsDir({}); });
+    const ModelCatalog catalog(models.path());
     QFile file(models.filePath(QStringLiteral("mine.bin")));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(TestModel::multilingual());
@@ -337,12 +338,12 @@ void AppSettingsTest::normalizedKeepsTheUsersModel()
     AppSettings s;
     s.sttModel    = "mine.bin";
     s.sttLanguage = "fr";
-    QCOMPARE(s.normalized().sttModel, QStringLiteral("mine.bin"));
-    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("fr"));
+    QCOMPARE(s.normalized(catalog).sttModel, QStringLiteral("mine.bin"));
+    QCOMPARE(s.normalized(catalog).sttLanguage, QStringLiteral("fr"));
 
     QVERIFY(file.remove());
-    QCOMPARE(s.normalized().sttModel, ModelCatalog::defaultModelName());
-    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("en"));
+    QCOMPARE(s.normalized(catalog).sttModel, QStringLiteral("mine.bin"));   // it may come back
+    QCOMPARE(s.normalized(catalog).sttLanguage, QStringLiteral("fr"));
 }
 
 void AppSettingsTest::normalizedEnglishOnlyModelDecodesEnglish()
@@ -350,32 +351,32 @@ void AppSettingsTest::normalizedEnglishOnlyModelDecodesEnglish()
     AppSettings s;
     s.sttModel    = "ggml-small.en.bin";
     s.sttLanguage = "fr";
-    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("en"));
+    QCOMPARE(s.normalized(m_models).sttLanguage, QStringLiteral("en"));
 }
 
 void AppSettingsTest::normalizedPartialsOnlyWhenTyping()
 {
     AppSettings s;
     s.injectPartials = true;
-    QCOMPARE(s.normalized().injectPartials, true);
+    QCOMPARE(s.normalized(m_models).injectPartials, true);
     s.injectionMode = InjectionMode::ClipboardPaste;
-    QCOMPARE(s.normalized().injectPartials, false);
+    QCOMPARE(s.normalized(m_models).injectPartials, false);
 }
 
 void AppSettingsTest::normalizedEdgeHideOnlyWhenLocked()
 {
     AppSettings s;
     s.edgeHide = true;
-    QCOMPARE(s.normalized().edgeHide, false);
+    QCOMPARE(s.normalized(m_models).edgeHide, false);
     s.edgeLock = EdgeLock::Right;
-    QCOMPARE(s.normalized().edgeHide, true);
+    QCOMPARE(s.normalized(m_models).edgeHide, true);
 }
 
 void AppSettingsTest::rulesForTheSettingsDialog()
 {
-    QVERIFY(AppSettings::speechLanguageSelectable(QStringLiteral("ggml-base.bin")));
-    QVERIFY(!AppSettings::speechLanguageSelectable(QStringLiteral("ggml-base.en.bin")));
-    QVERIFY(!AppSettings::speechLanguageSelectable(QStringLiteral("unknown")));   // the default
+    QVERIFY(AppSettings::speechLanguageSelectable(m_models, QStringLiteral("ggml-base.bin")));
+    QVERIFY(!AppSettings::speechLanguageSelectable(m_models, QStringLiteral("ggml-base.en.bin")));
+    QVERIFY(AppSettings::speechLanguageSelectable(m_models, QStringLiteral("unknown")));   // it may be
     QVERIFY(AppSettings::partialsAvailable(InjectionMode::Type));
     QVERIFY(!AppSettings::partialsAvailable(InjectionMode::ClipboardPaste));
     QVERIFY(AppSettings::edgeHideAvailable(EdgeLock::Left));

@@ -51,11 +51,12 @@ QComboBox* makeCombo(int minimumWidth = 130)
 
 SettingsDialog::SettingsDialog(const AppSettings& current,
                                const QList<AudioInputDevice>& inputDevices,
+                               const ModelCatalog* models,
                                std::function<QString()> typingProblem,
                                const QUrl& typingPermissionPage,
                                UiLanguage* language,
                                QWidget* parent)
-    : QDialog(parent), m_settings(current)
+    : QDialog(parent), m_settings(current), m_models(models)
     , m_typingProblem(std::move(typingProblem)), m_typingPermissionPage(typingPermissionPage)
     , m_language(language)
 {
@@ -340,13 +341,21 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     form->addRow(makeLabel(QT_TR_NOOP("Microphone:")), microphone);
 
     // Speech-to-text model selector: the download catalog and the user's own.
+    // A chosen one that is gone stays listed, so that OK keeps the choice.
     m_cmbSttModel = makeCombo();
     m_cmbSttModel->setObjectName("sttModel");
-    for (const ModelInfo& model : ModelCatalog::available()) {
+    for (const ModelInfo& model : m_models->available()) {
         const int i = m_cmbSttModel->count();
         m_cmbSttModel->addItem(QString(), model.name);
         addText([this, i, model]{
             m_cmbSttModel->setItemText(i, ModelCatalog::displayLabel(model));
+        });
+    }
+    if (!m_models->find(m_settings.sttModel)) {
+        const int i = m_cmbSttModel->count();
+        m_cmbSttModel->addItem(QString(), m_settings.sttModel);
+        addText([this, i, name = m_settings.sttModel]{
+            m_cmbSttModel->setItemText(i, tr("%1 (not found)").arg(name));
         });
     }
     bind(m_cmbSttModel, &AppSettings::sttModel);
@@ -414,7 +423,7 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
 void SettingsDialog::updateEnabled()
 {
     const bool multilingual =
-        AppSettings::speechLanguageSelectable(m_cmbSttModel->currentData().toString());
+        AppSettings::speechLanguageSelectable(*m_models, m_cmbSttModel->currentData().toString());
     m_cmbSttLanguage->setEnabled(multilingual);
     if (!multilingual)
         selectData(m_cmbSttLanguage, QStringLiteral("en"));   // what it decodes
@@ -451,5 +460,5 @@ AppSettings SettingsDialog::readUi() const
     AppSettings s = m_settings;
     for (const Binding& b : m_bindings)
         b.read(s);
-    return s.normalized();
+    return s.normalized(*m_models);
 }

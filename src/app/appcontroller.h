@@ -24,7 +24,7 @@ class TextSink;
 //      settings ─┬─→ PcmSource (microphone)       ─┐
 //                ├─→ SttEngine (recognizer)        ├─ DictationController
 //                ├─→ TextSink  (focused window)   ─┘
-//                └─→ ModelProvisioner → the model the engine loads
+//                └─→ ModelCatalog → ModelProvisioner → the model the engine loads
 //
 //  It owns the settings in use (always normalized()), the only code that reads
 //  and writes them in the settings file, the session (DictationController)
@@ -38,8 +38,8 @@ class TextSink;
 //  and every control's action.  The session itself stays inside.
 //
 //  No widgets and no user-visible text of its own: MainWindow shows the
-//  state, the download dialog and the messages.  The source, engine, sink, provisioner
-//  and settings file are borrowed and must outlive the controller; tests pass
+//  state, the download dialog and the messages.  The source, engine, sink,
+//  provisioner, catalog and settings file are borrowed and must outlive the controller; tests pass
 //  fakes and a temporary file.  Application builds the real ones.
 // ─────────────────────────────────────────────────────────────────────────────
 class AppController : public QObject
@@ -48,8 +48,8 @@ class AppController : public QObject
 public:
     // The settings are loaded from `store` (AppSettings::load) and normalized.
     AppController(PcmSource* source, SttEngine* engine, TextSink* sink,
-                  ModelProvisioner* models, QSettings* store,
-                  QObject* parent = nullptr);
+                  ModelProvisioner* models, const ModelCatalog* catalog,
+                  QSettings* store, QObject* parent = nullptr);
 
     // The settings in use (normalized).
     const AppSettings& settings() const { return m_settings; }
@@ -87,15 +87,20 @@ public:
     // The microphones present now, for the Settings dialog.
     QList<AudioInputDevice> inputDevices() const;
 
+    // The speech models to choose from, for the Settings dialog.
+    const ModelCatalog* modelCatalog() const { return m_catalog; }
+
     // Why nothing can be typed into other apps at the moment (a permission not
     // granted, say), for the Settings dialog; empty when it can.  Human-readable.
     QString typingProblem() const;
 
-    // Whether downloadModelAgain() can fetch the chosen model: not one the user
+    // Whether downloadModelAgain() can fetch the model in use: not one the user
     // added.
     bool canDownloadModel() const;
 
-    // Find or download the chosen model, then load it.  Call once the UI can
+    // Find or download the model to use, then load it: the chosen one, or the
+    // default while the chosen one is missing (a file of the user's that is
+    // gone).  The choice stays as it is in settings().  Call once the UI can
     // show a download (MainWindow defers it until its window is up).
     void start();
 
@@ -169,7 +174,9 @@ private:
     // is in: isReady() says so.
     enum class ModelPhase { NotStarted, Downloading, Loading, Failed };
 
-    void provisionModel();
+    // The model to use for the settings now; says so in the log if it is not
+    // the chosen one.
+    ModelInfo modelToUse() const;
     void setModelPhase(ModelPhase phase);
     // Hold `message` in error() until the status changes.
     void setError(const QString& message);
@@ -183,9 +190,12 @@ private:
     SttEngine*           m_engine;
     TextSink*            m_sink;
     ModelProvisioner*    m_models;
+    const ModelCatalog*  m_catalog;
     QSettings*           m_store;
     DictationController* m_dictation;
     AppSettings          m_settings;
+    ModelInfo            m_model;            // in use, or on its way: modelToUse()
+    QString              m_speechLanguage;   // as the engine was last told
     ModelPhase           m_modelPhase  = ModelPhase::NotStarted;
     QString              m_error;
     Status               m_errorStatus = Status::Starting;   // status when m_error came

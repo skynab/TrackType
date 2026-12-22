@@ -140,12 +140,15 @@ private:
     // Open a dialog on `s`, press the button with `role`, return what it holds.
     AppSettings press(const AppSettings& s, QDialogButtonBox::ButtonRole role);
 
+    // Over a folder without models of the user's.
+    QTemporaryDir      m_dir;
+    const ModelCatalog m_models{m_dir.path()};
     std::unique_ptr<UiLanguage> m_language;
 };
 
 AppSettings SettingsDialogTest::press(const AppSettings& s, QDialogButtonBox::ButtonRole role)
 {
-    SettingsDialog dlg(s, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(s, microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     button(dlg, role)->click();
     return dlg.settings();
 }
@@ -176,7 +179,7 @@ void SettingsDialogTest::settingsRoundTrip_data()
 void SettingsDialogTest::settingsRoundTrip()
 {
     QFETCH(AppSettings, start);
-    compareAll(start.normalized(), start);   // a valid starting point
+    compareAll(start.normalized(m_models), start);   // a valid starting point
     compareAll(press(start, QDialogButtonBox::AcceptRole), start);
 }
 
@@ -187,10 +190,10 @@ void SettingsDialogTest::resetShowsTheDefaults_data() { settingsRoundTrip_data()
 void SettingsDialogTest::resetShowsTheDefaults()
 {
     QFETCH(AppSettings, start);
-    SettingsDialog dlg(start, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(start, microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     button(dlg, QDialogButtonBox::ResetRole)->click();
     button(dlg, QDialogButtonBox::AcceptRole)->click();
-    compareAll(dlg.settings(), AppSettings{}.normalized());
+    compareAll(dlg.settings(), AppSettings{}.normalized(m_models));
 }
 
 // With the defaults the rules decide these two, whatever their controls hold,
@@ -198,7 +201,7 @@ void SettingsDialogTest::resetShowsTheDefaults()
 void SettingsDialogTest::controlsTheRulesResetAreBoundToo()
 {
     AppSettings want = everythingChanged();
-    SettingsDialog dlg(want, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(want, microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     auto* language = dlg.findChild<QComboBox*>("sttLanguage");
     auto* hide     = dlg.findChild<QCheckBox*>("edgeHide");
     QCOMPARE(language->currentData().toString(), want.sttLanguage);
@@ -215,7 +218,7 @@ void SettingsDialogTest::controlsTheRulesResetAreBoundToo()
 void SettingsDialogTest::cancelKeepsTheSettings()
 {
     const AppSettings s = everythingChanged();
-    SettingsDialog dlg(s, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(s, microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     dlg.findChild<QCheckBox*>("startMinimized")->setChecked(false);
     button(dlg, QDialogButtonBox::RejectRole)->click();
     QCOMPARE(dlg.result(), int(QDialog::Rejected));
@@ -224,7 +227,7 @@ void SettingsDialogTest::cancelKeepsTheSettings()
 
 void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
 {
-    SettingsDialog dlg(everythingChanged(), microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(everythingChanged(), microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     auto* model    = dlg.findChild<QComboBox*>("sttModel");
     auto* language = dlg.findChild<QComboBox*>("sttLanguage");
     auto* mode     = dlg.findChild<QComboBox*>("injectMode");
@@ -256,7 +259,7 @@ void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
 
 void SettingsDialogTest::startMinimizedIsShown()
 {
-    SettingsDialog dlg(AppSettings{}, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     auto* tabs = dlg.findChild<QTabWidget*>();
     tabs->setCurrentIndex(0);   // Window
     dlg.show();
@@ -267,7 +270,7 @@ void SettingsDialogTest::microphonesAreListed()
 {
     AppSettings s;
     s.inputDevice = QStringLiteral("unplugged");
-    SettingsDialog dlg(s, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(s, microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     auto* mic = dlg.findChild<QComboBox*>("inputDevice");
     QVERIFY(mic);
     QCOMPARE(mic->count(), 3);
@@ -285,15 +288,14 @@ void SettingsDialogTest::microphonesAreListed()
 void SettingsDialogTest::theUsersModelsAreListed()
 {
     QTemporaryDir models;
-    ModelCatalog::setModelsDir(models.path());
-    const auto restore = qScopeGuard([]{ ModelCatalog::setModelsDir({}); });
+    const ModelCatalog catalog(models.path());
     const QString name = QStringLiteral("mine.bin");
     QFile file(models.filePath(name));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(TestModel::multilingual());
     file.close();
 
-    SettingsDialog dlg(AppSettings{}, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), &catalog, &canType, kPermissionPage, m_language.get());
     auto* model    = dlg.findChild<QComboBox*>("sttModel");
     auto* language = dlg.findChild<QComboBox*>("sttLanguage");
     QCOMPARE(model->findText(name), model->count() - 1);
@@ -305,12 +307,20 @@ void SettingsDialogTest::theUsersModelsAreListed()
     button(dlg, QDialogButtonBox::AcceptRole)->click();
     QCOMPARE(dlg.settings().sttModel, name);
     QCOMPARE(dlg.settings().sttLanguage, QStringLiteral("fr"));
+
+    // The file is gone: still listed and chosen, and OK keeps it.
+    QVERIFY(file.remove());
+    SettingsDialog again(dlg.settings(), microphones(), &catalog, &canType, kPermissionPage, m_language.get());
+    model = again.findChild<QComboBox*>("sttModel");
+    QCOMPARE(model->currentText(), QStringLiteral("mine.bin (not found)"));
+    button(again, QDialogButtonBox::AcceptRole)->click();
+    compareAll(again.settings(), dlg.settings());
 }
 
 void SettingsDialogTest::typingProblemShowsUntilItIsFixed()
 {
     QString problem = QStringLiteral("No permission.");
-    SettingsDialog dlg(AppSettings{}, microphones(), [&]{ return problem; }, kPermissionPage,
+    SettingsDialog dlg(AppSettings{}, microphones(), &m_models, [&]{ return problem; }, kPermissionPage,
                        m_language.get());
     auto* label = dlg.findChild<QLabel*>("typingProblem");
     QVERIFY(label);
@@ -349,14 +359,14 @@ void SettingsDialogTest::permissionPageIsOpenedWhereThereIsOne()
     QDesktopServices::setUrlHandler(kPermissionPage.scheme(), &catcher, "open");
     const auto problem = []{ return QStringLiteral("No permission."); };
     {
-        SettingsDialog dlg(AppSettings{}, microphones(), problem, kPermissionPage, m_language.get());
+        SettingsDialog dlg(AppSettings{}, microphones(), &m_models, problem, kPermissionPage, m_language.get());
         dlg.findChild<QPushButton*>("openAccessibility")->click();
     }
     QDesktopServices::unsetUrlHandler(kPermissionPage.scheme());
     QCOMPARE(catcher.urls, QList<QUrl>{kPermissionPage});
 
     // An OS without such a page: the problem still shows, without a button.
-    SettingsDialog dlg(AppSettings{}, microphones(), problem, QUrl(), m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), &m_models, problem, QUrl(), m_language.get());
     QVERIFY(!dlg.findChild<QLabel*>("typingProblem")->isHidden());
     QVERIFY(!dlg.findChild<QPushButton*>("openAccessibility"));
 }
@@ -365,7 +375,7 @@ void SettingsDialogTest::permissionPageIsOpenedWhereThereIsOne()
 // a control it misses shows blank.
 void SettingsDialogTest::everyControlHasText()
 {
-    SettingsDialog dlg(AppSettings{}, microphones(), &canType, kPermissionPage, m_language.get());
+    SettingsDialog dlg(AppSettings{}, microphones(), &m_models, &canType, kPermissionPage, m_language.get());
     QVERIFY(!dlg.windowTitle().isEmpty());
 
     for (const QCheckBox* c : dlg.findChildren<QCheckBox*>())

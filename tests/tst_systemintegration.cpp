@@ -76,6 +76,7 @@ private:
     QList<Warning> warnings() const;
 
     QTemporaryDir              m_dir;
+    const ModelCatalog         m_catalog{m_dir.filePath(QStringLiteral("models"))};
     int                        m_storeCount = 0;
     std::unique_ptr<QSettings> m_store;
     FakeSource                 m_source;
@@ -109,9 +110,9 @@ void SystemIntegrationTest::make(const AppSettings& settings)
     m_store = std::make_unique<QSettings>(
         m_dir.filePath(QStringLiteral("settings%1.ini").arg(++m_storeCount)), QSettings::IniFormat);
     settings.save(*m_store);
-    m_models = std::make_unique<ModelProvisioner>(m_dir.filePath(QStringLiteral("models")));
+    m_models = std::make_unique<ModelProvisioner>(m_catalog.modelsDir());
     m_app = std::make_unique<AppController>(&m_source, &m_engine, &m_sink, m_models.get(),
-                                            m_store.get());
+                                            &m_catalog, m_store.get());
     m_system = std::make_unique<SystemIntegration>(m_app.get(), m_os.os());
     m_warnings = std::make_unique<QSignalSpy>(m_system.get(), &SystemIntegration::warning);
 }

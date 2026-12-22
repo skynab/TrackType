@@ -39,7 +39,8 @@ class SettingsDialog : public QDialog
     Q_OBJECT
 public:
     // `inputDevices` are the microphones to offer (AppController::inputDevices),
-    // after "System default".  `typingProblem` says why nothing can be typed
+    // after "System default".  `models` are the speech models to offer; it is
+    // borrowed, like `language`.  `typingProblem` says why nothing can be typed
     // into other apps, or empty (AppController::typingProblem); it is asked
     // again whenever the dialog is returned to, as the user may have gone to
     // the system's settings to fix it.  `typingPermissionPage` is where there
@@ -47,8 +48,9 @@ public:
     // `language` is previewed as the user picks one, and back to the language in
     // use on Cancel; on OK the caller commits settings().language to it.
     SettingsDialog(const AppSettings& current, const QList<AudioInputDevice>& inputDevices,
-                   std::function<QString()> typingProblem, const QUrl& typingPermissionPage,
-                   UiLanguage* language, QWidget* parent = nullptr);
+                   const ModelCatalog* models, std::function<QString()> typingProblem,
+                   const QUrl& typingPermissionPage, UiLanguage* language,
+                   QWidget* parent = nullptr);
 
     // What the user accepted (normalized); the settings it opened with until then.
     AppSettings settings() const { return m_settings; }
@@ -92,6 +94,7 @@ private:
     std::vector<std::function<void()>> m_texts;
 
     AppSettings  m_settings;
+    const ModelCatalog*      m_models;   // borrowed from the caller
     std::function<QString()> m_typingProblem;
     QUrl         m_typingPermissionPage;
     UiLanguage*  m_language;   // borrowed from the caller

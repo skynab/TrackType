@@ -2,7 +2,6 @@
 
 #include <QObject>
 #include <QString>
-#include <functional>
 
 #include "modelcatalog.h"
 
@@ -31,15 +30,9 @@ class ModelProvisioner : public QObject
 {
     Q_OBJECT
 public:
-    // The catalog entry for a model name (URL, checksum, size).
-    using Catalog = std::function<ModelInfo(const QString& name)>;
-
-    // `modelsDir` is where model files live (ModelCatalog::modelsDir() in the
-    // app); it is created when a download needs it.  `catalog` describes the
-    // models asked for by name; tests pass stand-ins.
-    explicit ModelProvisioner(const QString& modelsDir,
-                              Catalog catalog = &ModelCatalog::modelInfo,
-                              QObject* parent = nullptr);
+    // `modelsDir` is where model files live (ModelCatalog::modelsDir()); it is
+    // created when a download needs it.
+    explicit ModelProvisioner(const QString& modelsDir, QObject* parent = nullptr);
     ~ModelProvisioner() override;
 
     // Make `model` available: ready() before returning if the file is there,
@@ -51,14 +44,6 @@ public:
     // recognizer could not load); the file is replaced only by a verified
     // download.  downloadStarted(), progress(), then ready() or failed().
     void download(const ModelInfo& model);
-
-    // The same for the catalog's entry for `name`.
-    void provision(const QString& name) { provision(m_catalog(name)); }
-    void download(const QString& name)  { download(m_catalog(name)); }
-
-    // Whether there is anywhere to download `name` from (not a model the user
-    // added).
-    bool canDownload(const QString& name) const { return !m_catalog(name).url.isEmpty(); }
 
     // Stop the running download; failed() reports it.  No-op when idle.
     void cancel();
@@ -81,7 +66,6 @@ private:
     void dropDownload();   // abandon the running download, silently
 
     QString          m_modelsDir;
-    Catalog          m_catalog;
     ModelDownloader* m_downloader = nullptr;   // the running download, if any
     ModelInfo        m_downloading;            // what it is fetching
 };

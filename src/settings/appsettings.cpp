@@ -112,10 +112,10 @@ bool hasCode(const QList<Language>& languages, const QString& code)
 }
 } // namespace
 
-bool AppSettings::speechLanguageSelectable(const QString& sttModel)
+bool AppSettings::speechLanguageSelectable(const ModelCatalog& models, const QString& sttModel)
 {
-    // modelInfo() falls back to the default model for an unknown name.
-    return ModelCatalog::modelInfo(sttModel).multilingual;
+    const std::optional<ModelInfo> model = models.find(sttModel);
+    return !model || model->multilingual;
 }
 
 bool AppSettings::partialsAvailable(InjectionMode mode)
@@ -129,15 +129,16 @@ bool AppSettings::edgeHideAvailable(EdgeLock lock)
     return lock != EdgeLock::None;
 }
 
-AppSettings AppSettings::normalized() const
+AppSettings AppSettings::normalized(const ModelCatalog& models) const
 {
     AppSettings s = *this;
     const AppSettings defaults;
 
     s.windowOpacity = qBound(kMinOpacity, s.windowOpacity, 1.0);
 
-    s.sttModel = ModelCatalog::modelInfo(s.sttModel).name;   // known, or the default
-    if (!speechLanguageSelectable(s.sttModel))
+    if (s.sttModel.isEmpty())
+        s.sttModel = defaults.sttModel;
+    if (!speechLanguageSelectable(models, s.sttModel))
         s.sttLanguage = QStringLiteral("en");
     else if (s.sttLanguage != QLatin1String("auto") && !hasCode(Languages::speech(), s.sttLanguage))
         s.sttLanguage = defaults.sttLanguage;

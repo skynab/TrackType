@@ -287,7 +287,7 @@ void MainWindow::onSettingsClicked()
         m_settingsDialog->activateWindow();
         return;
     }
-    SettingsDialog dlg(settings(), m_app->inputDevices(),
+    SettingsDialog dlg(settings(), m_app->inputDevices(), m_app->modelCatalog(),
                        [this]{ return m_app->typingProblem(); },
                        UiPlatform::typingPermissionPage(), m_language, this);
     m_settingsDialog = &dlg;

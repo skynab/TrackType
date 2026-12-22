@@ -16,6 +16,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "appcontroller.h"
 #include "fakes.h"
@@ -75,7 +76,7 @@ private:
     }
     ModelDialogs* dialogs() const { return m_window->findChild<ModelDialogs*>(); }
     QString modelPath(const QString& name) const { return m_dir.filePath(name); }
-    ModelInfo standIn(const QString& name) const;
+    ModelInfo standIn(ModelInfo m) const;
 
     QTemporaryDir                m_dir;
     std::unique_ptr<QSettings>   m_store;
@@ -84,6 +85,7 @@ private:
     FakeSource*                  m_source = nullptr;
     FakeEngine*                  m_engine = nullptr;
     FakeSink*                    m_sink   = nullptr;
+    std::optional<ModelCatalog> m_catalog;   // the real one, of stand-ins
     ModelProvisioner*            m_models = nullptr;
     AppController*               m_app    = nullptr;
     MainWindow*                  m_window = nullptr;
@@ -93,20 +95,21 @@ void MainWindowTest::initTestCase()
 {
     QVERIFY(m_dir.isValid());
     QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("remote")));
-    for (const ModelInfo& m : ModelCatalog::all()) {
+    for (const ModelInfo& m : ModelCatalog::builtIn()) {
         for (const QString& path : {modelPath(m.name), m_dir.filePath("remote/" + m.name)}) {
             QFile f(path);
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("model");
         }
     }
+    QList<ModelInfo> offered;
+    for (const ModelInfo& m : ModelCatalog::builtIn())
+        offered << standIn(m);
+    m_catalog.emplace(m_dir.path(), offered);
 }
 
-ModelInfo MainWindowTest::standIn(const QString& name) const
+ModelInfo MainWindowTest::standIn(ModelInfo m) const
 {
-    ModelInfo m = ModelCatalog::modelInfo(name);
-    if (m.url.isEmpty())
-        return m;   // one the user added
     m.url    = QUrl::fromLocalFile(m_dir.filePath("remote/" + m.name)).toString();
     m.sha256 = QString::fromLatin1(
         QCryptographicHash::hash("model", QCryptographicHash::Sha256).toHex());
@@ -120,9 +123,7 @@ void MainWindowTest::init()
     m_source = new FakeSource;
     m_engine = new FakeEngine;
     m_sink   = new FakeSink;
-    m_models = new ModelProvisioner(m_dir.path(), [this](const QString& name){
-        return standIn(name);
-    });
+    m_models = new ModelProvisioner(m_dir.path());
     // A new file per test: QSettings caches an open file per process.
     m_store  = std::make_unique<QSettings>(
         m_dir.filePath(QStringLiteral("settings-%1.ini").arg(++m_storeCount)),
@@ -152,7 +153,7 @@ void MainWindowTest::makeWindow(const AppSettings& settings, const WindowState& 
 {
     settings.save(*m_store);
     state.save(*m_store);
-    m_app    = new AppController(m_source, m_engine, m_sink, m_models, m_store.get());
+    m_app    = new AppController(m_source, m_engine, m_sink, m_models, &*m_catalog, m_store.get());
     m_window = new MainWindow(m_app, m_language.get());
 }
 
@@ -327,8 +328,6 @@ void MainWindowTest::unusableModelOffersDownloadAgain()
 // and if the recognizer cannot, there is no Download Again.
 void MainWindowTest::theUsersOwnModelIsLoadedAndNeverDownloaded()
 {
-    ModelCatalog::setModelsDir(m_dir.path());
-    const auto restore = qScopeGuard([]{ ModelCatalog::setModelsDir({}); });
     const QString name = QStringLiteral("mine.bin");
     QFile file(modelPath(name));
     QVERIFY(file.open(QIODevice::WriteOnly));

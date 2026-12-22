@@ -1,6 +1,7 @@
 #include "appcontroller.h"
 
 #include "dictationcontroller.h"
+#include "logging.h"
 #include "modelprovisioner.h"
 #include "pcmsource.h"
 #include "sttengine.h"
@@ -9,16 +10,18 @@
 #include <QSettings>
 
 AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sink,
-                             ModelProvisioner* models, QSettings* store,
-                             QObject* parent)
+                             ModelProvisioner* models, const ModelCatalog* catalog,
+                             QSettings* store, QObject* parent)
     : QObject(parent)
     , m_source(source)
     , m_engine(engine)
     , m_sink(sink)
     , m_models(models)
+    , m_catalog(catalog)
     , m_store(store)
     , m_dictation(new DictationController(source, engine, sink, this))
-    , m_settings(AppSettings::load(*store).normalized())
+    , m_settings(AppSettings::load(*store).normalized(*catalog))
+    , m_model(modelToUse())
 {
     connect(m_models, &ModelProvisioner::downloadStarted, this, [this]{
         setModelPhase(ModelPhase::Downloading);
@@ -121,20 +124,22 @@ void AppController::notify()
 
 void AppController::start()
 {
-    provisionModel();
+    m_models->provision(m_model);
 }
 
-// A download still running for a previous choice is dropped (only the latest
-// request is answered).
-void AppController::provisionModel()
+ModelInfo AppController::modelToUse() const
 {
-    m_models->provision(m_settings.sttModel);
+    const ModelInfo model = m_catalog->modelInfo(m_settings.sttModel);
+    if (model.name != m_settings.sttModel)
+        qCWarning(lcModels, "the chosen model %s is not there: using %s",
+                  qUtf8Printable(m_settings.sttModel), qUtf8Printable(model.name));
+    return model;
 }
 
 void AppController::applySettings(const AppSettings& settings)
 {
     const AppSettings old = m_settings;
-    m_settings = settings.normalized();
+    m_settings = settings.normalized(*m_catalog);
     m_settings.save(*m_store);
     pushSettings(&old);
     emit settingsApplied(old);
@@ -154,12 +159,21 @@ void AppController::pushSettings(const AppSettings* old)
 {
     const AppSettings& s = m_settings;
 
+    // Looked up again each time: a file of the user's may be back, or gone.
+    const QString oldModel = m_model.name;
+    if (old)
+        m_model = modelToUse();
+    // The chosen language may be for a model that is missing.
+    const QString language = m_model.multilingual ? s.sttLanguage : QStringLiteral("en");
+
     // The microphone and the recognizer's language restart or reconfigure
     // something, so they are handed on only when they change.
     if (!old || s.inputDevice != old->inputDevice)
         m_source->setInputDevice(s.inputDevice);
-    if (!old || s.sttLanguage != old->sttLanguage)
-        m_engine->setLanguage(s.sttLanguage);
+    if (!old || language != m_speechLanguage) {
+        m_speechLanguage = language;
+        m_engine->setLanguage(language);
+    }
 
     // Plain values, read at the next use.
     m_sink->setInjectionMode(s.injectionMode);
@@ -168,9 +182,10 @@ void AppController::pushSettings(const AppSettings* old)
     m_dictation->setCommands(s.commands);
 
     // At first the model waits for start(); later a different one is fetched
-    // and loaded now.
-    if (old && s.sttModel != old->sttModel)
-        provisionModel();
+    // and loaded now.  A download still running for the previous one is dropped
+    // (only the latest request is answered).
+    if (old && m_model.name != oldModel)
+        m_models->provision(m_model);
 }
 
 void AppController::setDictating(bool on)
@@ -223,10 +238,10 @@ void AppController::cancelModelDownload()
 
 bool AppController::canDownloadModel() const
 {
-    return m_models->canDownload(m_settings.sttModel);
+    return !m_model.url.isEmpty();
 }
 
 void AppController::downloadModelAgain()
 {
-    m_models->download(m_settings.sttModel);
+    m_models->download(m_model);
 }

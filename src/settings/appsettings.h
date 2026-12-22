@@ -39,8 +39,9 @@ struct AppSettings {
     // Capture microphone: persisted AudioCapture device id ("" = system default)
     QString inputDevice;
 
-    // Speech-to-text: model file (catalog key) and recognition language
-    // (whisper code such as "en"/"fr", or "auto").
+    // Speech-to-text: model file (ModelInfo::name) and recognition language
+    // (whisper code such as "en"/"fr", or "auto").  They are what the user
+    // chose: while the model's file is missing, AppController uses another.
     QString sttModel    = ModelCatalog::defaultModelName();
     QString sttLanguage = "en";
 
@@ -67,19 +68,21 @@ struct AppSettings {
     // The rules that tie preferences together and keep each in range, in one
     // place.  Every settings value the app acts on has been through this:
     //   * opacity within [kMinOpacity, 1] (0 would make the window invisible);
-    //   * a model from the catalog or one the user added, else the default;
+    //   * some model, else the default.  One that `models` does not have is
+    //     kept: the user's own file may come back;
     //   * an English-only model decodes English, whatever the language says;
     //   * a speech language whisper knows ("auto" or a code), else "en";
     //   * a UI language there is a translation for, else English;
     //   * live partials only when typing keystrokes: a partial is retracted
     //     with Backspace, which a clipboard paste cannot be;
     //   * sliding off screen only when locked to an edge.
-    AppSettings normalized() const;
+    AppSettings normalized(const ModelCatalog& models) const;
 
     // The rules above that tie one preference to another, for normalized()
     // and for the Settings dialog, which disables what they would undo:
-    //   * the speech language counts only with a multilingual model;
-    static bool speechLanguageSelectable(const QString& sttModel);
+    //   * the speech language counts only with a multilingual model (or one
+    //     `models` does not have, which may be);
+    static bool speechLanguageSelectable(const ModelCatalog& models, const QString& sttModel);
     //   * live partials only when typing keystrokes;
     static bool partialsAvailable(InjectionMode mode);
     //   * sliding off screen only when locked to an edge.

@@ -7,6 +7,7 @@
 #include "appcontroller.h"
 #include "audiocapture.h"
 #include "globalhotkey.h"
+#include "modelcatalog.h"
 #include "modelprovisioner.h"
 #include "systemintegration.h"
 #include "textinjector.h"
@@ -58,6 +59,7 @@ private:
     TextInjector     m_injector;          // types into the focused window
     AudioCapture     m_audio;             // the microphone
     WhisperSttEngine m_engine;            // the recognizer
+    ModelCatalog     m_catalog;           // the models on offer, and their folder
     ModelProvisioner m_models;            // finds or downloads the model file
     AppController    m_app;               // settings + the dictation session
     GlobalHotkey     m_hotkey;

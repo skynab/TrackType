@@ -16,9 +16,9 @@ const char* kDefaultModel = "ggml-base.en.bin";
 const char* kBaseUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";
 
 // Download catalog.  Labels are marked for translation here and translated
-// when shown (displayLabel), so they follow a language change.  Checksums and sizes are the Hugging Face LFS values for
-// ggerganov/whisper.cpp, so every download is verified.  Order matters: the
-// default model is listed first.
+// when shown (displayLabel), so they follow a language change.  Checksums and
+// sizes are the Hugging Face LFS values for ggerganov/whisper.cpp, so every
+// download is verified.  Order matters: the default model is listed first.
 QList<ModelInfo> makeCatalog()
 {
     return {
@@ -44,12 +44,6 @@ QList<ModelInfo> makeCatalog()
     };
 }
 
-QString& modelsDirOverride()
-{
-    static QString dir;
-    return dir;
-}
-
 // Whether the whisper model at `path` is multilingual, or nothing if it is not
 // a whisper model.  Read from how the file starts, as whisper.cpp does: the
 // ggml magic number, then the vocabulary's size, which is 51864 for an
@@ -71,16 +65,50 @@ std::optional<bool> readMultilingual(const QString& path)
         return std::nullopt;
     return vocab > kEnglishVocab;
 }
+} // namespace
+
+ModelCatalog::ModelCatalog(const QString& modelsDir, const QList<ModelInfo>& offered)
+    : m_modelsDir(modelsDir)
+    , m_offered(offered)
+{
+    Q_ASSERT(!m_offered.isEmpty());
+}
+
+QList<ModelInfo> ModelCatalog::builtIn()
+{
+    static const QList<ModelInfo> models = makeCatalog();   // built once
+    return models;
+}
+
+QString ModelCatalog::defaultModelName()
+{
+    return QString::fromLatin1(kDefaultModel);
+}
+
+QString ModelCatalog::defaultModelsDir()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+         + "/models";
+}
+
+std::optional<ModelInfo> ModelCatalog::offeredModel(const QString& name) const
+{
+    for (const ModelInfo& m : m_offered) {
+        if (m.name == name)
+            return m;
+    }
+    return std::nullopt;
+}
 
 // The model the user added as `name` in the models folder, if there is one.
-std::optional<ModelInfo> addedModel(const QString& name)
+std::optional<ModelInfo> ModelCatalog::addedModel(const QString& name) const
 {
     // The name comes from the settings file: a file in the folder, no path.
     if (!name.endsWith(QLatin1String(".bin"), Qt::CaseInsensitive)
         || QFileInfo(name).fileName() != name)
         return std::nullopt;
     const std::optional<bool> multilingual =
-        readMultilingual(ModelCatalog::modelsDir() + QLatin1Char('/') + name);
+        readMultilingual(m_modelsDir + QLatin1Char('/') + name);
     if (!multilingual)
         return std::nullopt;
     ModelInfo m;
@@ -90,44 +118,25 @@ std::optional<ModelInfo> addedModel(const QString& name)
     return m;
 }
 
-// The catalog's entry for `name`, if it has one.
-std::optional<ModelInfo> catalogModel(const QString& name)
+std::optional<ModelInfo> ModelCatalog::find(const QString& name) const
 {
-    for (const ModelInfo& m : ModelCatalog::all()) {
-        if (m.name == name)
-            return m;
-    }
-    return std::nullopt;
-}
-} // namespace
-
-QString ModelCatalog::defaultModelName()
-{
-    return QString::fromLatin1(kDefaultModel);
+    if (const auto model = offeredModel(name))
+        return model;
+    return addedModel(name);
 }
 
-QList<ModelInfo> ModelCatalog::all()
+ModelInfo ModelCatalog::modelInfo(const QString& name) const
 {
-    static const QList<ModelInfo> models = makeCatalog();   // built once
-    return models;
+    return find(name).value_or(m_offered.first());
 }
 
-ModelInfo ModelCatalog::modelInfo(const QString& name)
+QList<ModelInfo> ModelCatalog::available() const
 {
-    if (const auto model = catalogModel(name))
-        return *model;
-    if (const auto model = addedModel(name))
-        return *model;
-    return all().first();   // default
-}
-
-QList<ModelInfo> ModelCatalog::available()
-{
-    QList<ModelInfo> models = all();
-    const QStringList files = QDir(modelsDir()).entryList(
+    QList<ModelInfo> models = m_offered;
+    const QStringList files = QDir(m_modelsDir).entryList(
         {QStringLiteral("*.bin")}, QDir::Files, QDir::Name | QDir::IgnoreCase);
     for (const QString& name : files) {
-        if (catalogModel(name))
+        if (offeredModel(name))
             continue;
         if (const auto model = addedModel(name))
             models << *model;
@@ -136,19 +145,6 @@ QList<ModelInfo> ModelCatalog::available()
                    qUtf8Printable(name));
     }
     return models;
-}
-
-QString ModelCatalog::modelsDir()
-{
-    if (!modelsDirOverride().isEmpty())
-        return modelsDirOverride();
-    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-         + "/models";
-}
-
-void ModelCatalog::setModelsDir(const QString& dir)
-{
-    modelsDirOverride() = dir;
 }
 
 QString ModelCatalog::displayLabel(const ModelInfo& model)

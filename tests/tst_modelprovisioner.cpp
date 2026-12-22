@@ -22,7 +22,6 @@ private slots:
     void wrongSizedFileIsReportedAndKept();
     void downloadReplacesThePresentFile();
     void modelWithoutADownloadIsNotFetched();
-    void namesAreLookedUpInTheCatalog();
     void missingModelIsDownloaded();
     void checksumMismatchFails();
     void cancelReportsFailure();
@@ -148,36 +147,12 @@ void ModelProvisionerTest::modelWithoutADownloadIsNotFetched()
     QDir().mkpath(modelsDir());
     ModelInfo mine;
     mine.name = QStringLiteral("mine.bin");
-    ModelProvisioner prov(modelsDir(), [&](const QString& name){
-        return name == mine.name ? mine : source(name, "model");
-    });
-    QVERIFY(!prov.canDownload(mine.name));
-    QVERIFY(prov.canDownload(QStringLiteral("a.bin")));
-
-    QSignalSpy failed(&prov, &ModelProvisioner::failed);
-    QSignalSpy started(&prov, &ModelProvisioner::downloadStarted);
-    prov.provision(mine.name);
-    prov.download(mine.name);
-    QCOMPARE(failed.count(), 2);
-    QVERIFY(failed.at(0).at(0).toString().contains(mine.name));
-    QCOMPARE(started.count(), 0);
-    QVERIFY(!prov.isDownloading());
-}
-
-void ModelProvisionerTest::namesAreLookedUpInTheCatalog()
-{
-    const ModelInfo a = source(QStringLiteral("a.bin"), "model a");
-    QStringList asked;
-    ModelProvisioner prov(modelsDir(), [&](const QString& name){
-        asked << name;
-        return a;
-    });
-    QSignalSpy ready(&prov, &ModelProvisioner::ready);
-
-    prov.provision(QStringLiteral("a.bin"));
-    QTRY_COMPARE(ready.count(), 1);
-    QCOMPARE(asked, QStringList{QStringLiteral("a.bin")});
-    QCOMPARE(ready.at(0).at(0).toString(), prov.modelPath(QStringLiteral("a.bin")));
+    m_prov->provision(mine);
+    m_prov->download(mine);
+    QCOMPARE(m_failed->count(), 2);
+    QVERIFY(m_failed->at(0).at(0).toString().contains(mine.name));
+    QCOMPARE(m_starts->count(), 0);
+    QVERIFY(!m_prov->isDownloading());
 }
 
 void ModelProvisionerTest::missingModelIsDownloaded()
