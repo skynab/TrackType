@@ -141,6 +141,21 @@ time that language is selected.
 `tst_languages` fails if a `.ts` file has no entry in `Languages::ui()`, or an
 entry has no `.ts` file.
 
+### After adding or changing a text
+
+Bring the `.ts` files up to date with the source, then translate the new entries
+(Qt Linguist, or any editor):
+
+```bash
+cmake --build build --target update_translations
+```
+
+`tst_translations` fails if a text is missing from a `.ts` file or has no
+translation there. One marked `type="unfinished"` passes, and the app shows it:
+the mark means that someone who speaks the language should still review it.
+Texts no longer in the source are kept, marked `type="vanished"`, and left out
+of the app.
+
 ## Project Structure
 
 ```

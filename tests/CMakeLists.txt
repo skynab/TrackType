@@ -3,6 +3,10 @@ cmake_minimum_required(VERSION 3.16)
 # Qt 6, as for the app (see the top-level CMakeLists.txt).
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Test)
 
+# The tests' own texts are not for the translation files (update_translations,
+# see the top-level CMakeLists.txt).
+set_property(DIRECTORY PROPERTY QT_EXCLUDE_FROM_TRANSLATION ON)
+
 # Every test that does not link whisper, so CI (and anyone) can build them all
 # without compiling whisper.cpp:  cmake --build <dir> --target tracktype_fast_tests
 add_custom_target(tracktype_fast_tests)
@@ -51,6 +55,13 @@ tracktype_test(Theme tst_theme.cpp tracktype_theme)
 target_sources(tst_theme PRIVATE ../resources.qrc)
 # Languages checks its UI list against the translation files themselves.
 target_compile_definitions(tst_languages PRIVATE
+    TT_TRANSLATIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../translations")
+
+# Every text in the source, as lupdate finds it, is translated in every file.
+tracktype_test(Translations tst_translations.cpp)
+target_compile_definitions(tst_translations PRIVATE
+    TT_LUPDATE="$<TARGET_FILE:Qt6::lupdate>"
+    TT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src"
     TT_TRANSLATIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../translations")
 
 # The preferences: QSettings keys, defaults, round trip, the rules that tie

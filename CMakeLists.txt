@@ -371,14 +371,23 @@ endif()
 # ── Translations ──────────────────────────────────────────────────────────────
 # Every translations/tracktype_<code>.ts, found here rather than listed: adding
 # a language is its .ts file plus its row in Languages::ui() (languages.cpp),
-# and tst_languages checks the two agree.
+# and tst_languages checks the two agree.  tst_translations checks that each
+# has every text.
 file(GLOB TS_FILES CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" translations/tracktype_*.ts)
 
 # Compiled by lrelease and embedded as :/translations/tracktype_<code>.qm
 # (UiLanguage::loadTranslator, uilanguage.cpp).
+#
+# Building the target update_translations brings the .ts files up to date with
+# the texts in the source, most of which are in the libraries.  Qt before 6.7
+# looks for them in the app target alone, hence SOURCES; newer ones look in
+# every target (tests/CMakeLists.txt leaves the tests out).
+file(GLOB_RECURSE TRANSLATED_SOURCES CONFIGURE_DEPENDS src/*.cpp src/*.h)
 qt_add_translations(TrackType
     TS_FILES         ${TS_FILES}
+    SOURCES          ${TRANSLATED_SOURCES}
+    LUPDATE_OPTIONS  -locations none
     RESOURCE_PREFIX  "/translations"
     LRELEASE_OPTIONS -silent
 )
