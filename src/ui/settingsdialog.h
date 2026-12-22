@@ -3,6 +3,7 @@
 #include <QDialog>
 #include <QList>
 #include <functional>
+#include <vector>
 
 #include "appsettings.h"
 #include "pcmsource.h"   // AudioInputDevice
@@ -11,25 +12,26 @@ QT_BEGIN_NAMESPACE
 class QCheckBox;
 class QComboBox;
 class QDialogButtonBox;
-class QKeySequenceEdit;
+class QFormLayout;
 class QLabel;
 class QPushButton;
-class QSlider;
 class QTabWidget;
 QT_END_NAMESPACE
 
-class CommandsEditor;
 class UiLanguage;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  SettingsDialog — every preference, on three tabs (Window, Dictation, Voice
 //  commands) under the UI language picker.
 //
-//  Each setting has a control, and goes through the dialog in three places:
-//  loadFrom() shows it, readUi() reads it back, retranslateUi() writes its
-//  text (the controls are built without any, so the text is in one place and
-//  follows a language preview).  AppSettings' rules decide which controls are
-//  enabled (updateEnabled()) and normalized() what is returned.
+//  Each preference is defined in one place, where its control is built
+//  (buildUi() and the pages): addCheck() or bind() ties the control to its
+//  AppSettings member, which is how loadFrom() shows it and readUi() reads it
+//  back, and addText() and its helpers write its text, again whenever the UI
+//  language changes.  Shown in the order they are built, so a control whose
+//  value another one overrides is built after it.  AppSettings' rules decide
+//  which controls are enabled (updateEnabled()) and normalized() what is
+//  returned.
 // ─────────────────────────────────────────────────────────────────────────────
 class SettingsDialog : public QDialog
 {
@@ -65,46 +67,45 @@ private:
     // Show why nothing can be typed, and the way to fix it, or neither.
     void updateTypingProblem();
 
+    // Tie a control to a preference: `show` puts it on screen, `read` takes it
+    // from there.
+    void bind(std::function<void(const AppSettings&)> show, std::function<void(AppSettings&)> read);
+    template <typename T> void bind(QComboBox* combo, T AppSettings::*preference);
+
+    // `write` sets a text with tr(); called for each language shown.  The
+    // helpers below do so for `text`, marked with QT_TR_NOOP.
+    void       addText(std::function<void()> write);
+    QLabel*    makeLabel(const char* text);
+    void       addChoice(QComboBox* combo, const QVariant& data, const char* text);
+    void       addTab(QWidget* page, const char* text);
+    // A row with a check box for `preference`: all that one takes.
+    QCheckBox* addCheck(QFormLayout* form, const char* text, bool AppSettings::*preference);
+
+    struct Binding
+    {
+        std::function<void(const AppSettings&)> show;
+        std::function<void(AppSettings&)>       read;
+    };
+    std::vector<Binding>               m_bindings;
+    std::vector<std::function<void()>> m_texts;
+
     AppSettings  m_settings;
     std::function<QString()> m_typingProblem;
     UiLanguage*  m_language;   // borrowed from the caller
 
-    QLabel*         m_lblLanguage = nullptr;
-    QComboBox*      m_cmbLanguage = nullptr;
-    QTabWidget*     m_tabs        = nullptr;
-    CommandsEditor* m_commands    = nullptr;   // the "Voice commands" tab
-
-    // Window
-    QLabel*      m_lblOpacity         = nullptr;
-    QSlider*     m_opacitySlider      = nullptr;
-    QLabel*      m_opacityLabel       = nullptr;
-    QLabel*      m_lblEdgeLock        = nullptr;
-    QComboBox*   m_cmbEdgeLock        = nullptr;
-    QCheckBox*   m_chkEdgeHide        = nullptr;
-    QCheckBox*   m_chkAlwaysOnTop     = nullptr;
-    QCheckBox*   m_chkStartMinimized  = nullptr;
-    QCheckBox*   m_chkXMinimizesApp   = nullptr;
-    QCheckBox*   m_chkLaunchOnStartup = nullptr;
-    QCheckBox*   m_chkAudio           = nullptr;
-
-    // Dictation
-    QLabel*           m_lblInputDevice    = nullptr;
-    QComboBox*        m_cmbInputDevice    = nullptr;
-    QLabel*           m_lblSttModel       = nullptr;
-    QComboBox*        m_cmbSttModel       = nullptr;
-    QLabel*           m_lblSttLanguage    = nullptr;
-    QComboBox*        m_cmbSttLanguage    = nullptr;
-    QLabel*           m_lblInjectMode     = nullptr;
-    QComboBox*        m_cmbInjectMode     = nullptr;
-    QCheckBox*        m_chkInjectPartials = nullptr;
-    QCheckBox*        m_chkAutoFormat     = nullptr;
-    QLabel*           m_lblHotkey         = nullptr;
-    QKeySequenceEdit* m_hotkeyEdit        = nullptr;
-    QCheckBox*        m_chkPushToTalk     = nullptr;
-    QLabel*           m_lblTypingProblem  = nullptr;   // hidden while there is none
+    // The controls something besides their binding needs.
+    QTabWidget*  m_tabs              = nullptr;
+    QComboBox*   m_cmbLanguage       = nullptr;
+    QComboBox*   m_cmbEdgeLock       = nullptr;
+    QCheckBox*   m_chkEdgeHide       = nullptr;
+    QComboBox*   m_cmbSttModel       = nullptr;
+    QComboBox*   m_cmbSttLanguage    = nullptr;
+    QComboBox*   m_cmbInjectMode     = nullptr;
+    QCheckBox*   m_chkInjectPartials = nullptr;
+    QLabel*      m_lblTypingProblem  = nullptr;   // hidden while there is none
 #ifdef Q_OS_MACOS
-    QLabel*           m_lblPermissions    = nullptr;
-    QPushButton*      m_btnAccessibility  = nullptr;
+    QLabel*      m_lblPermissions    = nullptr;
+    QPushButton* m_btnAccessibility  = nullptr;
 #endif
 
     QDialogButtonBox* m_buttons  = nullptr;

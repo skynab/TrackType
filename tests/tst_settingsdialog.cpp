@@ -5,7 +5,9 @@
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
+#include <QSettings>
 #include <QTabWidget>
+#include <QTemporaryDir>
 
 #include "settingsdialog.h"
 #include "uilanguage.h"
@@ -31,7 +33,8 @@ QList<AudioInputDevice> microphones()
 // Nothing stands in the way of typing into other apps.
 QString canType() { return {}; }
 
-// Every preference changed from its default, and still valid (normalized).
+// Every preference changed from its default, and still valid (normalized), but
+// for the injection mode: pasting rules out partial results.
 AppSettings everythingChanged()
 {
     AppSettings s;
@@ -56,26 +59,36 @@ AppSettings everythingChanged()
     return s;
 }
 
+// The choices everythingChanged() leaves out.
+AppSettings otherChoices()
+{
+    AppSettings s = everythingChanged();
+    s.sttModel       = QStringLiteral("ggml-tiny.en.bin");   // English-only
+    s.sttLanguage    = QStringLiteral("en");
+    s.injectionMode  = InjectionMode::ClipboardPaste;
+    s.injectPartials = false;
+    s.edgeLock       = EdgeLock::Left;
+    s.edgeHide       = false;
+    s.windowOpacity  = AppSettings::kMinOpacity;
+    return s;
+}
+
+// Every preference as it is stored, "key = value" (AppSettings::save writes
+// them all), so that comparing two needs no list of its own to keep up.
+QStringList stored(const AppSettings& s)
+{
+    QTemporaryDir dir;
+    QSettings store(dir.filePath(QStringLiteral("s.ini")), QSettings::IniFormat);
+    s.save(store);
+    QStringList out;
+    for (const QString& key : store.allKeys())
+        out << key + QStringLiteral(" = ") + QDebug::toString(store.value(key));
+    return out;
+}
+
 void compareAll(const AppSettings& got, const AppSettings& want)
 {
-    QCOMPARE(got.windowOpacity,    want.windowOpacity);
-    QCOMPARE(got.alwaysOnTop,      want.alwaysOnTop);
-    QCOMPARE(got.startMinimized,   want.startMinimized);
-    QCOMPARE(got.xMinimizesApp,    want.xMinimizesApp);
-    QCOMPARE(got.launchOnStartup,  want.launchOnStartup);
-    QCOMPARE(got.audioFeedback,    want.audioFeedback);
-    QCOMPARE(got.inputDevice,      want.inputDevice);
-    QCOMPARE(got.sttModel,         want.sttModel);
-    QCOMPARE(got.sttLanguage,      want.sttLanguage);
-    QCOMPARE(int(got.injectionMode), int(want.injectionMode));
-    QCOMPARE(got.injectPartials,   want.injectPartials);
-    QCOMPARE(got.autoFormat,       want.autoFormat);
-    QCOMPARE(got.hotkey,           want.hotkey);
-    QCOMPARE(got.hotkeyPushToTalk, want.hotkeyPushToTalk);
-    QCOMPARE(got.commands,         want.commands);
-    QCOMPARE(got.language,         want.language);
-    QCOMPARE(int(got.edgeLock),    int(want.edgeLock));
-    QCOMPARE(got.edgeHide,         want.edgeHide);
+    QCOMPARE(stored(got), stored(want));
 }
 
 QPushButton* button(SettingsDialog& dlg, QDialogButtonBox::ButtonRole role)
@@ -102,9 +115,12 @@ private slots:
     void init() { m_language = std::make_unique<UiLanguage>(qApp, &noTranslator); }
     void cleanup() { m_language.reset(); }
 
-    void everySettingRoundTrips();
-    void theOtherChoicesRoundTripToo();
+    void everyPreferenceIsCovered();
+    void settingsRoundTrip_data();
+    void settingsRoundTrip();
+    void resetShowsTheDefaults_data();
     void resetShowsTheDefaults();
+    void controlsTheRulesResetAreBoundToo();
     void cancelKeepsTheSettings();
     void rulesDisableWhatTheyWouldUndo();
     void startMinimizedIsShown();
@@ -126,33 +142,66 @@ AppSettings SettingsDialogTest::press(const AppSettings& s, QDialogButtonBox::Bu
     return dlg.settings();
 }
 
-void SettingsDialogTest::everySettingRoundTrips()
+// resetShowsTheDefaults() finds a preference the dialog misses only if one of
+// the two starting points changes it.  What is stored tells: that is every one.
+void SettingsDialogTest::everyPreferenceIsCovered()
 {
-    const AppSettings s = everythingChanged();
-    compareAll(s.normalized(), s);   // a valid starting point
-    compareAll(press(s, QDialogButtonBox::AcceptRole), s);
+    const QStringList defaults   = stored(AppSettings{});
+    const QStringList everything = stored(everythingChanged());
+    const QStringList others     = stored(otherChoices());
+    QCOMPARE(everything.size(), defaults.size());
+    QCOMPARE(others.size(), defaults.size());
+    for (qsizetype i = 0; i < defaults.size(); ++i) {
+        if (!defaults[i].startsWith(QLatin1String("settings/version ")))
+            QVERIFY2(everything[i] != defaults[i] || others[i] != defaults[i],
+                     qPrintable(defaults[i]));
+    }
 }
 
-void SettingsDialogTest::theOtherChoicesRoundTripToo()
+void SettingsDialogTest::settingsRoundTrip_data()
 {
-    AppSettings s = everythingChanged();
-    s.sttModel       = QStringLiteral("ggml-tiny.en.bin");   // English-only
-    s.sttLanguage    = QStringLiteral("en");
-    s.injectionMode  = InjectionMode::ClipboardPaste;
-    s.injectPartials = false;
-    s.edgeLock       = EdgeLock::Left;
-    s.edgeHide       = false;
-    s.windowOpacity  = AppSettings::kMinOpacity;
-    compareAll(s.normalized(), s);
-    compareAll(press(s, QDialogButtonBox::AcceptRole), s);
+    QTest::addColumn<AppSettings>("start");
+    QTest::newRow("everything changed") << everythingChanged();
+    QTest::newRow("the other choices")  << otherChoices();
 }
 
+void SettingsDialogTest::settingsRoundTrip()
+{
+    QFETCH(AppSettings, start);
+    compareAll(start.normalized(), start);   // a valid starting point
+    compareAll(press(start, QDialogButtonBox::AcceptRole), start);
+}
+
+void SettingsDialogTest::resetShowsTheDefaults_data() { settingsRoundTrip_data(); }
+
+// Also what finds a preference without a control: it would keep the value the
+// dialog was opened with.
 void SettingsDialogTest::resetShowsTheDefaults()
 {
-    SettingsDialog dlg(everythingChanged(), microphones(), &canType, m_language.get());
+    QFETCH(AppSettings, start);
+    SettingsDialog dlg(start, microphones(), &canType, m_language.get());
     button(dlg, QDialogButtonBox::ResetRole)->click();
     button(dlg, QDialogButtonBox::AcceptRole)->click();
     compareAll(dlg.settings(), AppSettings{}.normalized());
+}
+
+// With the defaults the rules decide these two, whatever their controls hold,
+// so a reset says nothing about them.
+void SettingsDialogTest::controlsTheRulesResetAreBoundToo()
+{
+    AppSettings want = everythingChanged();
+    SettingsDialog dlg(want, microphones(), &canType, m_language.get());
+    auto* language = dlg.findChild<QComboBox*>("sttLanguage");
+    auto* hide     = dlg.findChild<QCheckBox*>("edgeHide");
+    QCOMPARE(language->currentData().toString(), want.sttLanguage);
+    QCOMPARE(hide->isChecked(), want.edgeHide);
+
+    want.sttLanguage = QStringLiteral("de");
+    want.edgeHide    = false;
+    selectData(language, want.sttLanguage);
+    hide->setChecked(want.edgeHide);
+    button(dlg, QDialogButtonBox::AcceptRole)->click();
+    compareAll(dlg.settings(), want);
 }
 
 void SettingsDialogTest::cancelKeepsTheSettings()
