@@ -10,6 +10,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QSize>
+#include <QTimer>
 #include <QVBoxLayout>
 #include "appcontroller.h"
 #include "edgedock.h"
@@ -49,6 +50,8 @@ MainWindow::MainWindow(AppController* app, UiLanguage* language, QWidget* parent
     });
     connect(dragResize, &WindowDragResize::released, this, &MainWindow::saveWindowPosition);
     restoreWindowPosition();
+
+    qApp->installEventFilter(this);   // closeEvent() tells a quit from a close
 
     connectApp();
     retranslateUi();   // texts that follow state: tooltips, tray items
@@ -205,7 +208,7 @@ void MainWindow::buildUi()
     m_exitBtn->setIcon(QIcon(":/icons/close.svg"));
     m_exitBtn->setIconSize(QSize(14, 14));
     m_exitBtn->setFixedSize(22, 22);
-    connect(m_exitBtn, &QPushButton::clicked, this, &MainWindow::onExitClicked);
+    connect(m_exitBtn, &QPushButton::clicked, this, &QWidget::close);
     tbLayout->addWidget(m_exitBtn);
 
     root->addWidget(m_titleBar);
@@ -222,14 +225,37 @@ void MainWindow::paintEvent(QPaintEvent*)
     p.drawRect(rect().adjusted(1,1,-1,-1));
 }
 
+// What closing the toolbar means, however it is closed (its X button, Alt+F4,
+// the window manager): hide to the tray, or quit.
 void MainWindow::closeEvent(QCloseEvent* ev)
 {
-    if (settings().xMinimizesApp) {
+    if (m_quitting) {
+        ev->accept();   // the app is closing its windows: no say in it
+    } else if (settings().xMinimizesApp) {
         ev->ignore();
         hide();
+        m_tray->showMessage(tr("TrackType"),
+            tr("Running in the system tray. Right-click the tray icon to quit."),
+            QSystemTrayIcon::Information, 2000);
     } else {
         ev->accept();
+        // The app outlives its windows (main.cpp), so closing this one has to
+        // say so.  Queued: quitting closes the windows, and this one is still
+        // at it.
+        QMetaObject::invokeMethod(qApp, &QCoreApplication::quit, Qt::QueuedConnection);
     }
+}
+
+// Quitting, from the tray or the OS, sends the app QEvent::Quit, which then
+// closes each window.
+bool MainWindow::eventFilter(QObject* watched, QEvent* ev)
+{
+    if (watched == qApp && ev->type() == QEvent::Quit) {
+        m_quitting = true;
+        // Still running after that: another window refused to close.
+        QTimer::singleShot(0, this, [this]{ m_quitting = false; });
+    }
+    return QWidget::eventFilter(watched, ev);
 }
 
 void MainWindow::changeEvent(QEvent* ev)
@@ -255,9 +281,16 @@ void MainWindow::showEvent(QShowEvent* ev)
 // ─── Slots ────────────────────────────────────────────────────────────────
 void MainWindow::onSettingsClicked()
 {
+    // The tray's menu still works while the dialog is open.
+    if (m_settingsDialog) {
+        m_settingsDialog->raise();
+        m_settingsDialog->activateWindow();
+        return;
+    }
     SettingsDialog dlg(settings(), m_app->inputDevices(),
                        [this]{ return m_app->typingProblem(); },
                        UiPlatform::typingPermissionPage(), m_language, this);
+    m_settingsDialog = &dlg;
     if (dlg.exec() == QDialog::Accepted)
         m_app->applySettings(dlg.settings());   // saves; onSettingsApplied() follows
 }
@@ -293,18 +326,6 @@ void MainWindow::showWarning(const QString& text, bool interrupt)
         m_tray->showMessage(tr("TrackType"), text, QSystemTrayIcon::Warning, 10000);
     else
         QMessageBox::warning(isVisible() ? this : nullptr, tr("TrackType"), text);
-}
-
-void MainWindow::onExitClicked()
-{
-    if (settings().xMinimizesApp) {
-        hide();
-        m_tray->showMessage(tr("TrackType"),
-            tr("Running in the system tray. Right-click the tray icon to quit."),
-            QSystemTrayIcon::Information, 2000);
-    } else {
-        qApp->quit();
-    }
 }
 
 void MainWindow::toggleVisible()

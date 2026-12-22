@@ -1,4 +1,5 @@
 #pragma once
+#include <QPointer>
 #include <QWidget>
 #include <QSystemTrayIcon>
 
@@ -13,6 +14,7 @@ class AppController;
 class EdgeDock;
 class LevelMeter;
 class ModelDialogs;
+class SettingsDialog;
 class TranscriptPreview;
 class TrayMenu;
 class UiLanguage;
@@ -45,6 +47,7 @@ protected:
     void closeEvent(QCloseEvent*)  override;
     void changeEvent(QEvent*)      override;
     void showEvent(QShowEvent*)    override;
+    bool eventFilter(QObject* watched, QEvent*) override;   // on the app: is it quitting?
 
 private:
     const AppSettings& settings() const;
@@ -59,8 +62,7 @@ private:
     void showState();
     QString exitButtonToolTip() const;   // depends on "Top X minimizes app"
 
-    void onSettingsClicked();
-    void onExitClicked();
+    void onSettingsClicked();   // one dialog at a time
     void toggleVisible();
     // AppController applied new settings: follow the window's own, each only
     // if it changed.
@@ -83,6 +85,9 @@ private:
     EdgeDock*     m_edgeDock   = nullptr;   // edge lock / slide-hide
     TranscriptPreview* m_preview = nullptr;
     ModelDialogs* m_modelDialogs = nullptr;
+    QPointer<SettingsDialog> m_settingsDialog;   // while it is open
+
+    bool m_quitting = false;   // the app is closing its windows to quit
 
     // ── Borrowed from Application ─────────────────────────────
     AppController* m_app;        // settings, the dictation session, the microphone

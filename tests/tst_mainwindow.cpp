@@ -10,8 +10,10 @@
 #include <QScreen>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QUrl>
 
+#include <functional>
 #include <memory>
 
 #include "appcontroller.h"
@@ -19,6 +21,7 @@
 #include "mainwindow.h"
 #include "modeldialogs.h"
 #include "modelprovisioner.h"
+#include "settingsdialog.h"
 #include "statusdisplay.h"
 #include "testmodel.h"
 #include "traymenu.h"
@@ -48,12 +51,18 @@ private slots:
     void unusableModelOffersDownloadAgain();
     void theUsersOwnModelIsLoadedAndNeverDownloaded();
     void trayShowsAndHidesTheWindow();
+    void closingHidesOrQuits_data();
+    void closingHidesOrQuits();
+    void trayQuitsWhateverClosingDoes();
+    void onlyOneSettingsDialog();
 
 private:
     // The controller over the fakes, with `settings` saved, and the window.
     void makeWindow(const AppSettings& settings = AppSettings{},
                     const WindowState& state = WindowState{});
     void makeReady();
+    // Run the event loop with `action`; whether it quit the app.
+    bool quitsAfter(const std::function<void()>& action);
     QPushButton* button(const char* name) const
     {
         return m_window->findChild<QPushButton*>(QLatin1String(name));
@@ -363,6 +372,87 @@ void MainWindowTest::trayShowsAndHidesTheWindow()
         emit (tray->*request)();
         QVERIFY(!m_window->isVisible());
     }
+}
+
+bool MainWindowTest::quitsAfter(const std::function<void()>& action)
+{
+    constexpr int kStillRunning = 9;
+    qApp->setQuitOnLastWindowClosed(false);   // as main.cpp does
+    QTimer::singleShot(0, m_window, action);
+    QTimer giveUp;
+    connect(&giveUp, &QTimer::timeout, qApp, []{ QCoreApplication::exit(kStillRunning); });
+    giveUp.start(500);
+    return qApp->exec() != kStillRunning;
+}
+
+void MainWindowTest::closingHidesOrQuits_data()
+{
+    QTest::addColumn<bool>("xMinimizes");
+    QTest::addColumn<bool>("byButton");
+    QTest::newRow("X quits")              << false << true;
+    QTest::newRow("window close quits")   << false << false;
+    QTest::newRow("X hides")              << true  << true;
+    QTest::newRow("window close hides")   << true  << false;
+}
+
+// The X button and closing the window any other way do the same.
+void MainWindowTest::closingHidesOrQuits()
+{
+    QFETCH(bool, xMinimizes);
+    QFETCH(bool, byButton);
+    AppSettings s;
+    s.xMinimizesApp = xMinimizes;
+    makeWindow(s);
+    m_window->show();
+    const bool quit = quitsAfter([&]{
+        if (byButton)
+            button("exitButton")->click();
+        else
+            m_window->close();
+    });
+    QCOMPARE(quit, !xMinimizes);
+    QVERIFY(!m_window->isVisible());
+}
+
+void MainWindowTest::trayQuitsWhateverClosingDoes()
+{
+    AppSettings s;
+    s.xMinimizesApp = true;
+    makeWindow(s);
+    m_window->show();
+    QVERIFY(quitsAfter([&]{ emit m_window->findChild<TrayMenu*>()->quitRequested(); }));
+}
+
+// The tray's menu works while the dialog is open: it does not open another.
+void MainWindowTest::onlyOneSettingsDialog()
+{
+    makeWindow();
+    m_window->show();
+    auto* tray = m_window->findChild<TrayMenu*>();
+    qsizetype open = 0;
+    QTimer::singleShot(0, m_window, [&]{
+        // Closes whatever is open, even if a second one got in the way.
+        QTimer::singleShot(100, m_window, [&]{
+            const auto dialogs = m_window->findChildren<SettingsDialog*>();
+            open = dialogs.size();
+            for (SettingsDialog* d : dialogs)
+                d->reject();
+        });
+        emit tray->settingsRequested();
+    });
+    emit tray->settingsRequested();
+    QCOMPARE(open, 1);
+
+    // Once closed, it opens again.
+    bool reopened = false;
+    QTimer::singleShot(0, m_window, [&]{
+        if (auto* d = m_window->findChild<SettingsDialog*>()) {
+            reopened = true;
+            d->reject();
+        }
+    });
+    emit tray->settingsRequested();
+    QVERIFY(reopened);
 }
 
 QTEST_MAIN(MainWindowTest)
