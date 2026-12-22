@@ -16,7 +16,9 @@ class ModelDownloader;
 //  A file on disk counts only if it has the catalog's size (when the catalog
 //  gives one): a truncated copy can load and decode garbage.  One that does
 //  not is reported as failed() and left alone, since the user may have put it
-//  there; download() replaces it, once a new copy is verified.
+//  there; download() replaces it, once a new copy is verified.  A model the
+//  user added has no size to check and nowhere to be downloaded from: it is
+//  used as it is, or failed() if it is gone.
 //
 //  One request at a time.  Asking for another model while a download is
 //  running cancels that download and discards its partial file without a
@@ -53,6 +55,10 @@ public:
     // The same for the catalog's entry for `name`.
     void provision(const QString& name) { provision(m_catalog(name)); }
     void download(const QString& name)  { download(m_catalog(name)); }
+
+    // Whether there is anywhere to download `name` from (not a model the user
+    // added).
+    bool canDownload(const QString& name) const { return !m_catalog(name).url.isEmpty(); }
 
     // Stop the running download; failed() reports it.  No-op when idle.
     void cancel();

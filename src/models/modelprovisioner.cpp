@@ -66,6 +66,12 @@ void ModelProvisioner::download(const ModelInfo& model)
 void ModelProvisioner::startDownload(const ModelInfo& model)
 {
     const QString path = modelPath(model.name);
+    if (model.url.isEmpty()) {
+        qCWarning(lcModels, "%s has no download: not fetching it", qUtf8Printable(path));
+        emit failed(tr("The model file %1 is missing, and TrackType has no download for it.")
+                        .arg(QDir::toNativeSeparators(path)));
+        return;
+    }
     m_downloading = model;
     m_downloader  = new ModelDownloader(this);
     connect(m_downloader, &ModelDownloader::progress, this, &ModelProvisioner::progress);

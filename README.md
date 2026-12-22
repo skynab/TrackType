@@ -181,8 +181,9 @@ TrackType/
     ├── audio/            — Microphone capture on its own thread (AudioCapture)
     ├── stt/              — whisper.cpp speech recognition: WhisperDecoder (the whisper
     │                       calls), WhisperSttEngine (a ThreadedSttEngine that loads it)
-    ├── models/           — ModelCatalog: the models on offer; ModelProvisioner:
-    │                       finds the speech model or downloads and verifies it
+    ├── models/           — ModelCatalog: the models on offer, with those the user
+    │                       added; ModelProvisioner: finds the speech model or
+    │                       downloads and verifies it
     ├── inject/           — Typing into the focused window: TextInjector and
     │                       clipboard-paste mode (ClipboardPaste), over one
     │                       KeyboardOutput per OS in textinjector_<os> (Win SendInput /

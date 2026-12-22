@@ -1,0 +1,119 @@
+#include <QtTest>
+#include <QFile>
+#include <QTemporaryDir>
+
+#include "modelcatalog.h"
+#include "testmodel.h"
+
+// ModelCatalog: the models offered are the catalog's and the whisper models the
+// user put in the models folder, told apart from other files by how they start.
+class ModelCatalogTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void cleanup() { ModelCatalog::setModelsDir({}); }
+
+    void theUsersModelsFollowTheCatalog();
+    void theCatalogWinsOverAFile();
+    void otherFilesAreNotOffered_data();
+    void otherFilesAreNotOffered();
+    void onlyFilesInTheFolderAreFound();
+    void aModelThatIsGoneIsTheDefault();
+
+private:
+    void write(const QString& name, const QByteArray& content)
+    {
+        QFile f(m_dir->filePath(name));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QCOMPARE(f.write(content), content.size());
+    }
+
+    std::unique_ptr<QTemporaryDir> m_dir;
+};
+
+void ModelCatalogTest::init()
+{
+    m_dir = std::make_unique<QTemporaryDir>();
+    QVERIFY(m_dir->isValid());
+    ModelCatalog::setModelsDir(m_dir->path());
+}
+
+void ModelCatalogTest::theUsersModelsFollowTheCatalog()
+{
+    const qsizetype catalog = ModelCatalog::all().size();
+    QCOMPARE(ModelCatalog::available().size(), catalog);   // an empty folder
+
+    write(QStringLiteral("my English.bin"), TestModel::english());
+    write(QStringLiteral("medical.en.bin"), TestModel::multilingual());   // the name does not count
+    const QList<ModelInfo> models = ModelCatalog::available();
+    QCOMPARE(models.size(), catalog + 2);
+    QCOMPARE(models.first().name, ModelCatalog::defaultModelName());
+
+    const ModelInfo& medical = models[catalog];
+    QCOMPARE(medical.name, QStringLiteral("medical.en.bin"));
+    QCOMPARE(ModelCatalog::displayLabel(medical), medical.name);
+    QVERIFY(medical.multilingual);
+    QVERIFY(medical.url.isEmpty());
+    QVERIFY(!models[catalog + 1].multilingual);
+
+    QCOMPARE(ModelCatalog::modelInfo(medical.name).name, medical.name);
+    QVERIFY(ModelCatalog::modelInfo(medical.name).multilingual);
+}
+
+// A catalog model that was downloaded is listed once, as the catalog has it.
+void ModelCatalogTest::theCatalogWinsOverAFile()
+{
+    write(ModelCatalog::defaultModelName(), TestModel::multilingual());
+    QCOMPARE(ModelCatalog::available().size(), ModelCatalog::all().size());
+    const ModelInfo model = ModelCatalog::modelInfo(ModelCatalog::defaultModelName());
+    QVERIFY(!model.multilingual);
+    QVERIFY(!model.url.isEmpty());
+}
+
+void ModelCatalogTest::otherFilesAreNotOffered_data()
+{
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<QByteArray>("content");
+    QTest::newRow("empty")          << "a.bin" << QByteArray();
+    QTest::newRow("cut short")      << "a.bin" << TestModel::english().left(7);
+    QTest::newRow("not ggml")       << "a.bin" << QByteArray("GGUF\x03\0\0\0rest", 12);
+    QTest::newRow("other ggml")     << "a.bin" << TestModel::withVocabulary(8);
+    QTest::newRow("not .bin")       << "a.txt" << TestModel::english();
+    QTest::newRow("being downloaded") << "a.bin.part" << TestModel::english();
+}
+
+void ModelCatalogTest::otherFilesAreNotOffered()
+{
+    QFETCH(QString, name);
+    QFETCH(QByteArray, content);
+    write(name, content);
+    QCOMPARE(ModelCatalog::available().size(), ModelCatalog::all().size());
+    QCOMPARE(ModelCatalog::modelInfo(name).name, ModelCatalog::defaultModelName());
+}
+
+// The name comes from the settings file, which can say anything.
+void ModelCatalogTest::onlyFilesInTheFolderAreFound()
+{
+    write(QStringLiteral("outside.bin"), TestModel::english());
+    QVERIFY(QDir(m_dir->path()).mkpath(QStringLiteral("models/folder.bin")));
+    ModelCatalog::setModelsDir(m_dir->filePath(QStringLiteral("models")));
+
+    for (const QString& name : {QStringLiteral("../outside.bin"), QStringLiteral("folder.bin"),
+                                m_dir->filePath(QStringLiteral("outside.bin")), QString()})
+        QCOMPARE(ModelCatalog::modelInfo(name).name, ModelCatalog::defaultModelName());
+    QCOMPARE(ModelCatalog::available().size(), ModelCatalog::all().size());
+}
+
+void ModelCatalogTest::aModelThatIsGoneIsTheDefault()
+{
+    const QString name = QStringLiteral("mine.bin");
+    write(name, TestModel::english());
+    QCOMPARE(ModelCatalog::modelInfo(name).name, name);
+    QVERIFY(QFile::remove(m_dir->filePath(name)));
+    QCOMPARE(ModelCatalog::modelInfo(name).name, ModelCatalog::defaultModelName());
+}
+
+QTEST_GUILESS_MAIN(ModelCatalogTest)
+#include "tst_modelcatalog.moc"

@@ -10,7 +10,9 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 
+#include "modelcatalog.h"
 #include "settingsdialog.h"
+#include "testmodel.h"
 #include "uilanguage.h"
 
 // The Settings dialog, on the offscreen platform (see main()): every setting
@@ -129,6 +131,7 @@ private slots:
     void rulesDisableWhatTheyWouldUndo();
     void startMinimizedIsShown();
     void microphonesAreListed();
+    void theUsersModelsAreListed();
     void typingProblemShowsUntilItIsFixed();
     void permissionPageIsOpenedWhereThereIsOne();
     void everyControlHasText();
@@ -275,6 +278,33 @@ void SettingsDialogTest::microphonesAreListed()
 
     button(dlg, QDialogButtonBox::AcceptRole)->click();
     QVERIFY(dlg.settings().inputDevice.isEmpty());
+}
+
+// A model put in the folder by hand is offered by its file name, and allows a
+// speech language if it is multilingual.
+void SettingsDialogTest::theUsersModelsAreListed()
+{
+    QTemporaryDir models;
+    ModelCatalog::setModelsDir(models.path());
+    const auto restore = qScopeGuard([]{ ModelCatalog::setModelsDir({}); });
+    const QString name = QStringLiteral("mine.bin");
+    QFile file(models.filePath(name));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(TestModel::multilingual());
+    file.close();
+
+    SettingsDialog dlg(AppSettings{}, microphones(), &canType, kPermissionPage, m_language.get());
+    auto* model    = dlg.findChild<QComboBox*>("sttModel");
+    auto* language = dlg.findChild<QComboBox*>("sttLanguage");
+    QCOMPARE(model->findText(name), model->count() - 1);
+    QVERIFY(!language->isEnabled());
+    selectData(model, name);
+    QVERIFY(language->isEnabled());
+    selectData(language, QStringLiteral("fr"));
+
+    button(dlg, QDialogButtonBox::AcceptRole)->click();
+    QCOMPARE(dlg.settings().sttModel, name);
+    QCOMPARE(dlg.settings().sttLanguage, QStringLiteral("fr"));
 }
 
 void SettingsDialogTest::typingProblemShowsUntilItIsFixed()

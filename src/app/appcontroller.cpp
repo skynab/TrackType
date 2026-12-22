@@ -221,6 +221,11 @@ void AppController::cancelModelDownload()
     m_models->cancel();
 }
 
+bool AppController::canDownloadModel() const
+{
+    return m_models->canDownload(m_settings.sttModel);
+}
+
 void AppController::downloadModelAgain()
 {
     m_models->download(m_settings.sttModel);

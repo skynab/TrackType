@@ -20,6 +20,8 @@
 #include "modeldialogs.h"
 #include "modelprovisioner.h"
 #include "statusdisplay.h"
+#include "testmodel.h"
+#include "traymenu.h"
 #include "uilanguage.h"
 
 // MainWindow (the toolbar) and its ModelDialogs over a real AppController,
@@ -44,6 +46,8 @@ private slots:
     void downloadShowsProgressUntilLoading();
     void closingTheDownloadDialogIsNotACancel();
     void unusableModelOffersDownloadAgain();
+    void theUsersOwnModelIsLoadedAndNeverDownloaded();
+    void trayShowsAndHidesTheWindow();
 
 private:
     // The controller over the fakes, with `settings` saved, and the window.
@@ -90,6 +94,8 @@ void MainWindowTest::initTestCase()
 ModelInfo MainWindowTest::standIn(const QString& name) const
 {
     ModelInfo m = ModelCatalog::modelInfo(name);
+    if (m.url.isEmpty())
+        return m;   // one the user added
     m.url    = QUrl::fromLocalFile(m_dir.filePath("remote/" + m.name)).toString();
     m.sha256 = QString::fromLatin1(
         QCryptographicHash::hash("model", QCryptographicHash::Sha256).toHex());
@@ -304,6 +310,52 @@ void MainWindowTest::unusableModelOffersDownloadAgain()
     again->click();
     QCOMPARE(started.count(), 1);
     QVERIFY(dialogs()->downloadDialog());
+}
+
+// A model put in the folder by hand, chosen in Settings: loaded like any other,
+// and if the recognizer cannot, there is no Download Again.
+void MainWindowTest::theUsersOwnModelIsLoadedAndNeverDownloaded()
+{
+    ModelCatalog::setModelsDir(m_dir.path());
+    const auto restore = qScopeGuard([]{ ModelCatalog::setModelsDir({}); });
+    const QString name = QStringLiteral("mine.bin");
+    QFile file(modelPath(name));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(TestModel::english());
+    file.close();
+
+    makeWindow();
+    makeReady();
+    AppSettings s = m_app->settings();
+    s.sttModel = name;
+    m_app->applySettings(s);
+    QCOMPARE(m_engine->loadedPath, modelPath(name));
+
+    emit m_engine->modelLoadFailed(QStringLiteral("It would not load."));
+    QMessageBox* box = dialogs()->failureMessage();
+    QVERIFY(box);
+    QVERIFY(box->text().contains(QStringLiteral("It would not load.")));
+    QVERIFY(box->text().contains(QStringLiteral("Settings")));
+    QCOMPARE(box->buttons().size(), 1);
+    QCOMPARE(box->standardButton(box->buttons().first()), QMessageBox::Close);
+    box->buttons().first()->click();
+    QVERIFY(!m_models->isDownloading());
+}
+
+// The tray's Show / Hide and a click on its icon do the same.
+void MainWindowTest::trayShowsAndHidesTheWindow()
+{
+    makeWindow();
+    m_window->hide();
+    auto* tray = m_window->findChild<TrayMenu*>();
+    QVERIFY(tray);
+    for (const auto& request : {&TrayMenu::showHideRequested, &TrayMenu::iconActivated}) {
+        emit (tray->*request)();
+        QVERIFY(m_window->isVisible());
+        QTRY_VERIFY(m_window->isActiveWindow());
+        emit (tray->*request)();
+        QVERIFY(!m_window->isVisible());
+    }
 }
 
 QTEST_MAIN(MainWindowTest)

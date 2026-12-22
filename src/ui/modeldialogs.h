@@ -18,7 +18,8 @@ class AppController;
 //    * a download: a progress dialog the user can cancel, closed once the
 //      model is loading (or the download failed);
 //    * a model that is not usable (a failed download, a damaged file, one the
-//      recognizer could not load): a message saying why, with Download Again.
+//      recognizer could not load): a message saying why, with Download Again
+//      unless it is the user's own file, which TrackType cannot download.
 //
 //  Both are over `window` while it shows, on their own otherwise (the app may
 //  start in the tray).  `app` and `window` are borrowed; the dialogs live as

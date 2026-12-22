@@ -339,10 +339,10 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     bind(microphone, &AppSettings::inputDevice);
     form->addRow(makeLabel(QT_TR_NOOP("Microphone:")), microphone);
 
-    // Speech-to-text model selector (from the download catalog).
+    // Speech-to-text model selector: the download catalog and the user's own.
     m_cmbSttModel = makeCombo();
     m_cmbSttModel->setObjectName("sttModel");
-    for (const ModelInfo& model : ModelCatalog::all()) {
+    for (const ModelInfo& model : ModelCatalog::available()) {
         const int i = m_cmbSttModel->count();
         m_cmbSttModel->addItem(QString(), model.name);
         addText([this, i, model]{

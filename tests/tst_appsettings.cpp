@@ -2,6 +2,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include "appsettings.h"
+#include "testmodel.h"
 #include "transcriptprocessor.h"
 
 // Unit tests for AppSettings::load/save: the keys must stay the ones existing
@@ -28,6 +29,7 @@ private slots:
     void normalizedDefaultsAreUnchanged();
     void normalizedClampsOpacity();
     void normalizedFixesUnknownModelAndLanguages();
+    void normalizedKeepsTheUsersModel();
     void normalizedEnglishOnlyModelDecodesEnglish();
     void normalizedPartialsOnlyWhenTyping();
     void normalizedEdgeHideOnlyWhenLocked();
@@ -318,6 +320,29 @@ void AppSettingsTest::normalizedFixesUnknownModelAndLanguages()
     QCOMPARE(s.normalized().sttLanguage, QStringLiteral("fr"));
     s.language = "fr";
     QCOMPARE(s.normalized().language, QStringLiteral("fr"));
+}
+
+// A model the user added is kept while its file is there, and its speech
+// language with it if it is multilingual.
+void AppSettingsTest::normalizedKeepsTheUsersModel()
+{
+    QTemporaryDir models;
+    ModelCatalog::setModelsDir(models.path());
+    const auto restore = qScopeGuard([]{ ModelCatalog::setModelsDir({}); });
+    QFile file(models.filePath(QStringLiteral("mine.bin")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(TestModel::multilingual());
+    file.close();
+
+    AppSettings s;
+    s.sttModel    = "mine.bin";
+    s.sttLanguage = "fr";
+    QCOMPARE(s.normalized().sttModel, QStringLiteral("mine.bin"));
+    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("fr"));
+
+    QVERIFY(file.remove());
+    QCOMPARE(s.normalized().sttModel, ModelCatalog::defaultModelName());
+    QCOMPARE(s.normalized().sttLanguage, QStringLiteral("en"));
 }
 
 void AppSettingsTest::normalizedEnglishOnlyModelDecodesEnglish()

@@ -67,7 +67,7 @@ struct AppSettings {
     // The rules that tie preferences together and keep each in range, in one
     // place.  Every settings value the app acts on has been through this:
     //   * opacity within [kMinOpacity, 1] (0 would make the window invisible);
-    //   * a model from the catalog, else the default;
+    //   * a model from the catalog or one the user added, else the default;
     //   * an English-only model decodes English, whatever the language says;
     //   * a speech language whisper knows ("auto" or a code), else "en";
     //   * a UI language there is a translation for, else English;

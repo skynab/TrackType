@@ -21,6 +21,7 @@ private slots:
     void presentModelIsReadyAtOnce();
     void wrongSizedFileIsReportedAndKept();
     void downloadReplacesThePresentFile();
+    void modelWithoutADownloadIsNotFetched();
     void namesAreLookedUpInTheCatalog();
     void missingModelIsDownloaded();
     void checksumMismatchFails();
@@ -139,6 +140,28 @@ void ModelProvisionerTest::downloadReplacesThePresentFile()
     QVERIFY(f.open(QIODevice::ReadOnly));
     QCOMPARE(f.readAll(), QByteArray("model a"));
     QCOMPARE(modelFiles(), QStringList{QStringLiteral("a.bin")});
+}
+
+// A model the user added, gone or not loading: there is nothing to fetch.
+void ModelProvisionerTest::modelWithoutADownloadIsNotFetched()
+{
+    QDir().mkpath(modelsDir());
+    ModelInfo mine;
+    mine.name = QStringLiteral("mine.bin");
+    ModelProvisioner prov(modelsDir(), [&](const QString& name){
+        return name == mine.name ? mine : source(name, "model");
+    });
+    QVERIFY(!prov.canDownload(mine.name));
+    QVERIFY(prov.canDownload(QStringLiteral("a.bin")));
+
+    QSignalSpy failed(&prov, &ModelProvisioner::failed);
+    QSignalSpy started(&prov, &ModelProvisioner::downloadStarted);
+    prov.provision(mine.name);
+    prov.download(mine.name);
+    QCOMPARE(failed.count(), 2);
+    QVERIFY(failed.at(0).at(0).toString().contains(mine.name));
+    QCOMPARE(started.count(), 0);
+    QVERIFY(!prov.isDownloading());
 }
 
 void ModelProvisionerTest::namesAreLookedUpInTheCatalog()

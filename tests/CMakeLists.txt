@@ -60,6 +60,10 @@ tracktype_test(AppSettings tst_appsettings.cpp tracktype_settings)
 tracktype_test(Wer tst_wer.cpp)
 target_sources(tst_wer PRIVATE wer.cpp)
 
+# The models offered: the catalog's and the whisper models the user added to
+# the models folder, told from other files by their header.
+tracktype_test(ModelCatalog tst_modelcatalog.cpp tracktype_models)
+
 # Model files: found on disk, or downloaded (from file:// URLs here), verified,
 # and a superseded download dropped.
 tracktype_test(ModelProvisioner tst_modelprovisioner.cpp tracktype_models)

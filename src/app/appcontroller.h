@@ -91,6 +91,10 @@ public:
     // granted, say), for the Settings dialog; empty when it can.  Human-readable.
     QString typingProblem() const;
 
+    // Whether downloadModelAgain() can fetch the chosen model: not one the user
+    // added.
+    bool canDownloadModel() const;
+
     // Find or download the chosen model, then load it.  Call once the UI can
     // show a download (MainWindow defers it until its window is up).
     void start();
@@ -135,7 +139,8 @@ signals:
     void modelDownloadProgress(qint64 received, qint64 total);
     // The chosen model is not usable: its download failed or was canceled,
     // the file on disk is damaged, or the recognizer could not load it.
-    // `error` is human-readable; downloadModelAgain() is the way out.
+    // `error` is human-readable; downloadModelAgain() is the way out if
+    // canDownloadModel(), else another model.
     void modelFailed(const QString& error);
     // The model file is in place and the engine is loading it.
     void modelLoading();

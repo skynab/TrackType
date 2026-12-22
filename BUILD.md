@@ -59,11 +59,22 @@ On first run the app downloads `ggml-base.en.bin` into the per-user data
 directory (`QStandardPaths::AppLocalDataLocation/models/`) with a progress
 dialog and SHA-256 verification; if offline it reports the failure and continues.
 You can also put one of the catalog's model files there by hand (an offline
-install, say), or pick a different model in **Settings → Speech model**.  A file
-whose size differs from the catalog's is not loaded (a truncated copy can load
-and decode garbage); the app says so and offers **Download Again**, which
-replaces it once a new copy is verified.  The same offer follows a failed
-download and a model the recognizer cannot load.
+install, say), or pick a different model in **Settings → Speech model**.  Any
+other whisper model in ggml format can go there too, as a `.bin` file of any
+name: Settings lists it by file name the next time it opens.  TrackType has
+nothing to check such a file against, so it is used as it is, and if it is
+removed the default model is used again.  The folder is:
+
+| Platform | Models folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\TrackType\TrackType\models` |
+| macOS | `~/Library/Application Support/TrackType/TrackType/models` |
+| Linux | `~/.local/share/TrackType/TrackType/models` |
+
+A catalog model whose size differs from the catalog's is not loaded (a
+truncated copy can load and decode garbage); the app says so and offers
+**Download Again**, which replaces it once a new copy is verified.  The same
+offer follows a failed download and a catalog model the recognizer cannot load.
 
 ## Microphone & input permissions
 

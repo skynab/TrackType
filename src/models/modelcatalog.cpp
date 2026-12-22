@@ -1,7 +1,15 @@
 #include "modelcatalog.h"
 
+#include "logging.h"
+
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QStandardPaths>
+#include <QtEndian>
+
+#include <optional>
 
 namespace {
 const char* kDefaultModel = "ggml-base.en.bin";
@@ -35,6 +43,62 @@ QList<ModelInfo> makeCatalog()
           147951465, true },
     };
 }
+
+QString& modelsDirOverride()
+{
+    static QString dir;
+    return dir;
+}
+
+// Whether the whisper model at `path` is multilingual, or nothing if it is not
+// a whisper model.  Read from how the file starts, as whisper.cpp does: the
+// ggml magic number, then the vocabulary's size, which is 51864 for an
+// English-only model and larger for the others.  (Other ggml files have
+// something else there: the voice-activity models, a short string's length.)
+std::optional<bool> readMultilingual(const QString& path)
+{
+    constexpr quint32 kMagic        = 0x67676d6c;   // "ggml"
+    constexpr qint32  kEnglishVocab = 51864;
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return std::nullopt;
+    const QByteArray head = file.read(8);
+    if (head.size() < 8 || qFromLittleEndian<quint32>(head.constData()) != kMagic)
+        return std::nullopt;
+    const auto vocab = qFromLittleEndian<qint32>(head.constData() + 4);
+    if (vocab < kEnglishVocab)
+        return std::nullopt;
+    return vocab > kEnglishVocab;
+}
+
+// The model the user added as `name` in the models folder, if there is one.
+std::optional<ModelInfo> addedModel(const QString& name)
+{
+    // The name comes from the settings file: a file in the folder, no path.
+    if (!name.endsWith(QLatin1String(".bin"), Qt::CaseInsensitive)
+        || QFileInfo(name).fileName() != name)
+        return std::nullopt;
+    const std::optional<bool> multilingual =
+        readMultilingual(ModelCatalog::modelsDir() + QLatin1Char('/') + name);
+    if (!multilingual)
+        return std::nullopt;
+    ModelInfo m;
+    m.name         = name;
+    m.label        = name;
+    m.multilingual = *multilingual;
+    return m;
+}
+
+// The catalog's entry for `name`, if it has one.
+std::optional<ModelInfo> catalogModel(const QString& name)
+{
+    for (const ModelInfo& m : ModelCatalog::all()) {
+        if (m.name == name)
+            return m;
+    }
+    return std::nullopt;
+}
 } // namespace
 
 QString ModelCatalog::defaultModelName()
@@ -50,21 +114,46 @@ QList<ModelInfo> ModelCatalog::all()
 
 ModelInfo ModelCatalog::modelInfo(const QString& name)
 {
-    const QList<ModelInfo> models = all();
-    for (const ModelInfo& m : models) {
-        if (m.name == name)
-            return m;
+    if (const auto model = catalogModel(name))
+        return *model;
+    if (const auto model = addedModel(name))
+        return *model;
+    return all().first();   // default
+}
+
+QList<ModelInfo> ModelCatalog::available()
+{
+    QList<ModelInfo> models = all();
+    const QStringList files = QDir(modelsDir()).entryList(
+        {QStringLiteral("*.bin")}, QDir::Files, QDir::Name | QDir::IgnoreCase);
+    for (const QString& name : files) {
+        if (catalogModel(name))
+            continue;
+        if (const auto model = addedModel(name))
+            models << *model;
+        else
+            qCInfo(lcModels, "%s is not a whisper model in ggml format: not offering it",
+                   qUtf8Printable(name));
     }
-    return models.first();   // default
+    return models;
 }
 
 QString ModelCatalog::modelsDir()
 {
+    if (!modelsDirOverride().isEmpty())
+        return modelsDirOverride();
     return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
          + "/models";
 }
 
+void ModelCatalog::setModelsDir(const QString& dir)
+{
+    modelsDirOverride() = dir;
+}
+
 QString ModelCatalog::displayLabel(const ModelInfo& model)
 {
+    if (model.url.isEmpty())
+        return model.label;   // the user's own file: its name
     return QCoreApplication::translate("ModelCatalog", model.label.toUtf8().constData());
 }

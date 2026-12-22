@@ -79,10 +79,7 @@ void MainWindow::connectApp()
 
 void MainWindow::connectTray()
 {
-    connect(m_tray, &TrayMenu::showHideRequested, this, [this]{
-        setVisible(!isVisible());
-        if (isVisible()) raise();
-    });
+    connect(m_tray, &TrayMenu::showHideRequested, this, &MainWindow::toggleVisible);
     connect(m_tray, &TrayMenu::iconActivated, this, &MainWindow::toggleVisible);
     connect(m_tray, &TrayMenu::dictateRequested, m_app, &AppController::toggleDictating);
     connect(m_tray, &TrayMenu::pauseRequested, m_app, &AppController::togglePause);

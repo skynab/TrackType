@@ -71,18 +71,24 @@ void ModelDialogs::closeDownload()
 void ModelDialogs::showFailure(const QString& error)
 {
     closeDownload();
-    m_failure = new QMessageBox(QMessageBox::Warning, tr("TrackType"),
-        tr("The speech recognition model is not available:\n%1\n\n"
-            "Dictation will be unavailable until it is downloaded again.").arg(error),
+    const bool canDownload = m_app->canDownloadModel();
+    const QString text = canDownload
+        ? tr("The speech recognition model is not available:\n%1\n\n"
+             "Dictation will be unavailable until it is downloaded again.")
+        : tr("The speech recognition model is not available:\n%1\n\n"
+             "Dictation will be unavailable until you choose another one in Settings.");
+    m_failure = new QMessageBox(QMessageBox::Warning, tr("TrackType"), text.arg(error),
         QMessageBox::NoButton, m_window->isVisible() ? m_window : nullptr);
     m_failure->setAttribute(Qt::WA_DeleteOnClose);
-    QPushButton* again = m_failure->addButton(tr("Download Again"),
-                                              QMessageBox::AcceptRole);
     m_failure->addButton(QMessageBox::Close);
-    m_failure->setDefaultButton(again);
-    connect(m_failure, &QMessageBox::buttonClicked, this, [this, again](QAbstractButton* b){
-        if (b == again)
-            m_app->downloadModelAgain();
-    });
+    if (canDownload) {
+        QPushButton* again = m_failure->addButton(tr("Download Again"),
+                                                  QMessageBox::AcceptRole);
+        m_failure->setDefaultButton(again);
+        connect(m_failure, &QMessageBox::buttonClicked, this, [this, again](QAbstractButton* b){
+            if (b == again)
+                m_app->downloadModelAgain();
+        });
+    }
     m_failure->open();
 }
