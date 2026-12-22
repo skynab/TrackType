@@ -38,7 +38,15 @@ include(FetchContent)
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)   # extracted files get the extraction time
 endif()
+# EXCLUDE_FROM_ALL: only what the app links is built, and none of whisper.cpp
+# is installed or packaged with it (its install rules want libraries that are
+# not built here).  FetchContent takes it from CMake 3.28; see below for older.
+set(TT_WHISPER_EXCLUDE "")
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
+    set(TT_WHISPER_EXCLUDE EXCLUDE_FROM_ALL)
+endif()
 FetchContent_Declare(whisper
+    ${TT_WHISPER_EXCLUDE}
     URL      https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.1.tar.gz
     URL_HASH SHA256=147267177eef7b22ec3d2476dd514d1b12e160e176230b740e3d1bd600118447
 )
@@ -83,7 +91,15 @@ set(GGML_BLAS                ${TT_ACCELERATE} CACHE BOOL "" FORCE)   # vendor: A
 set(CMAKE_AUTOMOC OFF)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC OFF)
-FetchContent_MakeAvailable(whisper)
+if(TT_WHISPER_EXCLUDE)
+    FetchContent_MakeAvailable(whisper)
+else()
+    FetchContent_GetProperties(whisper)
+    if(NOT whisper_POPULATED)
+        FetchContent_Populate(whisper)
+        add_subdirectory(${whisper_SOURCE_DIR} ${whisper_BINARY_DIR} EXCLUDE_FROM_ALL)
+    endif()
+endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
