@@ -33,18 +33,25 @@ jobs:
         include:
           - os: ubuntu-22.04
             name: Linux
+          # These tests also run under the address and undefined-behaviour
+          # sanitizers.
           - os: macos-15   # macos-14 runners are no longer supported
             name: macOS
+            sanitize: address,undefined
           - os: windows-latest
             name: Windows
     runs-on: ${{ matrix.os }}
+    env:
+      # Warnings fail the build where the code is known to have none.  Linux and
+      # Windows only show them: once a run there has none, add them here.
+      WERROR: ${{ matrix.name == 'macOS' && 'ON' || 'OFF' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
 
       - uses: ./.github/actions/install-qt
 
       - name: Configure
-        run: cmake -B build-tests -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -B build-tests -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug "-DTRACKTYPE_WERROR=${{ env.WERROR }}" "-DTRACKTYPE_SANITIZE=${{ matrix.sanitize }}"
 
       - name: Build tests
         # Every test that does not link whisper (tests/CMakeLists.txt keeps the
@@ -73,6 +80,8 @@ jobs:
             name: Windows
 
     runs-on: ${{ matrix.os }}
+    env:
+      WERROR: ${{ matrix.name == 'macOS' && 'ON' || 'OFF' }}   # as in the test job
     name: ${{ matrix.name }}
 
     steps:
@@ -92,7 +101,7 @@ jobs:
       # BUILD_TESTS: the whisper integration test below builds on this Release
       # build, so whisper.cpp is compiled once per run, not again for the test.
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DBUILD_NUMBER=${{ github.run_number }}
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DBUILD_NUMBER=${{ github.run_number }} "-DTRACKTYPE_WERROR=${{ env.WERROR }}"
 
       - name: Build
         run: cmake --build build --config Release --parallel --target TrackType

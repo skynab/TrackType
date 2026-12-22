@@ -53,6 +53,18 @@ ctest --test-dir build-tests --output-on-failure
   `TRACKTYPE_EVAL_DIR` are set. See [tests/eval/README.md](tests/eval/README.md)
   for how to record clips and read the results.
 
+### Warnings and sanitizers
+
+TrackType's own code builds with `-Wall -Wextra` (`/W3` with MSVC). Two CMake
+options make a build stricter:
+
+| Option | What it does |
+|---|---|
+| `-DTRACKTYPE_WERROR=ON` | warnings are errors |
+| `-DTRACKTYPE_SANITIZE=address,undefined` | finds memory errors and undefined behaviour as the tests run (GCC, Clang) |
+
+CI uses both for the macOS tests, and the first for the macOS app.
+
 ## Speech model
 
 On first run the app downloads `ggml-base.en.bin` into the per-user data

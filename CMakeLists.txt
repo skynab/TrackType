@@ -88,6 +88,37 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
+# ── Compiler warnings and sanitizers ──────────────────────────────────────────
+# For TrackType's own code: set after whisper.cpp, which they leave alone.
+#   TRACKTYPE_WERROR    warnings are errors (CI, where the code is known to have
+#                       none; off by default, as a newer compiler may add some)
+#   TRACKTYPE_SANITIZE  build with these sanitizers (GCC, Clang), stopping at
+#                       the first error, e.g. address,undefined for the tests.
+#                       "thread" is no use here: Qt's own locks are not built
+#                       for it, so every call queued to another thread is
+#                       reported as a race.
+option(TRACKTYPE_WERROR "Treat compiler warnings in TrackType's code as errors" OFF)
+set(TRACKTYPE_SANITIZE "" CACHE STRING "Sanitizers for TrackType's code, e.g. address,undefined")
+if(MSVC)
+    add_compile_options(/W3)
+    if(TRACKTYPE_WERROR)
+        add_compile_options(/WX)
+    endif()
+    if(TRACKTYPE_SANITIZE)
+        message(FATAL_ERROR "TRACKTYPE_SANITIZE is for GCC and Clang.")
+    endif()
+else()
+    add_compile_options(-Wall -Wextra)
+    if(TRACKTYPE_WERROR)
+        add_compile_options(-Werror)
+    endif()
+    if(TRACKTYPE_SANITIZE)
+        add_compile_options(-fsanitize=${TRACKTYPE_SANITIZE} -fno-sanitize-recover=all
+                            -fno-omit-frame-pointer)
+        add_link_options(-fsanitize=${TRACKTYPE_SANITIZE})
+    endif()
+endif()
+
 # ── Libraries shared by the app and the unit tests ────────────────────────────
 # Each file is compiled once, here, and every test links what it needs.  Sources
 # live under src/, one folder per area; each library exports its folder, so
