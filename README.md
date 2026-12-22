@@ -188,7 +188,7 @@ TrackType/
     │                       KeyboardOutput per OS in textinjector_<os> (Win SendInput /
     │                       macOS CGEvent / X11 XTest, planned by X11Typing)
     ├── platform/         — Global hotkey and start-at-login, one file per OS
-    │                       (<name>_win/_mac/_linux); macOS window-behaviour helper
+    │                       (<name>_win/_mac/_linux); what the windows need of the OS
     └── ui/               — The floating toolbar (MainWindow) and its tray menu, the
                             model's download and failure dialogs (ModelDialogs),
                             Settings dialog and its voice-commands table, edge dock,

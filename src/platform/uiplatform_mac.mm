@@ -1,16 +1,17 @@
-#include "macos_utils.h"
+#include "uiplatform.h"
 
 #include <QGuiApplication>
+#include <QWidget>
 
 #import <AppKit/AppKit.h>
 
-void applyMacOSWindowBehavior(quintptr winId)
+void UiPlatform::showOnAllSpaces(QWidget* widget)
 {
     // winId() is an NSView* only on the Cocoa platform plugin; on another
     // (offscreen, in the tests) it is an id of its own.
     if (QGuiApplication::platformName() != QLatin1String("cocoa"))
         return;
-    NSView*   view   = reinterpret_cast<NSView*>(winId);
+    NSView*   view   = reinterpret_cast<NSView*>(widget->winId());
     NSWindow* window = [view window];
     if (!window) return;
 
@@ -19,4 +20,11 @@ void applyMacOSWindowBehavior(quintptr winId)
     window.collectionBehavior =
         NSWindowCollectionBehaviorStationary |
         NSWindowCollectionBehaviorCanJoinAllSpaces;
+}
+
+QUrl UiPlatform::typingPermissionPage()
+{
+    // Privacy & Security → Accessibility
+    return QUrl(QStringLiteral("x-apple.systempreferences:"
+                               "com.apple.preference.security?Privacy_Accessibility"));
 }

@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QFormLayout>
@@ -25,10 +26,6 @@
 
 #include <type_traits>
 #include <utility>
-#ifdef Q_OS_MACOS
-#  include <QDesktopServices>
-#  include <QUrl>
-#endif
 
 namespace {
 // Select `combo`'s item holding `data`, or its first item if there is none.
@@ -55,10 +52,12 @@ QComboBox* makeCombo(int minimumWidth = 130)
 SettingsDialog::SettingsDialog(const AppSettings& current,
                                const QList<AudioInputDevice>& inputDevices,
                                std::function<QString()> typingProblem,
+                               const QUrl& typingPermissionPage,
                                UiLanguage* language,
                                QWidget* parent)
     : QDialog(parent), m_settings(current)
-    , m_typingProblem(std::move(typingProblem)), m_language(language)
+    , m_typingProblem(std::move(typingProblem)), m_typingPermissionPage(typingPermissionPage)
+    , m_language(language)
 {
     setModal(true);
     // The brand header's pieces are styled there too, by object name.
@@ -270,11 +269,9 @@ void SettingsDialog::buildUi(const QList<AudioInputDevice>& inputDevices)
 
     // ── Buttons ───────────────────────────────────────────────
     m_buttons  = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-#ifdef Q_OS_LINUX
-    // On Linux/GTK the system theme injects icons into standard buttons; remove them.
+    // Some desktop themes (GTK's) put icons on the standard buttons; remove them.
     for (QAbstractButton* btn : m_buttons->buttons())
         btn->setIcon(QIcon());
-#endif
     m_resetBtn = m_buttons->addButton(QString(), QDialogButtonBox::ResetRole);
     addText([this]{ m_resetBtn->setText(tr("Reset to Defaults")); });
     root->addWidget(m_buttons);
@@ -394,21 +391,19 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     m_lblTypingProblem->setWordWrap(true);
     form->addRow(m_lblTypingProblem);
 
-#ifdef Q_OS_MACOS
-    // macOS needs Accessibility permission for TrackType to type into other
-    // apps: the way there, shown with the problem.
-    m_lblPermissions   = makeLabel(QT_TR_NOOP("Permissions:"));
-    m_btnAccessibility = new QPushButton;
-    m_btnAccessibility->setObjectName("openAccessibility");
-    m_btnAccessibility->setProperty("flat", true);
-    addText([this]{ m_btnAccessibility->setText(tr("Open Accessibility Settings…")); });
-    connect(m_btnAccessibility, &QPushButton::clicked, this, [](){
-        QDesktopServices::openUrl(QUrl(
-            "x-apple.systempreferences:"
-            "com.apple.preference.security?Privacy_Accessibility"));
-    });
-    form->addRow(m_lblPermissions, m_btnAccessibility);
-#endif
+    // Where typing takes a permission (macOS: Accessibility), the way there,
+    // shown with the problem.
+    if (!m_typingPermissionPage.isEmpty()) {
+        m_lblPermissions   = makeLabel(QT_TR_NOOP("Permissions:"));
+        m_btnAccessibility = new QPushButton;
+        m_btnAccessibility->setObjectName("openAccessibility");
+        m_btnAccessibility->setProperty("flat", true);
+        addText([this]{ m_btnAccessibility->setText(tr("Open Accessibility Settings…")); });
+        connect(m_btnAccessibility, &QPushButton::clicked, this, [this](){
+            QDesktopServices::openUrl(m_typingPermissionPage);
+        });
+        form->addRow(m_lblPermissions, m_btnAccessibility);
+    }
     addText([this]{ updateTypingProblem(); });
 
     return page;
@@ -435,10 +430,10 @@ void SettingsDialog::updateTypingProblem()
     const QString problem = m_typingProblem ? m_typingProblem() : QString();
     m_lblTypingProblem->setText(problem);
     m_lblTypingProblem->setVisible(!problem.isEmpty());
-#ifdef Q_OS_MACOS
-    m_lblPermissions->setVisible(!problem.isEmpty());
-    m_btnAccessibility->setVisible(!problem.isEmpty());
-#endif
+    if (m_btnAccessibility) {
+        m_lblPermissions->setVisible(!problem.isEmpty());
+        m_btnAccessibility->setVisible(!problem.isEmpty());
+    }
 }
 
 void SettingsDialog::loadFrom(const AppSettings& s)

@@ -2,6 +2,7 @@
 
 #include <QDialog>
 #include <QList>
+#include <QUrl>
 #include <functional>
 #include <vector>
 
@@ -41,11 +42,12 @@ public:
     // after "System default".  `typingProblem` says why nothing can be typed
     // into other apps, or empty (AppController::typingProblem); it is asked
     // again whenever the dialog is returned to, as the user may have gone to
-    // the system's settings to fix it.  `language` is previewed as the user picks one,
-    // and back to the language in use on Cancel; on OK the caller commits
-    // settings().language to it.
+    // the system's settings to fix it.  `typingPermissionPage` is where there
+    // (UiPlatform), opened by a button shown with the problem; empty: no button.
+    // `language` is previewed as the user picks one, and back to the language in
+    // use on Cancel; on OK the caller commits settings().language to it.
     SettingsDialog(const AppSettings& current, const QList<AudioInputDevice>& inputDevices,
-                   std::function<QString()> typingProblem,
+                   std::function<QString()> typingProblem, const QUrl& typingPermissionPage,
                    UiLanguage* language, QWidget* parent = nullptr);
 
     // What the user accepted (normalized); the settings it opened with until then.
@@ -91,6 +93,7 @@ private:
 
     AppSettings  m_settings;
     std::function<QString()> m_typingProblem;
+    QUrl         m_typingPermissionPage;
     UiLanguage*  m_language;   // borrowed from the caller
 
     // The controls something besides their binding needs.
@@ -103,10 +106,8 @@ private:
     QComboBox*   m_cmbInjectMode     = nullptr;
     QCheckBox*   m_chkInjectPartials = nullptr;
     QLabel*      m_lblTypingProblem  = nullptr;   // hidden while there is none
-#ifdef Q_OS_MACOS
-    QLabel*      m_lblPermissions    = nullptr;
+    QLabel*      m_lblPermissions    = nullptr;   // these two: only with a page to open
     QPushButton* m_btnAccessibility  = nullptr;
-#endif
 
     QDialogButtonBox* m_buttons  = nullptr;
     QPushButton*      m_resetBtn = nullptr;

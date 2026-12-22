@@ -220,38 +220,42 @@ target_include_directories(tracktype_ui PUBLIC src/ui)
 # it needs no audio library; the start/stop cue is Application's.
 target_link_libraries(tracktype_ui PUBLIC tracktype_app tracktype_settings tracktype_theme Qt6::Widgets Qt6::Svg)
 target_link_libraries(tracktype_ui PRIVATE
-    tracktype_platform   # the toolbar's macOS window behaviour
+    tracktype_platform   # what the windows need of the OS (uiplatform)
     tracktype_version)   # Settings' version line
 
 # The global hotkey and launch at login, one file per OS (<name>_win.cpp,
 # <name>_mac.mm, <name>_linux.cpp) behind a shared header; only the target
 # platform's files are compiled.  The hotkey's key mapping is tested on each,
 # and what launch at login writes (loginentry) on all.
-# On macOS also the toolbar's window behaviour (macos_utils).
+# Also what the windows need of the OS (uiplatform), which only macOS has any of.
 add_library(tracktype_platform STATIC
     src/platform/globalhotkey.cpp    src/platform/globalhotkey.h
                                      src/platform/launchonstartup.h
     src/platform/loginentry.cpp      src/platform/loginentry.h
+                                     src/platform/uiplatform.h
 )
 target_include_directories(tracktype_platform PUBLIC src/platform)
 target_link_libraries(tracktype_platform PUBLIC Qt6::Gui)
 if(WIN32)
     target_sources(tracktype_platform PRIVATE
         src/platform/globalhotkey_win.cpp
-        src/platform/launchonstartup_win.cpp)
+        src/platform/launchonstartup_win.cpp
+        src/platform/uiplatform_other.cpp)
     target_link_libraries(tracktype_platform PUBLIC user32)   # RegisterHotKey, VkKeyScanW
 elseif(APPLE)
     target_sources(tracktype_platform PRIVATE
         src/platform/globalhotkey_mac.mm
         src/platform/launchonstartup_mac.cpp
-        src/platform/macos_utils.mm      src/platform/macos_utils.h)
+        src/platform/uiplatform_mac.mm)
     find_library(CARBON Carbon REQUIRED)   # RegisterEventHotKey
-    find_library(APPKIT AppKit REQUIRED)   # NSWindow (macos_utils)
+    find_library(APPKIT AppKit REQUIRED)   # NSWindow (uiplatform)
     target_link_libraries(tracktype_platform PUBLIC ${CARBON} ${APPKIT})
+    target_link_libraries(tracktype_platform PRIVATE Qt6::Widgets)   # uiplatform
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(tracktype_platform PRIVATE
         src/platform/globalhotkey_linux.cpp
-        src/platform/launchonstartup_linux.cpp)
+        src/platform/launchonstartup_linux.cpp
+        src/platform/uiplatform_other.cpp)
     find_package(X11 REQUIRED)
     target_link_libraries(tracktype_platform PUBLIC X11::X11)   # XGrabKey
 else()

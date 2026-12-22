@@ -20,10 +20,8 @@
 #include "theme.h"
 #include "transcriptpreview.h"
 #include "traymenu.h"
+#include "uiplatform.h"
 #include "windowdragresize.h"
-#ifdef Q_OS_MACOS
-#  include "macos_utils.h"
-#endif
 
 // ─────────────────────────────────────────────────────────────
 //  MainWindow
@@ -105,11 +103,8 @@ void MainWindow::applyWindowFlags()
     // active (hidesOnDeactivation = true by default).  This attribute disables
     // that behaviour so the toolbar stays visible regardless of focus.
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-#ifdef Q_OS_MACOS
-    // Keep the window visible during Mission Control / Exposé and on all Spaces.
     // Must be called after setWindowFlags (which can recreate the native handle).
-    applyMacOSWindowBehavior(winId());
-#endif
+    UiPlatform::showOnAllSpaces(this);
 }
 
 // All of it is read from AppController each time, so nothing shown can
@@ -264,7 +259,8 @@ void MainWindow::showEvent(QShowEvent* ev)
 void MainWindow::onSettingsClicked()
 {
     SettingsDialog dlg(settings(), m_app->inputDevices(),
-                       [this]{ return m_app->typingProblem(); }, m_language, this);
+                       [this]{ return m_app->typingProblem(); },
+                       UiPlatform::typingPermissionPage(), m_language, this);
     if (dlg.exec() == QDialog::Accepted)
         m_app->applySettings(dlg.settings());   // saves; onSettingsApplied() follows
 }
