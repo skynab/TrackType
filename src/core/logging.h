@@ -22,4 +22,6 @@ Q_DECLARE_LOGGING_CATEGORY(lcModels)       // tracktype.models      info: model 
 Q_DECLARE_LOGGING_CATEGORY(lcHotkey)       // tracktype.hotkey      info: the global hotkey's registration
 Q_DECLARE_LOGGING_CATEGORY(lcLogin)        // tracktype.login       info: launching at login
 Q_DECLARE_LOGGING_CATEGORY(lcInject)       // tracktype.inject      info: typing into other apps
+Q_DECLARE_LOGGING_CATEGORY(lcPortal)       // tracktype.portal      info: Wayland desktops' portals (hotkey, typing)
+Q_DECLARE_LOGGING_CATEGORY(lcUpdate)       // tracktype.update      info: checks for a newer version
 Q_DECLARE_LOGGING_CATEGORY(lcUi)           // tracktype.ui          info: style sheets, translations

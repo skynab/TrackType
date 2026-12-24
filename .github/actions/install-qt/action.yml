@@ -22,6 +22,7 @@ runs:
           qt6-multimedia-dev \
           libgl1-mesa-dev \
           libx11-dev \
+          dbus \
           libxtst-dev
         # uinput is the text injector's fallback on Wayland (at runtime).
         sudo modprobe uinput || true

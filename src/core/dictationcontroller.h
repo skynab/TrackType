@@ -96,6 +96,9 @@ signals:
     // Text to preview near the toolbar; empty hides the preview.
     void previewChanged(const QString& text);
     void undoAvailableChanged(bool available);
+    // `text` was dictated: typed, or meant to be and could not (not while
+    // paused).
+    void textDictated(const QString& text);
 
 private:
     void onModelLoaded();

@@ -9,8 +9,9 @@
 //   Windows — RegisterHotKey for the press; the release is seen by checking
 //             the key (GetAsyncKeyState) every 20 ms while it is held.
 //   macOS   — Carbon RegisterEventHotKey (true press + release).
-//   Linux   — X11 XGrabKey on a dedicated connection/thread (press + release;
-//             X11 / XWayland only — pure Wayland has no global-hotkey API).
+//   Linux   — X11 XGrabKey on a dedicated connection/thread (press + release);
+//             in a Wayland session the desktop's GlobalShortcuts portal, where
+//             it has one: the desktop asks the user, who may pick another key.
 //
 // Keys: letters, digits, punctuation, F-keys, Space, Tab, Return, Escape,
 // Backspace, Delete, the arrows and Home / End / Page Up / Page Down, with any
@@ -30,7 +31,8 @@ public:
     // Register `seq` (its first chord) as the global hotkey; an empty sequence
     // clears it.  Returns false if the key cannot be mapped (supportsKey()) or
     // the OS refuses it (another app holds it; on Linux, no X display), and
-    // then no hotkey is registered.
+    // then no hotkey is registered.  On Wayland a refusal comes too late for
+    // that, and is only logged.
     bool setShortcut(const QKeySequence& seq);
     QKeySequence shortcut() const { return m_seq; }
 

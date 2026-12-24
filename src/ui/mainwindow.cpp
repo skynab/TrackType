@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDesktopServices>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -14,9 +15,11 @@
 #include <QVBoxLayout>
 #include "appcontroller.h"
 #include "edgedock.h"
+#include "historydialog.h"
 #include "levelmeter.h"
 #include "modeldialogs.h"
 #include "settingsdialog.h"
+#include "setupdialog.h"
 #include "statusdisplay.h"
 #include "theme.h"
 #include "transcriptpreview.h"
@@ -87,6 +90,10 @@ void MainWindow::connectTray()
     connect(m_tray, &TrayMenu::dictateRequested, m_app, &AppController::toggleDictating);
     connect(m_tray, &TrayMenu::pauseRequested, m_app, &AppController::togglePause);
     connect(m_tray, &TrayMenu::undoRequested,  m_app, &AppController::undoLastInjection);
+    connect(m_tray, &TrayMenu::historyRequested, this, &MainWindow::showHistory);
+    connect(m_tray, &TrayMenu::updateRequested, this, [this]{
+        QDesktopServices::openUrl(m_updatePage);
+    });
     connect(m_tray, &TrayMenu::settingsRequested, this, &MainWindow::onSettingsClicked);
     connect(m_tray, &TrayMenu::quitRequested, qApp, &QApplication::quit);
 }
@@ -130,6 +137,7 @@ void MainWindow::showState()
                                          : tr("Start dictation"));
 
     m_tray->setDictationState(ready, dictating, m_app->isPaused(), m_app->canUndo());
+    m_tray->setHistoryAvailable(settings().keepHistory);
 }
 
 QString MainWindow::exitButtonToolTip() const
@@ -300,6 +308,10 @@ void MainWindow::onSettingsApplied(const AppSettings& old)
 {
     const AppSettings& s = settings();
 
+    m_tray->setHistoryAvailable(s.keepHistory);
+    if (!s.keepHistory && m_historyDialog)
+        m_historyDialog->close();
+
     if (s.windowOpacity != old.windowOpacity)
         setWindowOpacity(s.windowOpacity);
 
@@ -326,6 +338,34 @@ void MainWindow::showWarning(const QString& text, bool interrupt)
         m_tray->showMessage(tr("TrackType"), text, QSystemTrayIcon::Warning, 10000);
     else
         QMessageBox::warning(isVisible() ? this : nullptr, tr("TrackType"), text);
+}
+
+void MainWindow::showUpdate(const QString& version, const QUrl& page, bool notify)
+{
+    m_updatePage = page;
+    m_tray->setUpdate(version);
+    if (notify)
+        m_tray->showMessage(tr("TrackType"),
+            tr("TrackType %1 is available. The tray menu has a link to it.").arg(version),
+            QSystemTrayIcon::Information, 10000);
+}
+
+void MainWindow::showSetup()
+{
+    auto* setup = new SetupDialog(m_app, UiPlatform::typingPermissionPage(), this);
+    setup->setAttribute(Qt::WA_DeleteOnClose);
+    setup->show();
+}
+
+void MainWindow::showHistory()
+{
+    if (!m_historyDialog) {
+        m_historyDialog = new HistoryDialog(m_app->history(), this);
+        m_historyDialog->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    m_historyDialog->show();
+    m_historyDialog->raise();
+    m_historyDialog->activateWindow();
 }
 
 void MainWindow::toggleVisible()

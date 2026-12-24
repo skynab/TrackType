@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">Aún no se ha dictado nada.</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">Historial de dictado</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Copiar</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">Borrar</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">Cerrar</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -203,6 +226,10 @@
     <message>
         <source>Settings</source>
         <translation>Configuración</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 está disponible. El menú de la bandeja tiene un enlace.</translation>
     </message>
 </context>
 <context>
@@ -586,6 +613,10 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
         <translation type="unfinished">Cancelar</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">Buscar actualizaciones</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">Reconocer también comandos dentro de una frase</translation>
     </message>
@@ -614,6 +645,10 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
         <translation>Espaciado y mayúsculas automáticos</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">Guardar un historial del texto dictado</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>Atajo de dictado:</translation>
     </message>
@@ -636,6 +671,61 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
     <message>
         <source>Dictation</source>
         <translation>Dictado</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Detener</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">Dictar</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">Pruébelo: haga clic en Dictar y hable.</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">Bienvenido a TrackType</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">TrackType escribe lo que usted dice en la ventana en la que está trabajando. Puede cambiar todo esto más tarde en Configuración.</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">Micrófono:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">Predeterminado del sistema</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">Atajo de dictado:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">Mantener para hablar (push-to-talk)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">Buscar actualizaciones</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">Abrir configuración de accesibilidad…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">Sus palabras aparecen aquí.</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">Listo</translation>
     </message>
 </context>
 <context>
@@ -722,6 +812,10 @@ Elige otro en Configuración.</translation>
         <translation type="unfinished">TrackType necesita permiso de Accesibilidad para escribir en otras aplicaciones. Permítelo en Ajustes del Sistema, en Privacidad y seguridad.</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">Permita que TrackType controle el teclado cuando su escritorio lo pregunte y vuelva a iniciar el dictado.</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType no puede escribir aquí: no hay ninguna pantalla X y no tiene acceso a /dev/uinput.</translation>
     </message>
@@ -766,6 +860,14 @@ Elige otro en Configuración.</translation>
     <message>
         <source>Undo Last Injection</source>
         <translation>Deshacer última inserción</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">Historial de dictado…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">Obtener TrackType %1…</translation>
     </message>
     <message>
         <source>Settings…</source>

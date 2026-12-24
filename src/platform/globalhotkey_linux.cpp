@@ -1,11 +1,17 @@
-// GlobalHotkey on Linux: XGrabKey on a dedicated X connection and thread
-// (X11 / XWayland only — pure Wayland has no global-hotkey API).
+// GlobalHotkey on Linux: the desktop's GlobalShortcuts portal in a Wayland
+// session that has one (portal_linux.h), else XGrabKey on a dedicated X
+// connection and thread, which under XWayland sees the key only in X11 apps.
 //
 // globalhotkey.h (and with it the Qt headers) comes first: X11's macros
 // (None, Bool, ...) would otherwise clash with Qt.
 #include "globalhotkey.h"
 
+#include "logging.h"
+#include "portal_linux.h"
+
+#include <QCoreApplication>
 #include <QMetaObject>
+#include <QStringList>
 #include <QThread>
 
 #include <X11/Xlib.h>
@@ -64,15 +70,22 @@ int x11GrabError(Display*, XErrorEvent* e)
 
 } // namespace
 
+struct GlobalHotkey::Native
+{
+    virtual ~Native() = default;
+};
+
+namespace {
+
 // The grab thread.  A plain QThread (no Q_OBJECT): it reports to the owner with
 // queued calls, which run on the owner's thread and are dropped if the owner
 // is gone.  Stopping it (the destructor) releases the grab.
-struct GlobalHotkey::Native : QThread
+struct GrabThread : QThread
 {
-    Native(GlobalHotkey* owner, KeySym keysym, unsigned int modmask)
+    GrabThread(GlobalHotkey* owner, KeySym keysym, unsigned int modmask)
         : owner(owner), keysym(keysym), modmask(modmask) {}
 
-    ~Native() override
+    ~GrabThread() override
     {
         stop.store(true);
         wait();
@@ -154,6 +167,20 @@ struct GlobalHotkey::Native : QThread
     std::promise<bool>  grabbed;   // whether the grab took, once run() knows
 };
 
+// The trigger as the XDG shortcuts specification writes it: "CTRL+ALT+d".
+QString portalTrigger(KeySym keysym, int mods)
+{
+    QStringList parts;
+    if (mods & Qt::ControlModifier) parts << QStringLiteral("CTRL");
+    if (mods & Qt::AltModifier)     parts << QStringLiteral("ALT");
+    if (mods & Qt::ShiftModifier)   parts << QStringLiteral("SHIFT");
+    if (mods & Qt::MetaModifier)    parts << QStringLiteral("LOGO");
+    parts << QString::fromLatin1(XKeysymToString(keysym));
+    return parts.join(QLatin1Char('+'));
+}
+
+} // namespace
+
 void GlobalHotkey::NativeDeleter::operator()(Native* native) const { delete native; }
 
 bool GlobalHotkey::mapsKey(int key)
@@ -166,18 +193,44 @@ GlobalHotkey::NativePtr GlobalHotkey::registerNative(int key, int mods)
     const KeySym ks = qtKeyToKeysym(key);
     if (ks == NoSymbol)
         return nullptr;
+
+    // The desktop asks the user, so whether it took is known only later; one
+    // that is refused is logged.
+    static const bool portal = Portal::isWaylandSession() && Portal::Hotkey::available();
+    if (portal) {
+        struct PortalNative : Native
+        {
+            explicit PortalNative(const QString& trigger)
+                : hotkey(trigger, QCoreApplication::translate("TrayMenu", "Start Dictation")) {}
+            Portal::Hotkey hotkey;
+        };
+        auto* native = new PortalNative(portalTrigger(ks, mods));
+        connect(&native->hotkey, &Portal::Hotkey::pressed,  this, &GlobalHotkey::pressed);
+        connect(&native->hotkey, &Portal::Hotkey::released, this, &GlobalHotkey::released);
+        connect(&native->hotkey, &Portal::Hotkey::refused, this, []{
+            qCWarning(lcHotkey, "the desktop did not grant the hotkey");
+        });
+        return NativePtr(native);
+    }
+
     unsigned int m = 0;
     if (mods & Qt::ControlModifier) m |= ControlMask;
     if (mods & Qt::AltModifier)     m |= Mod1Mask;
     if (mods & Qt::ShiftModifier)   m |= ShiftMask;
     if (mods & Qt::MetaModifier)    m |= Mod4Mask;
 
-    NativePtr native(new Native(this, ks, m));
-    std::future<bool> grabbed = native->grabbed.get_future();
-    native->start();
+    struct GrabNative : Native
+    {
+        GrabNative(GlobalHotkey* owner, KeySym keysym, unsigned int modmask)
+            : thread(owner, keysym, modmask) {}
+        GrabThread thread;
+    };
+    auto grab = std::make_unique<GrabNative>(this, ks, m);
+    std::future<bool> grabbed = grab->thread.grabbed.get_future();
+    grab->thread.start();
     // The grab is the thread's first job; wait for its outcome so a refusal is
     // reported here, not lost on the thread.  (Not taken: the thread is stopped.)
     if (grabbed.wait_for(kGrabTimeout) != std::future_status::ready || !grabbed.get())
         return nullptr;
-    return native;
+    return NativePtr(grab.release());
 }

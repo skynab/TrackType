@@ -1,5 +1,6 @@
 #pragma once
 #include <QPointer>
+#include <QUrl>
 #include <QWidget>
 #include <QSystemTrayIcon>
 
@@ -12,6 +13,7 @@ QT_END_NAMESPACE
 
 class AppController;
 class EdgeDock;
+class HistoryDialog;
 class LevelMeter;
 class ModelDialogs;
 class SettingsDialog;
@@ -42,6 +44,13 @@ public:
     // otherwise a tray notification (a message box where there is no tray).
     void showWarning(const QString& text, bool interrupt);
 
+    // A newer `version` is to be had at `page`: the tray menu offers it, and
+    // with `notify` the user is told so now.
+    void showUpdate(const QString& version, const QUrl& page, bool notify);
+
+    // Take a new user through the setup (SetupDialog).
+    void showSetup();
+
 protected:
     void paintEvent(QPaintEvent*)  override;
     void closeEvent(QCloseEvent*)  override;
@@ -63,6 +72,7 @@ private:
     QString exitButtonToolTip() const;   // depends on "Top X minimizes app"
 
     void onSettingsClicked();   // one dialog at a time
+    void showHistory();         // likewise
     void toggleVisible();
     // AppController applied new settings: follow the window's own, each only
     // if it changed.
@@ -86,6 +96,9 @@ private:
     TranscriptPreview* m_preview = nullptr;
     ModelDialogs* m_modelDialogs = nullptr;
     QPointer<SettingsDialog> m_settingsDialog;   // while it is open
+
+    QPointer<HistoryDialog>  m_historyDialog;    // likewise
+    QUrl m_updatePage;
 
     bool m_quitting = false;   // the app is closing its windows to quit
 

@@ -6,6 +6,7 @@
 #include "pcmsource.h"
 #include "sttengine.h"
 #include "textsink.h"
+#include "transcripthistory.h"
 
 #include <QSettings>
 
@@ -20,6 +21,8 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
     , m_catalog(catalog)
     , m_store(store)
     , m_dictation(new DictationController(source, engine, sink, this))
+    , m_history(new TranscriptHistory(this))
+    , m_needsSetup(AppSettings::isNew(*store))
     , m_settings(AppSettings::load(*store).normalized(*catalog))
     , m_model(modelToUse())
 {
@@ -55,6 +58,8 @@ AppController::AppController(PcmSource* source, SttEngine* engine, TextSink* sin
     });
     connect(m_dictation, &DictationController::previewChanged,
             this, &AppController::previewChanged);
+    connect(m_dictation, &DictationController::textDictated,
+            m_history, &TranscriptHistory::add);
     connect(m_source, &PcmSource::levelChanged, this, &AppController::inputLevelChanged);
 
     pushSettings(nullptr);
@@ -145,6 +150,14 @@ void AppController::applySettings(const AppSettings& settings)
     emit settingsApplied(old);
 }
 
+void AppController::finishSetup()
+{
+    if (!m_needsSetup)
+        return;
+    m_needsSetup = false;
+    applySettings(m_settings);
+}
+
 WindowState AppController::windowState() const
 {
     return WindowState::load(*m_store);
@@ -183,6 +196,7 @@ void AppController::pushSettings(const AppSettings* old)
     m_dictation->setAutoFormat(s.autoFormat);
     m_dictation->setCommands(s.commands);
     m_dictation->setInlineCommands(s.inlineCommands);
+    m_history->setEnabled(s.keepHistory);
 
     // At first the model waits for start(); later a different one is fetched
     // and loaded now.  A download still running for the previous one is dropped

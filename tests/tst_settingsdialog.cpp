@@ -50,6 +50,8 @@ AppSettings everythingChanged()
     s.xMinimizesApp    = true;
     s.launchOnStartup  = true;
     s.audioFeedback    = true;
+    s.checkForUpdates  = false;
+    s.keepHistory      = true;
     s.inputDevice      = QStringLiteral("usb");
     s.sttModel         = QStringLiteral("ggml-base.bin");   // multilingual
     s.sttLanguage      = QStringLiteral("fr");

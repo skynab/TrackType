@@ -65,6 +65,8 @@ void AppSettingsTest::compareAll(const AppSettings& got, const AppSettings& want
     QCOMPARE(got.xMinimizesApp,    want.xMinimizesApp);
     QCOMPARE(got.launchOnStartup,  want.launchOnStartup);
     QCOMPARE(got.audioFeedback,    want.audioFeedback);
+    QCOMPARE(got.checkForUpdates, want.checkForUpdates);
+    QCOMPARE(got.keepHistory, want.keepHistory);
     QCOMPARE(got.inputDevice,      want.inputDevice);
     QCOMPARE(got.sttModel,         want.sttModel);
     QCOMPARE(got.sttLanguage,      want.sttLanguage);

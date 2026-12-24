@@ -41,6 +41,9 @@ QString TextInjector::explain(KeyboardOutput::Result result)
     case KeyboardOutput::Result::NoPermission:
         return tr("TrackType needs Accessibility permission to type into other apps. "
                   "Allow it in System Settings, under Privacy & Security.");
+    case KeyboardOutput::Result::AwaitingUser:
+        return tr("Allow TrackType to control the keyboard when your desktop asks, "
+                  "then start dictating again.");
     case KeyboardOutput::Result::NoKeyboard:
         return tr("TrackType cannot type here: there is no X display, and it has "
                   "no access to /dev/uinput.");
@@ -58,7 +61,8 @@ QString TextInjector::typingProblem()
 QString TextInjector::prepare()
 {
     const KeyboardOutput::Result result = m_keyboard->check();
-    if (result == KeyboardOutput::Result::NoPermission)
+    if (result == KeyboardOutput::Result::NoPermission
+        || result == KeyboardOutput::Result::AwaitingUser)
         m_keyboard->requestPermission();
     return explain(result);
 }

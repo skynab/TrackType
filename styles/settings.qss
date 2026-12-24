@@ -64,6 +64,17 @@ QComboBox QAbstractItemView {
     selection-background-color: @accent;
     selection-color: @surface;
 }
+QLineEdit, QPlainTextEdit, QListWidget {
+    background: @surface;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 3px;
+    padding: 2px 4px;
+    selection-background-color: @accent;
+    selection-color: @surface;
+}
+QListWidget::item { padding: 4px; }
+QListWidget::item:selected { background: @accent; color: @surface; }
 QSlider::groove:horizontal {
     height: 4px;
     background: @border;

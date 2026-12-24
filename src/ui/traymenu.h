@@ -12,7 +12,8 @@ QT_END_NAMESPACE
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  TrayMenu — the system tray icon and its menu: Show / Hide, Start/Stop
-//  Dictation, Pause/Resume Injecting, Undo Last Injection, Settings, Quit.
+//  Dictation, Pause/Resume Injecting, Undo Last Injection, the history and a
+//  newer version when there are such, Settings, Quit.
 //
 //  It only shows state and reports clicks; MainWindow decides what they do.
 //  Where the desktop has no system tray, nothing is created and every call is
@@ -37,6 +38,11 @@ public:
     void showMessage(const QString& title, const QString& text,
                      QSystemTrayIcon::MessageIcon icon, int msecs);
 
+    // Offer the history of dictated texts, or not (as at first).
+    void setHistoryAvailable(bool available);
+    // Offer the newer `version`.
+    void setUpdate(const QString& version);
+
     void retranslateUi();
 
 signals:
@@ -44,6 +50,8 @@ signals:
     void dictateRequested();       // Start/Stop Dictation
     void pauseRequested();         // Pause/Resume Injecting
     void undoRequested();
+    void historyRequested();
+    void updateRequested();
     void settingsRequested();
     void quitRequested();
     // The icon itself was clicked or double-clicked.
@@ -58,10 +66,13 @@ private:
     QAction* m_dictateAct  = nullptr;
     QAction* m_pauseAct    = nullptr;
     QAction* m_undoAct     = nullptr;
+    QAction* m_historyAct  = nullptr;
+    QAction* m_updateAct   = nullptr;
     QAction* m_settingsAct = nullptr;
     QAction* m_quitAct     = nullptr;
 
     bool    m_dictating = false;
     bool    m_paused    = false;
+    QString m_update;   // the newer version, if there is one
     QString m_status;   // empty until the first setStatus()
 };

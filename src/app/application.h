@@ -11,6 +11,7 @@
 #include "modelprovisioner.h"
 #include "systemintegration.h"
 #include "textinjector.h"
+#include "updatechecker.h"
 #include "uilanguage.h"
 #include "whisperengine.h"
 
@@ -54,6 +55,8 @@ public:
     void start();
 
 private:
+    void followUpdateSetting();
+
     std::unique_ptr<QSettings> m_store;   // the user's settings file
     UiLanguage       m_language;          // the windows and Settings borrow it
     TextInjector     m_injector;          // types into the focused window
@@ -65,5 +68,6 @@ private:
     GlobalHotkey     m_hotkey;
     SystemIntegration m_system;           // the hotkey, launch at login, UI language
     QSoundEffect     m_cue;               // dictation started or stopped
+    UpdateChecker    m_updates;           // tells of a newer version
     std::unique_ptr<MainWindow> m_window;
 };

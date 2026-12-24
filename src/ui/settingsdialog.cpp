@@ -322,6 +322,7 @@ QWidget* SettingsDialog::buildWindowPage()
     addCheck(form, QT_TR_NOOP("Top X minimizes app"), &AppSettings::xMinimizesApp);
     addCheck(form, QT_TR_NOOP("Launch on system startup"), &AppSettings::launchOnStartup);
     addCheck(form, QT_TR_NOOP("Audio feedback"), &AppSettings::audioFeedback);
+    addCheck(form, QT_TR_NOOP("Check for updates"), &AppSettings::checkForUpdates);
 
     return page;
 }
@@ -432,6 +433,7 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     m_chkAutoFormat = addCheck(form, QT_TR_NOOP("Auto spacing && capitalization"),
                                &AppSettings::autoFormat);
     m_chkAutoFormat->setObjectName("autoFormat");
+    addCheck(form, QT_TR_NOOP("Keep a history of dictated text"), &AppSettings::keepHistory);
     connect(m_chkAutoFormat, &QCheckBox::toggled, this, &SettingsDialog::updateEnabled);
 
     // Global dictation hotkey.

@@ -15,6 +15,7 @@ class DictationController;
 class ModelProvisioner;
 class SttEngine;
 class TextSink;
+class TranscriptHistory;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  AppController — the app without its windows: the user's settings, applied
@@ -110,6 +111,15 @@ public:
     // settingsApplied() lets the window and the OS integration follow.
     void applySettings(const AppSettings& settings);
 
+    // The texts dictated lately, kept while the settings say so.  In memory
+    // only until it is given a file.
+    TranscriptHistory* history() const { return m_history; }
+
+    // Whether this is a new user, who has not been through the setup yet; and
+    // that they have, which saves the settings.
+    bool needsSetup() const { return m_needsSetup; }
+    void finishSetup();
+
     // Where the window was left (none until it is first moved), and saving
     // where it is now.  Kept apart from the settings: saving it never writes
     // a preference.
@@ -193,6 +203,8 @@ private:
     const ModelCatalog*  m_catalog;
     QSettings*           m_store;
     DictationController* m_dictation;
+    TranscriptHistory*   m_history;
+    bool                 m_needsSetup;
     AppSettings          m_settings;
     ModelInfo            m_model;            // in use, or on its way: modelToUse()
     QString              m_speechLanguage;   // as the engine was last told

@@ -23,6 +23,9 @@ env:
   # WiX: the tool and its extensions, exact versions.
   WIX_VERSION: 4.0.6
   WIX_EXT_VERSION: 4.0.5
+  # What builds the Vulkan backend (conda-forge packages).
+  VULKAN_VERSION: 1.4.370.0
+  SHADERC_VERSION: "2026.5"
 
 jobs:
   test:
@@ -72,7 +75,10 @@ jobs:
         # Exclude the tests that link whisper (not built here): the integration
         # test runs in the Linux build job, and DictationEval needs a recorded
         # clip set (tests/eval/README.md), so it would only skip.
-        run: ctest --test-dir build-tests -C Debug -E "Whisper|DictationEval" --output-on-failure
+        # Linux: on a D-Bus session of their own, for the desktop portals' test.
+        shell: bash
+        run: |
+          ${{ runner.os == 'Linux' && 'dbus-run-session --' || '' }} ctest --test-dir build-tests -C Debug -E "Whisper|DictationEval" --output-on-failure
 
   build:
     strategy:
@@ -110,10 +116,37 @@ jobs:
       - name: Annotate compiler warnings
         run: echo "::add-matcher::.github/matchers/compiler.json"
 
+      # What compiles ggml's Vulkan shaders, from conda-forge at exact versions:
+      # Ubuntu 22.04 has no glslc and too old headers, Windows none of it.  Linux
+      # links its own Vulkan loader, the one the .deb depends on.
+      - name: Install Vulkan build tools (Linux, Windows)
+        if: matrix.name != 'macOS'
+        shell: bash
+        run: |
+          prefix="$RUNNER_TEMP/vulkan"
+          if [ "$RUNNER_OS" = Windows ]; then
+            conda="$CONDA/Scripts/conda.exe"; loader="libvulkan-loader=$VULKAN_VERSION"
+          else
+            conda="$CONDA/bin/conda"; loader=
+            sudo apt-get install -y libvulkan-dev
+          fi
+          "$conda" create -y -q -p "$prefix" --override-channels -c conda-forge \
+            "shaderc=$SHADERC_VERSION" "libvulkan-headers=$VULKAN_VERSION" \
+            "spirv-headers=$VULKAN_VERSION" $loader
+          spirv="$(dirname "$(find "$prefix" -name 'SPIRV-HeadersConfig.cmake' | head -1)")"
+          if [ "$RUNNER_OS" = Windows ]; then
+            sdk="$(cygpath -m "$prefix/Library")"; spirv="$(cygpath -m "$spirv")"
+            lib="$sdk/lib/vulkan-1.lib"; glslc="$sdk/bin/glslc.exe"
+          else
+            sdk="$prefix"; lib=/usr/lib/x86_64-linux-gnu/libvulkan.so; glslc="$sdk/bin/glslc"
+          fi
+          echo "VULKAN_ARGS=-DTRACKTYPE_VULKAN=ON -DVulkan_INCLUDE_DIR=$sdk/include -DVulkan_LIBRARY=$lib -DVulkan_GLSLC_EXECUTABLE=$glslc -DSPIRV-Headers_DIR=$spirv" >> "$GITHUB_ENV"
+
       # BUILD_TESTS: the whisper integration test below builds on this Release
       # build, so whisper.cpp is compiled once per run, not again for the test.
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DBUILD_NUMBER=${{ github.run_number }} "-DTRACKTYPE_WERROR=${{ env.WERROR }}"
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DBUILD_NUMBER=${{ github.run_number }} "-DTRACKTYPE_WERROR=${{ env.WERROR }}" $VULKAN_ARGS
 
       - name: Build
         run: cmake --build build --config Release --parallel --target TrackType

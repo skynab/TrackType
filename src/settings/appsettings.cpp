@@ -15,6 +15,8 @@ constexpr char kAlwaysOnTop[]      = "window/alwaysOnTop";
 constexpr char kStartMinimized[]   = "window/startMin";
 constexpr char kXMinimizesApp[]    = "window/xMinimizesApp";
 constexpr char kLaunchOnStartup[]  = "window/launchOnStartup";
+constexpr char kCheckForUpdates[]  = "update/check";
+constexpr char kKeepHistory[]      = "history/keep";
 constexpr char kEdgeLock[]         = "window/edgeLock";
 constexpr char kEdgeHide[]         = "window/edgeHide";
 constexpr char kAudioFeedback[]    = "audio/enabled";
@@ -75,6 +77,8 @@ void eachPreference(Settings& s, Visit&& visit)
     visit(kStartMinimized,   s.startMinimized);
     visit(kXMinimizesApp,    s.xMinimizesApp);
     visit(kLaunchOnStartup,  s.launchOnStartup);
+    visit(kCheckForUpdates,  s.checkForUpdates);
+    visit(kKeepHistory,      s.keepHistory);
     visit(kEdgeLock,         s.edgeLock);
     visit(kEdgeHide,         s.edgeHide);
     visit(kAudioFeedback,    s.audioFeedback);
@@ -205,6 +209,14 @@ AppSettings AppSettings::load(const QSettings& store)
             s.commands = TranscriptProcessor::defaultCommands();
     }
     return s;
+}
+
+bool AppSettings::isNew(const QSettings& store)
+{
+    // Builds before versions saved every preference, so any one of them will do.
+    // (Not allKeys(): on macOS that has the system's own.)
+    return !store.contains(kStoreVersionKey) && !store.contains(kOpacity)
+        && !store.contains(kWindowPosition);
 }
 
 void AppSettings::save(QSettings& store) const

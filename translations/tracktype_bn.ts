@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">এখনও কিছু ডিক্টেট করা হয়নি।</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">ডিক্টেশনের ইতিহাস</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">কপি করুন</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">মুছুন</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">বন্ধ করুন</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -215,6 +238,10 @@
     <message>
         <source>Stop dictation</source>
         <translation>শ্রুতিলিখন বন্ধ করুন</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 পাওয়া যাচ্ছে। ট্রে মেনুতে এর লিঙ্ক আছে।</translation>
     </message>
 </context>
 <context>
@@ -606,6 +633,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">বাতিল</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">আপডেট পরীক্ষা করুন</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">বাক্যের মধ্যেও কমান্ড শনাক্ত করুন</translation>
     </message>
@@ -634,6 +665,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>স্বয়ংক্রিয় ফাঁক ও বড় হাতের অক্ষর</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">ডিক্টেট করা লেখার ইতিহাস রাখুন</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>শ্রুতিলিখন হটকি:</translation>
     </message>
@@ -652,6 +687,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>শ্রুতিলিখন</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">থামান</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">ডিক্টেট করুন</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">চেষ্টা করুন: &quot;ডিক্টেট করুন&quot;-এ ক্লিক করে কথা বলুন।</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">TrackType-এ স্বাগতম</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">আপনি যা বলেন, TrackType তা আপনার ব্যবহৃত উইন্ডোতে টাইপ করে। আপনি পরে সেটিংসে এই সবকিছু পরিবর্তন করতে পারবেন।</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">মাইক্রোফোন:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">সিস্টেম ডিফল্ট</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">শ্রুতিলিখন হটকি:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">কথা বলতে চেপে ধরুন (পুশ-টু-টক)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">আপডেট পরীক্ষা করুন</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">অ্যাক্সেসিবিলিটি সেটিংস খুলুন…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">আপনার কথা এখানে দেখা যাবে।</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">সম্পন্ন</translation>
     </message>
 </context>
 <context>
@@ -738,6 +828,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">অন্য অ্যাপে টাইপ করতে TrackType-এর অ্যাক্সেসিবিলিটি অনুমতি প্রয়োজন। সিস্টেম সেটিংসে গোপনীয়তা ও নিরাপত্তা অংশে এর অনুমতি দিন।</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">আপনার ডেস্কটপ জিজ্ঞাসা করলে TrackType-কে কীবোর্ড নিয়ন্ত্রণের অনুমতি দিন, তারপর আবার ডিক্টেশন শুরু করুন।</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType এখানে টাইপ করতে পারছে না: কোনো X ডিসপ্লে নেই, এবং /dev/uinput-এ অ্যাক্সেস নেই।</translation>
     </message>
@@ -782,6 +876,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>শেষ ইনপুট পূর্বাবস্থায় ফেরান</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">ডিক্টেশনের ইতিহাস…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">TrackType %1 নিন…</translation>
     </message>
     <message>
         <source>Settings…</source>

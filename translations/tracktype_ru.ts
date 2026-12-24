@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">Пока ничего не продиктовано.</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">История диктовки</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Копировать</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">Очистить</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">Закрыть</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -215,6 +238,10 @@
     <message>
         <source>Stop dictation</source>
         <translation>Остановить диктовку</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">Доступна версия TrackType %1. Ссылка есть в меню в области уведомлений.</translation>
     </message>
 </context>
 <context>
@@ -606,6 +633,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">Отмена</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">Проверять обновления</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">Распознавать команды и внутри предложения</translation>
     </message>
@@ -634,6 +665,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>Авто. пробелы и заглавные буквы</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">Хранить историю продиктованного текста</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>Горячая клавиша диктовки:</translation>
     </message>
@@ -652,6 +687,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>Диктовка</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Остановить</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">Диктовать</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">Попробуйте: нажмите «Диктовать» и говорите.</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">Добро пожаловать в TrackType</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">TrackType печатает то, что вы говорите, в окне, в котором вы работаете. Всё это можно позже изменить в настройках.</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">Микрофон:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">Системный по умолчанию</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">Горячая клавиша диктовки:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">Удерживать для речи (push-to-talk)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">Проверять обновления</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">Открыть настройки универсального доступа…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">Здесь появятся ваши слова.</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">Готово</translation>
     </message>
 </context>
 <context>
@@ -738,6 +828,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">Чтобы вводить текст в других приложениях, TrackType нужно разрешение «Универсальный доступ». Предоставьте его в Системных настройках, в разделе «Конфиденциальность и безопасность».</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">Разрешите TrackType управлять клавиатурой, когда система спросит об этом, и начните диктовку снова.</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType не может вводить текст здесь: нет дисплея X и нет доступа к /dev/uinput.</translation>
     </message>
@@ -782,6 +876,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>Отменить последний ввод</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">История диктовки…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">Получить TrackType %1…</translation>
     </message>
     <message>
         <source>Settings…</source>

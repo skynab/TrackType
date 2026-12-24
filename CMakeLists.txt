@@ -63,7 +63,6 @@ set(WHISPER_BUILD_TESTS      OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_EXAMPLES   OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER     OFF CACHE BOOL "" FORCE)
 set(GGML_CUDA                OFF CACHE BOOL "" FORCE)
-set(GGML_VULKAN              OFF CACHE BOOL "" FORCE)
 set(GGML_OPENCL              OFF CACHE BOOL "" FORCE)
 set(GGML_HIP                 OFF CACHE BOOL "" FORCE)
 set(GGML_SYCL                OFF CACHE BOOL "" FORCE)
@@ -104,6 +103,16 @@ if(APPLE)
 endif()
 set(GGML_METAL               ${TT_METAL} CACHE BOOL "" FORCE)
 set(GGML_METAL_EMBED_LIBRARY ${TT_METAL} CACHE BOOL "" FORCE)
+
+# Windows and Linux: the GPU, through Vulkan, which NVIDIA's, AMD's and Intel's
+# drivers all have.  Without a GPU (or a Vulkan loader, on Windows) the CPU
+# decodes, as in a build without this.  Off by default because building it takes
+# more: glslc, and the Vulkan and SPIR-V headers (BUILD.md).  CI's builds have it.
+option(TRACKTYPE_VULKAN "Decode on the GPU through Vulkan (Windows, Linux)" OFF)
+if(TRACKTYPE_VULKAN AND APPLE)
+    message(FATAL_ERROR "TRACKTYPE_VULKAN is for Windows and Linux; macOS uses Metal.")
+endif()
+set(GGML_VULKAN              ${TRACKTYPE_VULKAN} CACHE BOOL "" FORCE)
 
 # Don't run Qt autogen (moc/uic/rcc) over the whisper.cpp sources.
 set(CMAKE_AUTOMOC OFF)
@@ -216,6 +225,15 @@ target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)
 if(TT_METAL)
     target_compile_definitions(tracktype_stt PRIVATE TRACKTYPE_METAL)
 endif()
+if(TRACKTYPE_VULKAN)
+    target_compile_definitions(tracktype_stt PRIVATE TRACKTYPE_VULKAN)
+    if(MSVC)
+        # vulkan-1.dll comes with the graphics driver.  Loaded only when used, so
+        # that TrackType starts without it (WhisperDecoder checks first).
+        target_link_libraries(tracktype_stt INTERFACE delayimp)
+        target_link_options(tracktype_stt INTERFACE /DELAYLOAD:vulkan-1.dll)
+    endif()
+endif()
 
 # Speech models: the catalog of those on offer (ModelCatalog), and finding a
 # model file on disk or downloading and verifying it (Qt Network, which only
@@ -254,6 +272,13 @@ add_library(tracktype_inject STATIC
 target_include_directories(tracktype_inject PUBLIC src/inject)
 target_link_libraries(tracktype_inject PUBLIC tracktype_core Qt6::Gui)
 
+# Whether a newer version has been released (Qt Network, kept private).
+add_library(tracktype_update STATIC
+    src/update/updatechecker.cpp     src/update/updatechecker.h
+)
+target_include_directories(tracktype_update PUBLIC src/update)
+target_link_libraries(tracktype_update PUBLIC tracktype_core PRIVATE Qt6::Network)
+
 # The app without its windows: settings loaded, applied to the pipeline and
 # saved, the model to provision and load, what the controls do, and the OS kept
 # in step with the settings (SystemIntegration: hotkey, launch at login, UI
@@ -265,6 +290,7 @@ add_library(tracktype_app STATIC
     src/app/appcontroller.cpp        src/app/appcontroller.h
     src/app/statusdisplay.cpp        src/app/statusdisplay.h
     src/app/systemintegration.cpp    src/app/systemintegration.h
+    src/app/transcripthistory.cpp    src/app/transcripthistory.h
 )
 target_include_directories(tracktype_app PUBLIC src/app)
 # Gui for QKeySequence (the hotkey SystemIntegration registers and names).
@@ -278,10 +304,12 @@ target_link_libraries(tracktype_app PUBLIC tracktype_core tracktype_models track
 add_library(tracktype_ui STATIC
     src/ui/commandseditor.cpp        src/ui/commandseditor.h
     src/ui/edgedock.cpp              src/ui/edgedock.h
+    src/ui/historydialog.cpp         src/ui/historydialog.h
     src/ui/levelmeter.cpp            src/ui/levelmeter.h
     src/ui/mainwindow.cpp            src/ui/mainwindow.h
     src/ui/modeldialogs.cpp          src/ui/modeldialogs.h
     src/ui/settingsdialog.cpp        src/ui/settingsdialog.h
+    src/ui/setupdialog.cpp           src/ui/setupdialog.h
     src/ui/transcriptpreview.cpp     src/ui/transcriptpreview.h
     src/ui/traymenu.cpp              src/ui/traymenu.h
     src/ui/uilanguage.cpp            src/ui/uilanguage.h
@@ -327,9 +355,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(tracktype_platform PRIVATE
         src/platform/globalhotkey_linux.cpp
         src/platform/launchonstartup_linux.cpp
+        src/platform/portal_linux.cpp        src/platform/portal_linux.h
+        src/platform/portalrequest_linux.h
         src/platform/uiplatform_other.cpp)
     find_package(X11 REQUIRED)
-    target_link_libraries(tracktype_platform PUBLIC X11::X11)   # XGrabKey
+    find_package(Qt6 6.2 REQUIRED COMPONENTS DBus)   # the desktop portals
+    target_link_libraries(tracktype_platform PUBLIC X11::X11 Qt6::DBus)   # X11: XGrabKey
+    target_link_libraries(tracktype_platform PRIVATE tracktype_core)      # logging
 else()
     message(FATAL_ERROR "TrackType supports Windows, macOS and Linux, not ${CMAKE_SYSTEM_NAME}.")
 endif()
@@ -391,6 +423,7 @@ target_link_libraries(TrackType PRIVATE
     tracktype_settings
     tracktype_platform
     tracktype_ui
+    tracktype_update
     tracktype_version
     Qt6::Core
     Qt6::Gui

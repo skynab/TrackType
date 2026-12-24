@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">ابھی تک کچھ املا نہیں کرایا گیا۔</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">املا کی سرگزشت</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">کاپی کریں</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">صاف کریں</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">بند کریں</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -215,6 +238,10 @@
     <message>
         <source>Stop dictation</source>
         <translation>املا روکیں</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 دستیاب ہے۔ ٹرے مینو میں اس کا لنک موجود ہے۔</translation>
     </message>
 </context>
 <context>
@@ -606,6 +633,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">منسوخ کریں</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">اپ ڈیٹس چیک کریں</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">جملے کے اندر بھی کمانڈز پہچانیں</translation>
     </message>
@@ -634,6 +665,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>خودکار وقفہ اور بڑے حروف</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">املا کرائے گئے متن کی سرگزشت رکھیں</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>املا کی ہاٹ کی:</translation>
     </message>
@@ -652,6 +687,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>املا</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">روکیں</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">املا کریں</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">آزمائیں: «املا کریں» پر کلک کریں اور بولیں۔</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">TrackType میں خوش آمدید</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">آپ جو بولتے ہیں TrackType اسے اس ونڈو میں ٹائپ کرتا ہے جس میں آپ کام کر رہے ہیں۔ آپ یہ سب بعد میں ترتیبات میں تبدیل کر سکتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">مائیکروفون:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">سسٹم طے شدہ</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">املا کی ہاٹ کی:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">بولنے کے لیے دبائے رکھیں (پش-ٹو-ٹاک)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">اپ ڈیٹس چیک کریں</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">رسائی کی ترتیبات کھولیں…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">آپ کے الفاظ یہاں ظاہر ہوں گے۔</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">ہو گیا</translation>
     </message>
 </context>
 <context>
@@ -738,6 +828,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">دوسری ایپس میں ٹائپ کرنے کے لیے TrackType کو رسائی کی اجازت درکار ہے۔ سسٹم سیٹنگز میں رازداری اور سیکیورٹی کے تحت اس کی اجازت دیں۔</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">جب آپ کا ڈیسک ٹاپ پوچھے تو TrackType کو کی بورڈ کنٹرول کرنے کی اجازت دیں، پھر دوبارہ املا شروع کریں۔</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType یہاں ٹائپ نہیں کر سکتا: کوئی X ڈسپلے نہیں ہے، اور اسے /dev/uinput تک رسائی حاصل نہیں۔</translation>
     </message>
@@ -782,6 +876,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>آخری اِندراج کالعدم کریں</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">املا کی سرگزشت…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">TrackType %1 حاصل کریں…</translation>
     </message>
     <message>
         <source>Settings…</source>

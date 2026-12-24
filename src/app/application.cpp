@@ -2,10 +2,12 @@
 
 #include "launchonstartup.h"
 #include "mainwindow.h"
+#include "transcripthistory.h"
 
 #include <QApplication>
 #include <QKeySequence>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
@@ -24,7 +26,12 @@ Application::Application()
           [](bool enable){ return LaunchOnStartup::set(enable); },
           [this](const QString& language){ m_language.setLanguage(language); },
       })
+    , m_updates(QCoreApplication::applicationVersion())
 {
+    m_app.history()->setFile(
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+        + QStringLiteral("/history.json"));
+
     connect(&m_hotkey, &GlobalHotkey::pressed,  &m_app, &AppController::hotkeyPressed);
     connect(&m_hotkey, &GlobalHotkey::released, &m_app, &AppController::hotkeyReleased);
 
@@ -33,6 +40,22 @@ Application::Application()
 
     m_window = std::make_unique<MainWindow>(&m_app, &m_language);
     connect(&m_system, &SystemIntegration::warning, m_window.get(), &MainWindow::showWarning);
+
+    connect(&m_app, &AppController::settingsApplied, this, &Application::followUpdateSetting);
+    connect(&m_updates, &UpdateChecker::updateAvailable, this,
+            [this](const QString& version, const QUrl& page){
+        // The menu has it from now on; a notification once per version.
+        const QString key = QStringLiteral("update/notified");
+        const bool notify = m_store->value(key).toString() != version;
+        m_store->setValue(key, version);
+        m_window->showUpdate(version, page, notify);
+    });
+}
+
+// Not before a new user has seen, in the setup, that it can be turned off.
+void Application::followUpdateSetting()
+{
+    m_updates.setEnabled(m_app.settings().checkForUpdates && !m_app.needsSetup());
 }
 
 Application::~Application() = default;
@@ -46,6 +69,9 @@ void Application::start()
 
     // Once the window and its tray icon exist, so a refusal can be shown.
     m_system.start();
+    followUpdateSetting();
+    if (m_app.needsSetup())
+        m_window->showSetup();
 
     // Once the event loop is running, so the window is up before any download
     // dialog appears.

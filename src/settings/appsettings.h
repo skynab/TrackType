@@ -34,6 +34,12 @@ struct AppSettings {
     bool   xMinimizesApp   = false;
     bool   launchOnStartup = false;
 
+    // Ask GitHub once a day whether there is a newer version.
+    bool checkForUpdates = true;
+
+    // Keep the last texts dictated, on this computer (TranscriptHistory).
+    bool keepHistory = false;
+
     // Audio feedback
     bool audioFeedback = false;
 
@@ -105,6 +111,9 @@ struct AppSettings {
     // type, gets the default above.  Combinations and ranges are left as
     // stored: normalized() applies those rules.
     static AppSettings load(const QSettings& store);
+
+    // Whether `store` is a new user's: no build has saved anything there.
+    static bool isNew(const QSettings& store);
 
     // Write every preference to `store`, and kStoreVersion with them.
     void save(QSettings& store) const;

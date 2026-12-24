@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">لم يتم إملاء أي شيء بعد.</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">سجل الإملاء</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">نسخ</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">مسح</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">إغلاق</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -215,6 +238,10 @@
     <message>
         <source>Stop dictation</source>
         <translation>إيقاف الإملاء</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">يتوفر TrackType %1. يوجد رابط له في قائمة علبة النظام.</translation>
     </message>
 </context>
 <context>
@@ -606,6 +633,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">إلغاء</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">التحقق من وجود تحديثات</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">التعرف على الأوامر داخل الجملة أيضًا</translation>
     </message>
@@ -634,6 +665,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>المسافات والأحرف الكبيرة تلقائيًا</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">الاحتفاظ بسجل للنص المُملى</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>مفتاح اختصار الإملاء:</translation>
     </message>
@@ -652,6 +687,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>الإملاء</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">إيقاف</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">إملاء</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">جرّبه: انقر على «إملاء» وتحدث.</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">مرحبًا بك في TrackType</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">يكتب TrackType ما تقوله في النافذة التي تعمل فيها. يمكنك تغيير كل هذا لاحقًا من الإعدادات.</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">الميكروفون:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">الافتراضي للنظام</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">مفتاح اختصار الإملاء:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">اضغط مع الاستمرار للتحدث (الضغط للتحدث)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">التحقق من وجود تحديثات</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">فتح إعدادات إمكانية الوصول…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">تظهر كلماتك هنا.</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">تم</translation>
     </message>
 </context>
 <context>
@@ -738,6 +828,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">يحتاج TrackType إلى إذن إمكانية الوصول للكتابة في التطبيقات الأخرى. اسمح به في إعدادات النظام، ضمن الخصوصية والأمن.</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">اسمح لـ TrackType بالتحكم في لوحة المفاتيح عندما يطلب سطح المكتب ذلك، ثم ابدأ الإملاء من جديد.</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">لا يمكن لـ TrackType الكتابة هنا: لا توجد شاشة X، ولا يملك صلاحية الوصول إلى /dev/uinput.</translation>
     </message>
@@ -782,6 +876,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>التراجع عن آخر إدخال</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">سجل الإملاء…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">الحصول على TrackType %1…</translation>
     </message>
     <message>
         <source>Settings…</source>

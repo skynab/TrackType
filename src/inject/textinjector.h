@@ -16,7 +16,8 @@ class ClipboardPaste;
 //      Windows  SendInput, KEYEVENTF_UNICODE for text
 //      macOS    CGEventKeyboardSetUnicodeString + CGEventPost (needs
 //               Accessibility permission)
-//      Linux    X11 XTest (X11Typing plans it); uinput, ASCII only, when there
+//      Linux    Wayland sessions: the desktop's RemoteDesktop portal, where it
+//               has one and the user allows it.  Otherwise X11 XTest (X11Typing plans it); uinput, ASCII only, when there
 //               is no X display
 // ─────────────────────────────────────────────────────────────────────────────
 class KeyboardOutput
@@ -28,6 +29,7 @@ public:
     enum class Result {
         Ok,
         NoPermission,   // macOS: Accessibility permission is not granted
+        AwaitingUser,   // Wayland: the desktop has yet to ask the user, or is asking
         NoKeyboard,     // Linux: neither an X display nor /dev/uinput
         Refused,        // the OS did not take the key events
     };

@@ -21,7 +21,9 @@ TrayMenu::TrayMenu(QObject* parent)
     m_dictateAct = m_menu->addAction(QString());
     m_pauseAct   = m_menu->addAction(QString());
     m_undoAct    = m_menu->addAction(QString());
+    m_historyAct = m_menu->addAction(QString());
     m_menu->addSeparator();
+    m_updateAct   = m_menu->addAction(QString());
     m_settingsAct = m_menu->addAction(QString());
     m_quitAct     = m_menu->addAction(QString());
 
@@ -29,11 +31,15 @@ TrayMenu::TrayMenu(QObject* parent)
     m_dictateAct->setEnabled(false);
     m_pauseAct->setEnabled(false);
     m_undoAct->setEnabled(false);
+    m_historyAct->setVisible(false);
+    m_updateAct->setVisible(false);
 
     connect(m_showAct,     &QAction::triggered, this, &TrayMenu::showHideRequested);
     connect(m_dictateAct,  &QAction::triggered, this, &TrayMenu::dictateRequested);
     connect(m_pauseAct,    &QAction::triggered, this, &TrayMenu::pauseRequested);
     connect(m_undoAct,     &QAction::triggered, this, &TrayMenu::undoRequested);
+    connect(m_historyAct,  &QAction::triggered, this, &TrayMenu::historyRequested);
+    connect(m_updateAct,   &QAction::triggered, this, &TrayMenu::updateRequested);
     connect(m_settingsAct, &QAction::triggered, this, &TrayMenu::settingsRequested);
     connect(m_quitAct,     &QAction::triggered, this, &TrayMenu::quitRequested);
     connect(m_tray, &QSystemTrayIcon::activated,
@@ -79,6 +85,20 @@ void TrayMenu::showMessage(const QString& title, const QString& text,
         m_tray->showMessage(title, text, icon, msecs);
 }
 
+void TrayMenu::setHistoryAvailable(bool available)
+{
+    if (m_tray)
+        m_historyAct->setVisible(available);
+}
+
+void TrayMenu::setUpdate(const QString& version)
+{
+    m_update = version;
+    if (m_tray)
+        m_updateAct->setVisible(true);
+    updateTexts();
+}
+
 void TrayMenu::retranslateUi()
 {
     updateTexts();
@@ -95,6 +115,8 @@ void TrayMenu::updateTexts()
     m_dictateAct->setText(m_dictating ? tr("Stop Dictation") : tr("Start Dictation"));
     m_pauseAct->setText(m_paused ? tr("Resume Injecting") : tr("Pause Injecting"));
     m_undoAct->setText(tr("Undo Last Injection"));
+    m_historyAct->setText(tr("Dictation History…"));
+    m_updateAct->setText(tr("Get TrackType %1…").arg(m_update));
     m_settingsAct->setText(tr("Settings…"));
     m_quitAct->setText(tr("Quit TrackType"));
 }

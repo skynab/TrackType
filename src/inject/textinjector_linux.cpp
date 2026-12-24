@@ -1,14 +1,19 @@
-// KeyboardOutput on Linux: X11 XTest, with a best-effort uinput fallback when
-// there is no X display.  Both stay open between calls: one X connection, and
+// KeyboardOutput on Linux: in a Wayland session the desktop's RemoteDesktop
+// portal, if it has one and the user allows it (XTest reaches only X11 apps
+// there); otherwise X11 XTest, with a best-effort uinput fallback when there is
+// no X display.  Both stay open between calls: one X connection, and
 // one virtual keyboard device that is created only if there is no X display.
 //
 // textinjector.h (and with it the Qt headers) comes first: X11's macros
 // (None, Bool, ...) would otherwise clash with Qt.
 #include "textinjector.h"
 
+#include "appsettings.h"
 #include "logging.h"
+#include "portal_linux.h"
 
 #include <QList>
+#include <QSettings>
 #include <QString>
 
 #include "x11typing.h"
@@ -311,12 +316,23 @@ private:
 class LinuxKeyboard final : public KeyboardOutput
 {
 public:
+    LinuxKeyboard();
+
     Result check() override;
+    void requestPermission() override;
     Result typeUnicode(const QString& text) override;
     Result pressPaste() override;
     Result tap(Key key, int count) override;
 
 private:
+    // Whether to type through the portal: not once the user has refused.
+    bool usePortal() const
+    {
+        return m_portal && m_portal->state() != Portal::Keyboard::State::Refused;
+    }
+    bool portalReady() const { return m_portal->state() == Portal::Keyboard::State::Ready; }
+
+    std::unique_ptr<Portal::Keyboard> m_portal;   // null where there is none
     X11Keyboard    m_x11;
     UinputKeyboard m_uinput;   // opened only when there is no X display
 };
@@ -328,13 +344,46 @@ std::unique_ptr<KeyboardOutput> KeyboardOutput::system()
     return std::make_unique<LinuxKeyboard>();
 }
 
+LinuxKeyboard::LinuxKeyboard()
+{
+    if (!Portal::isWaylandSession() || !Portal::Keyboard::available())
+        return;
+    // Lets the desktop allow it again without asking; of no use to anyone else.
+    const QString key = QStringLiteral("inject/portalToken");
+    const QString token = AppSettings::openStore()->value(key).toString();
+    m_portal = std::make_unique<Portal::Keyboard>(token);
+    QObject::connect(m_portal.get(), &Portal::Keyboard::tokenChanged, m_portal.get(),
+                     [key](const QString& changed){
+        AppSettings::openStore()->setValue(key, changed);
+    });
+    // Allowed before: have it ready for the first dictation.
+    if (!token.isEmpty())
+        m_portal->request();
+}
+
+void LinuxKeyboard::requestPermission()
+{
+    if (m_portal)
+        m_portal->request();
+}
+
 KeyboardOutput::Result LinuxKeyboard::check()
 {
+    if (usePortal())
+        return portalReady() ? Result::Ok : Result::AwaitingUser;
     return m_x11.available() || m_uinput.ready() ? Result::Ok : Result::NoKeyboard;
 }
 
 KeyboardOutput::Result LinuxKeyboard::typeUnicode(const QString& text)
 {
+    if (usePortal()) {
+        if (!portalReady())
+            return Result::AwaitingUser;
+        const auto ucs4 = text.toUcs4();
+        for (uint cp : ucs4)
+            m_portal->tap(int(keysymForCodepoint(cp)));
+        return Result::Ok;
+    }
     if (m_x11.type(text))
         return Result::Ok;   // X11 / XWayland path (full Unicode)
 
@@ -352,6 +401,13 @@ KeyboardOutput::Result LinuxKeyboard::typeUnicode(const QString& text)
 KeyboardOutput::Result LinuxKeyboard::tap(Key key, int count)
 {
     const bool backspace = (key == Key::Backspace);
+    if (usePortal()) {
+        if (!portalReady())
+            return Result::AwaitingUser;
+        for (int i = 0; i < count; ++i)
+            m_portal->tap(backspace ? XK_BackSpace : XK_Left);
+        return Result::Ok;
+    }
     if (m_x11.chord(0, backspace ? XK_BackSpace : XK_Left, count))
         return Result::Ok;
     if (!m_uinput.ready())
@@ -363,6 +419,12 @@ KeyboardOutput::Result LinuxKeyboard::tap(Key key, int count)
 
 KeyboardOutput::Result LinuxKeyboard::pressPaste()
 {
+    if (usePortal()) {
+        if (!portalReady())
+            return Result::AwaitingUser;
+        m_portal->tap(XK_v, XK_Control_L);
+        return Result::Ok;
+    }
     if (m_x11.chord(XK_Control_L, XK_v, 1))
         return Result::Ok;
     if (!m_uinput.ready())

@@ -1,8 +1,9 @@
 # Building TrackType
 
 TrackType is a Qt 6 (C++17) app that uses **whisper.cpp** for on-device
-speech-to-text. Recognition uses the GPU (Metal) on Apple silicon, and the CPU on
-Windows, Linux and Intel Macs. The first launch of a new build on Apple silicon can
+speech-to-text. Recognition uses the GPU through Metal on Apple silicon and through
+Vulkan on Windows and Linux (in CI's builds; see [below](#gpu-on-windows-and-linux)),
+and the CPU otherwise. The first launch of a new build on Apple silicon can
 take some seconds longer to load the model, while macOS compiles the GPU code.
 
 ## Prerequisites
@@ -29,6 +30,16 @@ cmake --build build --config Release --parallel
 The binary is `build/TrackType` (Linux), `build/TrackType.app` (macOS), or
 `build/Release/TrackType.exe` (Windows).
 
+### GPU on Windows and Linux
+
+`-DTRACKTYPE_VULKAN=ON` builds in Vulkan, which NVIDIA's, AMD's and Intel's drivers
+have. It is off by default because it needs more to build: `glslc`, the Vulkan
+loader and recent Vulkan and SPIR-V headers, all part of the
+[Vulkan SDK](https://vulkan.lunarg.com/). CI takes them from conda-forge.
+
+Where there is no usable GPU, TrackType decodes on the CPU. If a graphics driver
+misbehaves, set the environment variable `GGML_DISABLE_VULKAN=1` to do the same.
+
 ## Tests
 
 ```sh
@@ -54,6 +65,8 @@ ctest --test-dir build-tests --output-on-failure
   TRACKTYPE_TEST_WAV=build-tests/_deps/whisper-src/samples/jfk.wav \
   ctest --test-dir build-tests -R Whisper --output-on-failure
   ```
+- The `Portal` test (Linux) needs a D-Bus session, else it skips: run `ctest` under
+  `dbus-run-session --`. It uses a fake portal, not your desktop's.
 - `DictationEval` measures dictation accuracy (word error rate) over a folder of
   your own recorded clips. It is skipped unless `TRACKTYPE_TEST_MODEL` and
   `TRACKTYPE_EVAL_DIR` are set. See [tests/eval/README.md](tests/eval/README.md)
@@ -104,7 +117,10 @@ offer follows a failed download and a catalog model the recognizer cannot load.
 | macOS | **Microphone** prompt (declared via `NSMicrophoneUsageDescription`) | **Accessibility** must be granted in System Settings → Privacy & Security → Accessibility |
 | Linux | none (PulseAudio/PipeWire) | X11/XWayland for XTest. With no X display, write access to `/dev/uinput` (see below) |
 
-On Linux, TrackType types through XTest whenever an X display is available. Only
+In a Wayland session whose desktop has the RemoteDesktop portal, TrackType types
+through that: the desktop asks you to allow it the first time you dictate. The
+hotkey uses the GlobalShortcuts portal likewise. Without them, or if you refuse,
+TrackType types through XTest whenever an X display is available. Only
 when there is none does it fall back to `/dev/uinput`, for both typing and the
 clipboard-paste Ctrl+V. Most distributions let only root write to `/dev/uinput`,
 and TrackType does not change that: a rule that opens it to the session user lets
@@ -124,6 +140,8 @@ Each part of the app logs under its own category (`src/core/logging.h`):
 | `tracktype.hotkey` | info | the global hotkey's registration |
 | `tracktype.login` | info | launching at login: an entry that could not be written or removed |
 | `tracktype.inject` | info | typing into other apps (missing permissions, no X display) |
+| `tracktype.portal` | info | on Wayland, the desktop portals for the hotkey and typing |
+| `tracktype.update` | info | checks for a newer version |
 | `tracktype.ui` | info | style sheets and translations |
 | `tracktype.transcript` | off | what was dictated; private, so only when asked for |
 

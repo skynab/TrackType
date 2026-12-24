@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">अभी तक कुछ भी डिक्टेट नहीं किया गया है।</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">डिक्टेशन इतिहास</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">कॉपी करें</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">साफ़ करें</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">बंद करें</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -215,6 +238,10 @@
     <message>
         <source>Stop dictation</source>
         <translation>श्रुतलेखन रोकें</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 उपलब्ध है। ट्रे मेनू में इसका लिंक है।</translation>
     </message>
 </context>
 <context>
@@ -606,6 +633,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">रद्द करें</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">अपडेट की जाँच करें</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">वाक्य के भीतर भी कमांड पहचानें</translation>
     </message>
@@ -634,6 +665,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>स्वतः रिक्ति और बड़े अक्षर</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">डिक्टेट किए गए टेक्स्ट का इतिहास रखें</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>श्रुतलेखन हॉटकी:</translation>
     </message>
@@ -652,6 +687,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>श्रुतलेखन</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">रोकें</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">डिक्टेट करें</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">आज़माएँ: &quot;डिक्टेट करें&quot; पर क्लिक करें और बोलें।</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">TrackType में आपका स्वागत है</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">आप जो बोलते हैं, TrackType उसे उस विंडो में टाइप करता है जिसमें आप काम कर रहे हैं। आप यह सब बाद में सेटिंग्स में बदल सकते हैं।</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">माइक्रोफ़ोन:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">सिस्टम डिफ़ॉल्ट</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">श्रुतलेखन हॉटकी:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">बोलने के लिए दबाए रखें (पुश-टू-टॉक)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">अपडेट की जाँच करें</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">एक्सेसिबिलिटी सेटिंग्स खोलें…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">आपके शब्द यहाँ दिखाई देंगे।</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">हो गया</translation>
     </message>
 </context>
 <context>
@@ -738,6 +828,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">दूसरे ऐप्स में टाइप करने के लिए TrackType को एक्सेसिबिलिटी अनुमति चाहिए। इसे सिस्टम सेटिंग्स में गोपनीयता और सुरक्षा के अंतर्गत अनुमति दें।</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">जब आपका डेस्कटॉप पूछे, तो TrackType को कीबोर्ड नियंत्रित करने की अनुमति दें, फिर दोबारा डिक्टेशन शुरू करें।</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType यहां टाइप नहीं कर सकता: कोई X डिस्प्ले नहीं है, और इसके पास /dev/uinput का एक्सेस नहीं है।</translation>
     </message>
@@ -782,6 +876,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>अंतिम इनपुट पूर्ववत करें</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">डिक्टेशन इतिहास…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">TrackType %1 प्राप्त करें…</translation>
     </message>
     <message>
         <source>Settings…</source>

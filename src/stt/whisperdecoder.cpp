@@ -8,6 +8,10 @@
 #include <QThread>
 #include <mutex>
 
+#if defined(TRACKTYPE_VULKAN) && defined(Q_OS_WIN)
+#include <QLibrary>
+#endif
+
 namespace {
 // whisper.cpp and ggml's messages, into tracktype.whisper instead of stderr.
 // They come a piece at a time (GGML_LOG_LEVEL_CONT continues the last one) and
@@ -34,6 +38,19 @@ void logFromWhisper(ggml_log_level level, const char* text, void*)
     line.clear();
 }
 
+// Before ggml first looks for GPUs: without vulkan-1.dll, which comes with the
+// graphics driver, looking would end the app (it is loaded on first use).
+void skipMissingVulkan()
+{
+#if defined(TRACKTYPE_VULKAN) && defined(Q_OS_WIN)
+    QLibrary loader(QStringLiteral("vulkan-1"));
+    if (!loader.load()) {
+        qCInfo(lcStt, "no Vulkan here: using the CPU");
+        qputenv("GGML_DISABLE_VULKAN", "1");
+    }
+#endif
+}
+
 // CPU threads for one whisper call: all cores, up to 8 (more stops helping).
 int decodeThreads()
 {
@@ -44,12 +61,15 @@ int decodeThreads()
 std::unique_ptr<WhisperDecoder> WhisperDecoder::load(const QString& path)
 {
     static std::once_flag routed;
-    std::call_once(routed, []{ whisper_log_set(&logFromWhisper, nullptr); });
+    std::call_once(routed, []{
+        whisper_log_set(&logFromWhisper, nullptr);
+        skipMissingVulkan();
+    });
 
     const QByteArray file = path.toUtf8();
     whisper_context_params cparams = whisper_context_default_params();
     whisper_context* ctx = nullptr;
-#ifdef TRACKTYPE_METAL
+#if defined(TRACKTYPE_METAL) || defined(TRACKTYPE_VULKAN)
     // Without a GPU it can use, whisper takes the CPU by itself; one that fails
     // to load the model leaves it to the CPU below.
     cparams.use_gpu = true;

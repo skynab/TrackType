@@ -238,6 +238,9 @@ void DictationController::onFinal(const QString& raw)
     const QString text  = session.paused ? QString() : r.text;
     const QString error = changeTyped([&]{ return m_typed.commit(text, r.cursorBack); });
 
+    if (!text.isEmpty())
+        emit textDictated(text);
+
     if (!error.isEmpty() || text.isEmpty()) {
         // Nothing was typed, but the utterance is over.
         if (m_dictating && current)

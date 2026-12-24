@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">Zatím nebylo nic nadiktováno.</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">Historie diktování</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopírovat</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">Vymazat</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">Zavřít</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -39,6 +62,10 @@
     <message>
         <source>Close application</source>
         <translation type="unfinished">Zavřít aplikaci</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 je k dispozici. Odkaz najdete v nabídce v oznamovací oblasti.</translation>
     </message>
     <message>
         <source>Toggle AutoMouse dwell-clicking</source>
@@ -590,6 +617,10 @@ Nainstalujte prosím &apos;onboard&apos; nebo &apos;florence&apos;.</translation
         <translation type="unfinished">Zrušit</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">Kontrolovat aktualizace</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">Rozpoznávat příkazy i uvnitř věty</translation>
     </message>
@@ -618,6 +649,10 @@ Nainstalujte prosím &apos;onboard&apos; nebo &apos;florence&apos;.</translation
         <translation>Automatické mezery a velká písmena</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">Uchovávat historii nadiktovaného textu</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>Klávesová zkratka diktování:</translation>
     </message>
@@ -640,6 +675,61 @@ Nainstalujte prosím &apos;onboard&apos; nebo &apos;florence&apos;.</translation
     <message>
         <source>Dictation</source>
         <translation>Diktování</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Zastavit</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">Diktovat</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">Vyzkoušejte: klikněte na Diktovat a mluvte.</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">Vítejte v TrackType</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">TrackType píše, co říkáte, do okna, ve kterém pracujete. Vše můžete později změnit v Nastavení.</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">Mikrofon:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">Výchozí systému</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">Klávesová zkratka diktování:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">Podržením mluvit (push-to-talk)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">Kontrolovat aktualizace</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">Otevřít nastavení zpřístupnění…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">Zde se objeví vaše slova.</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">Hotovo</translation>
     </message>
 </context>
 <context>
@@ -726,6 +816,10 @@ Vyberte v Nastavení jinou.</translation>
         <translation type="unfinished">TrackType potřebuje k psaní do jiných aplikací oprávnění Zpřístupnění. Povolte je v Nastavení systému v části Soukromí a zabezpečení.</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">Až se vás pracovní prostředí zeptá, povolte TrackType ovládat klávesnici a poté znovu spusťte diktování.</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType zde nemůže psát: není k dispozici displej X a chybí přístup k /dev/uinput.</translation>
     </message>
@@ -770,6 +864,14 @@ Vyberte v Nastavení jinou.</translation>
     <message>
         <source>Undo Last Injection</source>
         <translation>Vrátit poslední vložení</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">Historie diktování…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">Získat TrackType %1…</translation>
     </message>
     <message>
         <source>Settings…</source>

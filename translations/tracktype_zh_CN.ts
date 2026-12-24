@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">还没有听写任何内容。</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">听写历史</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">复制</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">清除</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">关闭</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -203,6 +226,10 @@
     <message>
         <source>Settings</source>
         <translation>设置</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 已发布。托盘菜单中有下载链接。</translation>
     </message>
 </context>
 <context>
@@ -586,6 +613,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">取消</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">检查更新</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">也识别句子中的命令</translation>
     </message>
@@ -614,6 +645,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>自动空格和大写</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">保留听写文本的历史记录</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>听写热键：</translation>
     </message>
@@ -636,6 +671,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>听写</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">停止</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">听写</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">试一试：点击“听写”，然后说话。</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">欢迎使用 TrackType</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">TrackType 会将您说的话输入到您正在使用的窗口中。以后可以在设置中更改所有这些选项。</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">麦克风：</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">系统默认</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">听写热键：</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">按住说话（一键通）</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">检查更新</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">打开辅助功能设置…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">您说的话会显示在这里。</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">完成</translation>
     </message>
 </context>
 <context>
@@ -722,6 +812,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">TrackType 需要辅助功能权限才能在其他应用中输入。请在“系统设置”的“隐私与安全性”中允许。</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">当桌面询问时，请允许 TrackType 控制键盘，然后重新开始听写。</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType 无法在此处输入：没有 X 显示，也无权访问 /dev/uinput。</translation>
     </message>
@@ -766,6 +860,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>撤销上次输入</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">听写历史…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">获取 TrackType %1…</translation>
     </message>
     <message>
         <source>Settings…</source>

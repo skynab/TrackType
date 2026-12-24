@@ -7,7 +7,8 @@ chat window, or anywhere else you can type.
 
 Speech is recognized on your own computer, with
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp): once the speech model is
-downloaded, dictating needs no network.
+downloaded, dictating needs no network. TrackType asks GitHub once a day whether
+there is a newer version, which you can turn off in Settings.
 
 ## Features
 
@@ -20,6 +21,7 @@ downloaded, dictating needs no network.
 - **Your own vocabulary** — list names and terms so they are spelled your way
 - **Multilingual UI** — English, Čeština, Français, Español, 中文简体, 日本語,
   한국어, and more; language switches live without restart
+- **Dictation history** — optionally keep the last 200 texts, on your computer only
 - **System tray** — minimize to tray; click the icon to restore
 - **Persistent settings** — window position and all preferences saved across sessions
 
@@ -41,6 +43,7 @@ Recognized speech is typed into whatever window currently has focus
 |---|---|---|
 | Windows | `SendInput` with `KEYEVENTF_UNICODE` — layout-independent Unicode | none |
 | macOS | `CGEventKeyboardSetUnicodeString` + `CGEventPost` | **Accessibility permission is required** (System Settings → Privacy & Security → Accessibility). Without it macOS drops the keystrokes, so TrackType does not start dictating and says why. |
+| Linux (Wayland) | the desktop's RemoteDesktop portal, where it has one | your desktop asks you to allow it the first time. Some desktops type only characters your keyboard layout has; use **clipboard-paste** mode for others. If there is no portal, or you refuse, one of the two below |
 | Linux (X11 / XWayland) | XTest: the keyboard's own keys where it has the character, spare keycodes remapped for the rest (full Unicode) | works for X11 apps and XWayland clients |
 | Linux (no X display) | uinput fallback (ASCII only), used only when no X display is available — Wayland blocks synthetic XTest input to native clients | needs **write access to `/dev/uinput`**, which most distributions give only to root, and TrackType does not set it up. Without it TrackType does not start dictating and says why. With it, use **clipboard-paste** mode for full Unicode. |
 
@@ -54,7 +57,8 @@ each paste.
 **Global hotkey** (Settings → *Dictation hotkey*) toggles dictation from any app
 via a system-wide shortcut, with an optional push-to-talk (hold) mode. It uses
 `RegisterHotKey` (Windows), Carbon `RegisterEventHotKey` (macOS), and `XGrabKey`
-(Linux, X11/XWayland — pure Wayland has no global-hotkey API). On Windows,
+(Linux). On Wayland it uses the desktop's GlobalShortcuts portal where there is one:
+your desktop asks you to confirm the key. On Windows,
 `RegisterHotKey` reports only the press, so TrackType watches the key until it
 is let go. If the system refuses the hotkey (another app already uses it, or the
 key cannot be registered), TrackType says so: at once when you pick it in
@@ -62,7 +66,7 @@ Settings, or with a tray notification at launch.
 
 ## Using TrackType
 
-1. **First run** downloads a small speech model (`ggml-base.en`) — see
+1. **First run** opens a short setup (microphone, hotkey, a field to try it in) and downloads a small speech model (`ggml-base.en`) — see
    [BUILD.md](BUILD.md#speech-model). Grant the microphone (and, on macOS,
    Accessibility) permission when prompted.
 2. **Start dictating** by clicking the mic **Dictate** toggle in the toolbar, the
@@ -92,6 +96,11 @@ Settings, or with a tray notification at launch.
    expect, separated by commas, so that they come out spelled as you wrote them.
    It helps rather than guarantees. There is room for about 400 characters; put
    the most important first, as the rest is ignored.
+
+7. **Dictation history** (Settings → *Keep a history of dictated text*, off at first)
+   keeps the last 200 texts in a file on your computer that only you can read, so
+   you can copy back one that went to the wrong window (tray → *Dictation
+   History…*). Turning it off deletes them.
 
 See [BUILD.md](BUILD.md) for building, tests, model setup, and per-OS permissions.
 

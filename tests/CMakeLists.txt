@@ -100,6 +100,18 @@ tracktype_test(ModelDownloader tst_modeldownloader.cpp tracktype_models Qt6::Net
 # the start/stop cue, one status from the model's download to the session.
 tracktype_test(AppController tst_appcontroller.cpp tracktype_app)
 
+# The texts dictated lately: kept only while enabled, in a file only the user
+# can read, the oldest dropped.
+tracktype_test(TranscriptHistory tst_transcripthistory.cpp tracktype_app)
+
+# A newer release told from GitHub's answer, and the check itself, against a
+# local server.
+tracktype_test(UpdateChecker tst_updatechecker.cpp tracktype_update Qt6::Network)
+
+# The first-run setup, applied as it is made, and the history's window.
+tracktype_test(SetupDialog tst_setupdialog.cpp tracktype_ui)
+target_sources(tst_setupdialog PRIVATE ../resources.qrc)
+
 # How the app's status shows: the status dot's colour and text, errors first.
 tracktype_test(StatusDisplay tst_statusdisplay.cpp tracktype_app)
 
@@ -144,6 +156,12 @@ tracktype_test(UiLanguage tst_uilanguage.cpp tracktype_ui)
 # The global hotkey on this OS: which keys map, and what is refused before the
 # OS is asked (no real hotkey is registered).
 tracktype_test(GlobalHotkey tst_globalhotkey.cpp tracktype_platform)
+
+# The Wayland desktops' portals for the hotkey and typing, against a fake one.
+# Needs a D-Bus session (dbus-run-session), else it skips.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    tracktype_test(Portal tst_portal.cpp tracktype_platform)
+endif()
 
 # Launching at login: which program the macOS and Linux entries start (an
 # AppImage, not its mount), escaped as each format asks; written and removed.

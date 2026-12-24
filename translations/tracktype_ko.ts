@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">아직 받아쓴 내용이 없습니다.</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">받아쓰기 기록</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">복사</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">지우기</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">닫기</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -203,6 +226,10 @@
     <message>
         <source>Settings</source>
         <translation>설정</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 버전을 사용할 수 있습니다. 트레이 메뉴에 링크가 있습니다.</translation>
     </message>
 </context>
 <context>
@@ -586,6 +613,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">취소</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">업데이트 확인</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">문장 안의 명령도 인식</translation>
     </message>
@@ -614,6 +645,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>자동 띄어쓰기 및 대문자화</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">받아쓴 텍스트 기록 보관</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>받아쓰기 단축키:</translation>
     </message>
@@ -636,6 +671,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>받아쓰기</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">중지</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">받아쓰기</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">사용해 보세요: 받아쓰기를 클릭하고 말하세요.</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">TrackType에 오신 것을 환영합니다</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">TrackType은 말하는 내용을 작업 중인 창에 입력합니다. 모든 항목은 나중에 설정에서 변경할 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">마이크:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">시스템 기본값</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">받아쓰기 단축키:</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">눌러서 말하기 (푸시 투 토크)</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">업데이트 확인</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">손쉬운 사용 설정 열기…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">말한 내용이 여기에 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">완료</translation>
     </message>
 </context>
 <context>
@@ -722,6 +812,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">다른 앱에 입력하려면 TrackType에 손쉬운 사용 권한이 필요합니다. 시스템 설정의 개인정보 보호 및 보안에서 허용하십시오.</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">데스크톱에서 요청하면 TrackType의 키보드 제어를 허용한 다음 받아쓰기를 다시 시작하세요.</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType이 여기에 입력할 수 없습니다: X 디스플레이가 없고 /dev/uinput에 대한 접근 권한도 없습니다.</translation>
     </message>
@@ -766,6 +860,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>마지막 입력 취소</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">받아쓰기 기록…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">TrackType %1 받기…</translation>
     </message>
     <message>
         <source>Settings…</source>

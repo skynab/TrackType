@@ -17,6 +17,29 @@
     </message>
 </context>
 <context>
+    <name>HistoryDialog</name>
+    <message>
+        <source>Nothing has been dictated yet.</source>
+        <translation type="unfinished">まだ何も音声入力されていません。</translation>
+    </message>
+    <message>
+        <source>Dictation History</source>
+        <translation type="unfinished">音声入力の履歴</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">コピー</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">消去</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">閉じる</translation>
+    </message>
+</context>
+<context>
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
@@ -203,6 +226,10 @@
     <message>
         <source>Settings</source>
         <translation>設定</translation>
+    </message>
+    <message>
+        <source>TrackType %1 is available. The tray menu has a link to it.</source>
+        <translation type="unfinished">TrackType %1 が利用可能です。トレイメニューにリンクがあります。</translation>
     </message>
 </context>
 <context>
@@ -586,6 +613,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation type="unfinished">キャンセル</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">更新を確認する</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">文中のコマンドも認識する</translation>
     </message>
@@ -614,6 +645,10 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>自動スペースと大文字化</translation>
     </message>
     <message>
+        <source>Keep a history of dictated text</source>
+        <translation type="unfinished">音声入力したテキストの履歴を保存する</translation>
+    </message>
+    <message>
         <source>Dictation hotkey:</source>
         <translation>ディクテーションのホットキー：</translation>
     </message>
@@ -636,6 +671,61 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Dictation</source>
         <translation>ディクテーション</translation>
+    </message>
+</context>
+<context>
+    <name>SetupDialog</name>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">停止</translation>
+    </message>
+    <message>
+        <source>Dictate</source>
+        <translation type="unfinished">音声入力</translation>
+    </message>
+    <message>
+        <source>Try it: click Dictate and speak.</source>
+        <translation type="unfinished">試してみましょう:「音声入力」をクリックして話してください。</translation>
+    </message>
+    <message>
+        <source>Welcome to TrackType</source>
+        <translation type="unfinished">TrackType へようこそ</translation>
+    </message>
+    <message>
+        <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
+        <translation type="unfinished">TrackType は、話した内容を作業中のウィンドウに入力します。これらはすべて後から設定で変更できます。</translation>
+    </message>
+    <message>
+        <source>Microphone:</source>
+        <translation type="unfinished">マイク：</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation type="unfinished">システム既定</translation>
+    </message>
+    <message>
+        <source>Dictation hotkey:</source>
+        <translation type="unfinished">ディクテーションのホットキー：</translation>
+    </message>
+    <message>
+        <source>Hold to talk (push-to-talk)</source>
+        <translation type="unfinished">押している間だけ話す（プッシュトゥトーク）</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation type="unfinished">更新を確認する</translation>
+    </message>
+    <message>
+        <source>Open Accessibility Settings…</source>
+        <translation type="unfinished">アクセシビリティ設定を開く…</translation>
+    </message>
+    <message>
+        <source>Your words appear here.</source>
+        <translation type="unfinished">話した言葉がここに表示されます。</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">完了</translation>
     </message>
 </context>
 <context>
@@ -722,6 +812,10 @@ Choose another in Settings.</source>
         <translation type="unfinished">他のアプリに入力するには、TrackType にアクセシビリティの権限が必要です。システム設定の「プライバシーとセキュリティ」で許可してください。</translation>
     </message>
     <message>
+        <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
+        <translation type="unfinished">デスクトップに確認されたら TrackType によるキーボードの制御を許可し、もう一度音声入力を開始してください。</translation>
+    </message>
+    <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
         <translation type="unfinished">TrackType はここでは入力できません：X ディスプレイがなく、/dev/uinput へのアクセス権もありません。</translation>
     </message>
@@ -766,6 +860,14 @@ Choose another in Settings.</source>
     <message>
         <source>Undo Last Injection</source>
         <translation>直前の入力を取り消す</translation>
+    </message>
+    <message>
+        <source>Dictation History…</source>
+        <translation type="unfinished">音声入力の履歴…</translation>
+    </message>
+    <message>
+        <source>Get TrackType %1…</source>
+        <translation type="unfinished">TrackType %1 を入手…</translation>
     </message>
     <message>
         <source>Settings…</source>
