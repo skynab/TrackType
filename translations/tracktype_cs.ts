@@ -43,7 +43,7 @@
     <name>LaunchOnStartup</name>
     <message>
         <source>macOS is running TrackType from a temporary copy. Move TrackType to the Applications folder and open it from there.</source>
-        <translation type="unfinished">macOS spouští TrackType z dočasné kopie. Přesuňte TrackType do složky Aplikace a otevřete jej odtud.</translation>
+        <translation type="unfinished">macOS spouští TrackType z dočasné kopie. Přesuňte TrackType do složky Aplikace a otevřete jej odtamtud.</translation>
     </message>
 </context>
 <context>
@@ -65,7 +65,7 @@
     </message>
     <message>
         <source>TrackType %1 is available. The tray menu has a link to it.</source>
-        <translation type="unfinished">TrackType %1 je k dispozici. Odkaz najdete v nabídce v oznamovací oblasti.</translation>
+        <translation type="unfinished">TrackType %1 je k dispozici. Odkaz najdete v nabídce ikony v liště.</translation>
     </message>
     <message>
         <source>Toggle AutoMouse dwell-clicking</source>
@@ -345,7 +345,7 @@ Diktování nebude dostupné, dokud v Nastavení nevyberete jiný.</translation>
     </message>
     <message>
         <source>The model file %1 is missing, and TrackType has no download for it.</source>
-        <translation type="unfinished">Soubor modelu %1 chybí a TrackType pro něj nemá žádné stahování.</translation>
+        <translation type="unfinished">Soubor modelu %1 chybí a TrackType jej nemá odkud stáhnout.</translation>
     </message>
 </context>
 <context>

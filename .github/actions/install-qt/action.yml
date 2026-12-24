@@ -1,7 +1,7 @@
 name: Install Qt
 description: >-
   Qt 6 and the system libraries TrackType builds against, for the runner's OS:
-  apt packages on Linux, Homebrew on macOS, install-qt-action on Windows.
+  apt packages on Linux, install-qt-action on macOS and Windows.
 
 runs:
   using: composite
@@ -27,15 +27,16 @@ runs:
         # uinput is the text injector's fallback on Wayland (at runtime).
         sudo modprobe uinput || true
 
+    # Qt's own build, which runs on macOS 13 and later.  Homebrew's runs only on
+    # the macOS it was installed on or newer, and so would the package.
     - name: Install Qt (macOS)
       if: runner.os == 'macOS'
-      shell: bash
-      env:
-        HOMEBREW_NO_AUTO_UPDATE: 1
-        HOMEBREW_NO_REQUIRE_TAP_TRUST: 1
-      run: |
-        brew install qt
-        echo "$(brew --prefix qt)/bin" >> "$GITHUB_PATH"
+      uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06   # v4.5.0
+      with:
+        version: '6.11.1'
+        arch: clang_64
+        modules: 'qtmultimedia'
+        cache: true
 
     - name: Install Qt (Windows)
       if: runner.os == 'Windows'

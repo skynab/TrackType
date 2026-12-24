@@ -241,7 +241,7 @@
     </message>
     <message>
         <source>TrackType %1 is available. The tray menu has a link to it.</source>
-        <translation type="unfinished">Доступна версия TrackType %1. Ссылка есть в меню в области уведомлений.</translation>
+        <translation type="unfinished">Доступна версия TrackType %1. Ссылка есть в меню в трее.</translation>
     </message>
 </context>
 <context>

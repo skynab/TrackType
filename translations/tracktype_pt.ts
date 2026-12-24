@@ -353,7 +353,7 @@ O ditado ficará indisponível até que você escolha outro em Configurações.<
     </message>
     <message>
         <source>The model file %1 is missing, and TrackType has no download for it.</source>
-        <translation type="unfinished">O arquivo do modelo %1 não foi encontrado, e o TrackType não tem um download para ele.</translation>
+        <translation type="unfinished">O arquivo do modelo %1 não foi encontrado, e o TrackType não tem de onde baixá-lo.</translation>
     </message>
 </context>
 <context>
@@ -829,7 +829,7 @@ Escolha outro em Configurações.</translation>
     </message>
     <message>
         <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
-        <translation type="unfinished">Permita que o TrackType controle o teclado quando o ambiente de trabalho perguntar e inicie o ditado novamente.</translation>
+        <translation type="unfinished">Permita que o TrackType controle o teclado quando a área de trabalho solicitar e inicie o ditado novamente.</translation>
     </message>
     <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>

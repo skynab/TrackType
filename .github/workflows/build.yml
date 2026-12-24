@@ -9,7 +9,7 @@ on:
 # Everything CI fetches from outside is pinned, and checked where nothing else
 # checks it: actions by commit SHA (the tag in the comment), files by version
 # and SHA-256.  To update one, change its version and hash together.
-# (Packages from apt, Homebrew, NuGet and Qt's installer come through those
+# (Packages from apt, NuGet and Qt's installer come through those
 # tools, which check what they download themselves.)
 env:
   # Whisper integration test model, at a fixed revision of the Hugging Face
@@ -249,6 +249,9 @@ jobs:
         run: |
           macdeployqt build/TrackType.app -dmg
           mv build/TrackType.dmg TrackType-macOS.dmg
+          # The runner's macOS is newer than the oldest one supported, so a
+          # package that needs the newer one would go unnoticed here.
+          .github/scripts/check-macos-app.sh build/TrackType.app
 
       # ── Package: Windows ──────────────────────────────────────────────────────
       - name: Package (Windows)

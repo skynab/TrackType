@@ -341,7 +341,7 @@ La dictée sera indisponible tant que vous n&apos;en aurez pas choisi un autre d
     </message>
     <message>
         <source>The model file %1 is missing, and TrackType has no download for it.</source>
-        <translation type="unfinished">Le fichier de modèle %1 est introuvable et TrackType n&apos;a aucun téléchargement pour celui-ci.</translation>
+        <translation type="unfinished">Le fichier de modèle %1 est introuvable et TrackType ne sait pas où le télécharger.</translation>
     </message>
 </context>
 <context>
@@ -693,7 +693,7 @@ Veuillez installer &apos;onboard&apos; ou &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
-        <translation type="unfinished">TrackType tape ce que vous dites dans la fenêtre où vous travaillez. Vous pourrez tout modifier plus tard dans les paramètres.</translation>
+        <translation type="unfinished">TrackType tape ce que vous dites dans la fenêtre où vous travaillez. Vous pourrez tout modifier plus tard dans les Paramètres.</translation>
     </message>
     <message>
         <source>Microphone:</source>

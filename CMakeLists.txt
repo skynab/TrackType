@@ -1,4 +1,14 @@
 cmake_minimum_required(VERSION 3.16)
+
+# The oldest macOS the app runs on (other systems ignore this).  Unset, it would
+# be the one it is built on.  Accelerate's BLAS interface, which whisper.cpp uses,
+# needs 13.3, and Qt 6.11 needs 13.  It must come before project(); the bundle's
+# Info.plist takes it from here.  Not a plain default: a build folder from before
+# this has the variable, empty.
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "Oldest macOS to run on" FORCE)
+endif()
+
 project(TrackType VERSION 0.9.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)

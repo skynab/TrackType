@@ -11,7 +11,7 @@ take some seconds longer to load the model, while macOS compiles the GPU code.
 | Platform | Toolchain | Qt | Notes |
 |---|---|---|---|
 | Windows | MSVC 2019+ | Qt 6.2+ (Multimedia, Network, Svg) | WiX 4 only needed for the installer |
-| macOS | Xcode 13+ | Qt 6.2+ | links Carbon (global hotkey) + ApplicationServices; whisper uses Accelerate (macOS 13.3+) |
+| macOS | Xcode 14.3+ | Qt 6.2+ | links Carbon (global hotkey) + ApplicationServices; whisper uses Accelerate (macOS 13.3+) |
 | Linux | GCC/Clang, CMake 3.16+ | Qt 6.2+ | `libx11-dev`, `libxtst-dev` (X11/XTest injection + hotkey) |
 
 whisper.cpp (v1.9.1) is downloaded by CMake when it configures a build folder,
@@ -165,6 +165,16 @@ system: Console.app on macOS, a debugger or DebugView on Windows, the journal
 CI (`.github/workflows/build.yml`) produces per-platform artifacts:
 `TrackType-Windows-Setup.exe` (WiX bundle), `TrackType-macOS.dmg` (macdeployqt),
 `TrackType-Linux.AppImage` and a `tracktype` `.deb`.
+
+The DMG is for Apple silicon, with macOS 13.3 or later (`CMAKE_OSX_DEPLOYMENT_TARGET`
+in `CMakeLists.txt`). To make one that runs on other Macs, build with
+[Qt's own installer](https://www.qt.io/download-qt-installer)'s Qt: Homebrew's needs
+the macOS it was installed on, or a newer one. CI checks its app with a script that you
+can run on yours too, after `macdeployqt`:
+
+```sh
+.github/scripts/check-macos-app.sh build/TrackType.app
+```
 
 ### Releasing
 

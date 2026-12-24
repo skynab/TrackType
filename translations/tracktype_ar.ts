@@ -241,7 +241,7 @@
     </message>
     <message>
         <source>TrackType %1 is available. The tray menu has a link to it.</source>
-        <translation type="unfinished">يتوفر TrackType %1. يوجد رابط له في قائمة علبة النظام.</translation>
+        <translation type="unfinished">يتوفر TrackType %1. يوجد رابط له في قائمة الحاوية.</translation>
     </message>
 </context>
 <context>

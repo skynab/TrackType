@@ -31,7 +31,7 @@ there is a newer version, which you can turn off in Settings.
 |---|---|
 | All | Qt 6.2+ with LinguistTools (for the translations), CMake 3.16+, C++17 compiler |
 | Windows | MSVC 2019+ or MinGW-w64 |
-| macOS | Xcode 13+; grant **Accessibility** permission so TrackType can type into other apps (and **Microphone** permission for dictation) |
+| macOS | macOS 13.3+ (the DMG is for Apple silicon only); Xcode 14.3+ to build; grant **Accessibility** permission so TrackType can type into other apps (and **Microphone** permission for dictation) |
 | Linux | `libx11-dev` + `libxtst-dev` (Debian/Ubuntu) or `libX11-devel` + `libXtst-devel` (Fedora/RHEL); X11/XWayland required |
 
 ### Text injection & permissions

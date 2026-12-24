@@ -18,6 +18,9 @@
     <string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
     <key>CFBundleIconFile</key>
     <string>${MACOSX_BUNDLE_ICON_FILE}</string>
+    <!-- Older systems then say so instead of failing to open the app. -->
+    <key>LSMinimumSystemVersion</key>
+    <string>${CMAKE_OSX_DEPLOYMENT_TARGET}</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 
