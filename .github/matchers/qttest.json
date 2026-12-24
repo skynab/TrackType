@@ -1,0 +1,14 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "tracktype-qttest",
+      "severity": "error",
+      "pattern": [
+        {
+          "regexp": "^\\s*(?:\\d+:\\s+)?((?:FAIL!|XPASS|QFATAL)\\s*:\\s+.*)$",
+          "message": 1
+        }
+      ]
+    }
+  ]
+}

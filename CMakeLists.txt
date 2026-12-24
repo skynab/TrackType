@@ -124,8 +124,8 @@ set(CMAKE_AUTORCC ON)
 
 # ── Compiler warnings and sanitizers ──────────────────────────────────────────
 # For TrackType's own code: set after whisper.cpp, which they leave alone.
-#   TRACKTYPE_WERROR    warnings are errors (CI, where the code is known to have
-#                       none; off by default, as a newer compiler may add some)
+#   TRACKTYPE_WERROR    warnings are errors (CI; off by default, as a newer
+#                       compiler may add some)
 #   TRACKTYPE_SANITIZE  build with these sanitizers (GCC, Clang), stopping at
 #                       the first error, e.g. address,undefined for the tests.
 #                       "thread" is no use here: Qt's own locks are not built

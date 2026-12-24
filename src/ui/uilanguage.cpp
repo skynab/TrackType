@@ -59,11 +59,16 @@ void UiLanguage::show(const QString& lang)
     }
     // First the direction, so windows that retranslate themselves already have
     // it.  English shown for want of a translation still reads left to right.
-    if (qobject_cast<QGuiApplication*>(m_app))
-        QGuiApplication::setLayoutDirection(m_translator ? QLocale(lang).textDirection()
-                                                         : Qt::LeftToRight);
-    if (m_translator)
+    const auto setDirection = [&]{
+        if (qobject_cast<QGuiApplication*>(m_app))
+            QGuiApplication::setLayoutDirection(m_translator ? QLocale(lang).textDirection()
+                                                             : Qt::LeftToRight);
+    };
+    setDirection();
+    if (m_translator) {
         m_app->installTranslator(m_translator.get());
+        setDirection();   // some Qt versions (6.2) reset it at each language change
+    }
 }
 
 std::unique_ptr<QTranslator> UiLanguage::loadTranslator(const QString& lang)

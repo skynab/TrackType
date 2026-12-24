@@ -69,7 +69,7 @@ options make a build stricter:
 | `-DTRACKTYPE_WERROR=ON` | warnings are errors |
 | `-DTRACKTYPE_SANITIZE=address,undefined` | finds memory errors and undefined behaviour as the tests run (GCC, Clang) |
 
-CI uses both for the macOS tests, and the first for the macOS app.
+CI uses the first everywhere, and both for the macOS tests.
 
 ## Speech model
 
