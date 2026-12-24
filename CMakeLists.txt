@@ -174,6 +174,7 @@ endif()
 # SpeechDecoder (ThreadedSttEngine), so all of it is tested with fakes.
 add_library(tracktype_core STATIC
     src/core/dictationcontroller.cpp src/core/dictationcontroller.h
+                                     src/core/gpuchoice.h
     src/core/keystrokes.cpp          src/core/keystrokes.h
     src/core/languagepolicy.cpp      src/core/languagepolicy.h
     src/core/languages.cpp           src/core/languages.h
@@ -246,9 +247,6 @@ add_library(tracktype_models STATIC
 target_include_directories(tracktype_models PUBLIC src/models)
 target_link_libraries(tracktype_models PUBLIC tracktype_core)   # logging
 target_link_libraries(tracktype_models PRIVATE Qt6::Network)
-if(TT_METAL)   # offers a model too slow for a CPU
-    target_compile_definitions(tracktype_models PRIVATE TRACKTYPE_METAL)
-endif()
 
 # The user's preferences (AppSettings) and the window's saved state: what they
 # are, the rules that tie them together, and how they are stored.  Qt Core

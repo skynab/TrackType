@@ -3,6 +3,7 @@
 #include "launchonstartup.h"
 #include "mainwindow.h"
 #include "transcripthistory.h"
+#include "whisperdecoder.h"
 
 #include <QApplication>
 #include <QKeySequence>
@@ -15,7 +16,8 @@ Application::Application()
     : m_store(AppSettings::openStore())
     , m_language(qApp)
     , m_injector(KeyboardOutput::system())
-    , m_catalog(ModelCatalog::defaultModelsDir())
+    , m_catalog(ModelCatalog::defaultModelsDir(),
+                ModelCatalog::builtIn(WhisperDecoder::hasFastGpu()))
     , m_models(m_catalog.modelsDir())
     , m_app(&m_audio, &m_engine, &m_injector, &m_models, &m_catalog, m_store.get())
     // Sets the saved UI language before the window shows any text; the

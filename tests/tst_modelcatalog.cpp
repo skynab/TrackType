@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QFile>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 
 #include "modelcatalog.h"
@@ -14,6 +15,8 @@ class ModelCatalogTest : public QObject
 private slots:
     void init();
 
+    void theLargeModelNeedsAFastGpu();
+    void downloadsAreOfAFixedRevision();
     void theUsersModelsFollowTheCatalog();
     void theCatalogWinsOverAFile();
     void otherFilesAreNotOffered_data();
@@ -36,6 +39,32 @@ void ModelCatalogTest::init()
 {
     m_dir = std::make_unique<QTemporaryDir>();
     QVERIFY(m_dir->isValid());
+}
+
+void ModelCatalogTest::theLargeModelNeedsAFastGpu()
+{
+    const QString large = QStringLiteral("ggml-large-v3-turbo-q5_0.bin");
+    const ModelCatalog without(m_dir->path(), ModelCatalog::builtIn(false));
+    const ModelCatalog with(m_dir->path(), ModelCatalog::builtIn(true));
+    QVERIFY(!without.find(large));
+    QVERIFY(with.find(large));
+    QVERIFY(!with.find(large)->url.isEmpty());
+    QCOMPARE(with.available().first().name, ModelCatalog::defaultModelName());
+
+    // Downloaded, and then the GPU went: still there to choose, as a file.
+    write(large, TestModel::multilingual());
+    QVERIFY(without.find(large));
+}
+
+// A moving one ("main") could stop matching the checksums.
+void ModelCatalogTest::downloadsAreOfAFixedRevision()
+{
+    static const QRegularExpression fixed(QStringLiteral("/resolve/[0-9a-f]{40}/"));
+    for (const ModelInfo& m : ModelCatalog::builtIn(true)) {
+        QVERIFY2(m.url.contains(fixed), qPrintable(m.url));
+        QVERIFY(m.url.endsWith(QLatin1Char('/') + m.name));
+        QCOMPARE(m.sha256.size(), 64);
+    }
 }
 
 void ModelCatalogTest::theUsersModelsFollowTheCatalog()

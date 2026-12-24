@@ -37,6 +37,7 @@ endfunction()
 
 # ── Fast, headless tests (Qt Core only; no whisper) ───────────────────────────
 tracktype_test(DictationController tst_dictationcontroller.cpp tracktype_core)  # the session: typing, retracting, undo, pause
+tracktype_test(GpuChoice           tst_gpuchoice.cpp           tracktype_core)  # which GPU decodes, and whether it can run Large
 tracktype_test(Keystrokes          tst_keystrokes.cpp          tracktype_core)  # Backspace counts and key-event chunks by grapheme
 tracktype_test(LanguagePolicy      tst_languagepolicy.cpp      tracktype_core)  # per-session language lock for auto-detect
 tracktype_test(Languages           tst_languages.cpp           tracktype_core)  # language tables; UI list = translation files
@@ -184,5 +185,9 @@ target_compile_definitions(tst_whisperengine PRIVATE
 # clips, fed through the engine's live VAD/segmentation path.  Skips unless
 # TRACKTYPE_TEST_MODEL and TRACKTYPE_EVAL_DIR are set — see tests/eval/README.md.
 tracktype_whisper_test(DictationEval tst_dictationeval.cpp tracktype_stt)
-target_sources(tst_dictationeval PRIVATE wer.cpp)
+target_sources(tst_dictationeval PRIVATE wer.cpp speechgate.cpp)
+# The Silero model, for TRACKTYPE_EVAL_GATE.  Upstream names it for its tests,
+# but unlike the other files named so there, it is the whole model.
+target_compile_definitions(tst_dictationeval PRIVATE
+    TT_VAD_MODEL="${whisper_SOURCE_DIR}/models/for-tests-silero-v6.2.0-ggml.bin")
 set_tests_properties(DictationEval PROPERTIES TIMEOUT 14400)

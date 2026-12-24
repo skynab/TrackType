@@ -7,7 +7,9 @@
 #include <QThread>
 
 #include "pcmconverter.h"
-#include "whisperengine.h"
+#include "speechgate.h"
+#include "threadedsttengine.h"
+#include "whisperdecoder.h"
 #include "testwav.h"
 #include "wer.h"
 
@@ -32,6 +34,8 @@
 //    TRACKTYPE_EVAL_BEAM      beam size for final text, 1 = greedy  (default: engine's)
 //    TRACKTYPE_EVAL_CONTEXT   1/0: prompt with the session's earlier text
 //                                                                     (default: engine's)
+//    TRACKTYPE_EVAL_GATE      drop utterances whose probability of speech, by the
+//                             Silero model, is below this, e.g. 0.5   (default 0: none)
 //    TRACKTYPE_EVAL_REPORT    write per-clip results to this TSV file
 //    TRACKTYPE_EVAL_MAX_WER   fail if overall WER exceeds this, e.g. 0.15 or 15%
 //
@@ -94,6 +98,33 @@ QString counts(const Wer::Score& s)
     return QStringLiteral("S %1, D %2, I %3 / %4 words")
         .arg(s.substitutions).arg(s.deletions).arg(s.insertions).arg(s.referenceWords);
 }
+
+// A WhisperDecoder that is not asked about utterances without a voice in them.
+class GatedDecoder : public SpeechDecoder
+{
+public:
+    GatedDecoder(std::unique_ptr<SpeechDecoder> decoder, std::unique_ptr<SpeechGate> gate,
+                 float threshold)
+        : m_decoder(std::move(decoder)), m_gate(std::move(gate)), m_threshold(threshold) {}
+
+    bool isMultilingual() const override { return m_decoder->isMultilingual(); }
+    Detection detectLanguage(const std::vector<float>& samples) override
+    {
+        return m_decoder->detectLanguage(samples);
+    }
+    std::optional<QString> transcribe(const std::vector<float>& samples,
+                                      const Request& request) override
+    {
+        if (m_gate->speechProbability(samples) < m_threshold)
+            return QString();
+        return m_decoder->transcribe(samples, request);
+    }
+
+private:
+    std::unique_ptr<SpeechDecoder> m_decoder;
+    std::unique_ptr<SpeechGate>    m_gate;
+    float                          m_threshold;
+};
 
 struct ClipResult
 {
@@ -196,7 +227,20 @@ void DictationEval::evaluateClips()
     QStringList finals;
     QStringList errors;
     int stops = 0;
-    WhisperSttEngine engine;
+    bool gateOk = true;
+    const QString gateSetting = qEnvironmentVariable("TRACKTYPE_EVAL_GATE", QStringLiteral("0"));
+    const float gate = gateSetting.toFloat(&gateOk);
+    QVERIFY2(gateOk && gate >= 0 && gate <= 1, "TRACKTYPE_EVAL_GATE is not a number from 0 to 1");
+    // As WhisperSttEngine, apart from the gate.
+    ThreadedSttEngine engine([gate](const QString& path) -> std::unique_ptr<SpeechDecoder> {
+        std::unique_ptr<SpeechDecoder> decoder = WhisperDecoder::load(path);
+        if (!decoder || gate <= 0)
+            return decoder;
+        auto voice = SpeechGate::load(QStringLiteral(TT_VAD_MODEL));
+        if (!voice)
+            return nullptr;
+        return std::make_unique<GatedDecoder>(std::move(decoder), std::move(voice), gate);
+    });
     connect(&engine, &SttEngine::stopped, &engine, [&]{ ++stops; });
     connect(&engine, &SttEngine::finalTranscript, &engine,
             [&](const QString& t){ if (!t.isEmpty()) finals << t; });
@@ -316,13 +360,14 @@ void DictationEval::evaluateClips()
 
     // ── Summary ──────────────────────────────────────────────────────────────
     qInfo().noquote() << QStringLiteral(
-        "=== %1 clips | model %2 | lang %3 | beam %4 | context %5 | %6 ms buffers | "
+        "=== %1 clips | model %2 | lang %3 | beam %4 | context %5 | gate %9 | %6 ms buffers | "
         "%7 ms tail | %8 ===")
         .arg(results.size()).arg(QFileInfo(model).fileName(), lang)
         .arg(decode.beamSize)
         .arg(decode.useContext ? QStringLiteral("on") : QStringLiteral("off"))
         .arg(chunkMs).arg(tailMs)
-        .arg(realtime ? QStringLiteral("realtime") : QStringLiteral("lossless"));
+        .arg(realtime ? QStringLiteral("realtime") : QStringLiteral("lossless"))
+        .arg(gate > 0 ? gateSetting : QStringLiteral("off"));
     qInfo().noquote() << QStringLiteral("Overall WER %1  (%2)")
         .arg(percent(total.rate()), counts(total));
     qInfo().noquote() << QStringLiteral("First word lost in %1 clip(s), last word lost in %2 clip(s)")

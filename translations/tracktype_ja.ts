@@ -20,11 +20,11 @@
     <name>HistoryDialog</name>
     <message>
         <source>Nothing has been dictated yet.</source>
-        <translation type="unfinished">まだ何も音声入力されていません。</translation>
+        <translation type="unfinished">まだ何もディクテーションされていません。</translation>
     </message>
     <message>
         <source>Dictation History</source>
-        <translation type="unfinished">音声入力の履歴</translation>
+        <translation type="unfinished">ディクテーションの履歴</translation>
     </message>
     <message>
         <source>Copy</source>
@@ -646,7 +646,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Keep a history of dictated text</source>
-        <translation type="unfinished">音声入力したテキストの履歴を保存する</translation>
+        <translation type="unfinished">ディクテーションしたテキストの履歴を保存する</translation>
     </message>
     <message>
         <source>Dictation hotkey:</source>
@@ -681,11 +681,11 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Dictate</source>
-        <translation type="unfinished">音声入力</translation>
+        <translation type="unfinished">ディクテーション</translation>
     </message>
     <message>
         <source>Try it: click Dictate and speak.</source>
-        <translation type="unfinished">試してみましょう:「音声入力」をクリックして話してください。</translation>
+        <translation type="unfinished">試してみましょう：「ディクテーション」をクリックして話してください。</translation>
     </message>
     <message>
         <source>Welcome to TrackType</source>
@@ -813,7 +813,7 @@ Choose another in Settings.</source>
     </message>
     <message>
         <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
-        <translation type="unfinished">デスクトップに確認されたら TrackType によるキーボードの制御を許可し、もう一度音声入力を開始してください。</translation>
+        <translation type="unfinished">デスクトップに確認されたら TrackType によるキーボードの制御を許可し、もう一度ディクテーションを開始してください。</translation>
     </message>
     <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
@@ -863,7 +863,7 @@ Choose another in Settings.</source>
     </message>
     <message>
         <source>Dictation History…</source>
-        <translation type="unfinished">音声入力の履歴…</translation>
+        <translation type="unfinished">ディクテーションの履歴…</translation>
     </message>
     <message>
         <source>Get TrackType %1…</source>

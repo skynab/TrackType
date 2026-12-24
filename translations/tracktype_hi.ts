@@ -20,11 +20,11 @@
     <name>HistoryDialog</name>
     <message>
         <source>Nothing has been dictated yet.</source>
-        <translation type="unfinished">अभी तक कुछ भी डिक्टेट नहीं किया गया है।</translation>
+        <translation type="unfinished">अभी तक कोई श्रुतलेखन नहीं किया गया है।</translation>
     </message>
     <message>
         <source>Dictation History</source>
-        <translation type="unfinished">डिक्टेशन इतिहास</translation>
+        <translation type="unfinished">श्रुतलेखन इतिहास</translation>
     </message>
     <message>
         <source>Copy</source>
@@ -666,7 +666,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Keep a history of dictated text</source>
-        <translation type="unfinished">डिक्टेट किए गए टेक्स्ट का इतिहास रखें</translation>
+        <translation type="unfinished">श्रुतलेखन किए गए टेक्स्ट का इतिहास रखें</translation>
     </message>
     <message>
         <source>Dictation hotkey:</source>
@@ -697,11 +697,11 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Dictate</source>
-        <translation type="unfinished">डिक्टेट करें</translation>
+        <translation type="unfinished">श्रुतलेखन</translation>
     </message>
     <message>
         <source>Try it: click Dictate and speak.</source>
-        <translation type="unfinished">आज़माएँ: &quot;डिक्टेट करें&quot; पर क्लिक करें और बोलें।</translation>
+        <translation type="unfinished">आज़माएँ: &quot;श्रुतलेखन&quot; पर क्लिक करें और बोलें।</translation>
     </message>
     <message>
         <source>Welcome to TrackType</source>
@@ -829,7 +829,7 @@ Choose another in Settings.</source>
     </message>
     <message>
         <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
-        <translation type="unfinished">जब आपका डेस्कटॉप पूछे, तो TrackType को कीबोर्ड नियंत्रित करने की अनुमति दें, फिर दोबारा डिक्टेशन शुरू करें।</translation>
+        <translation type="unfinished">जब आपका डेस्कटॉप पूछे, तो TrackType को कीबोर्ड नियंत्रित करने की अनुमति दें, फिर दोबारा श्रुतलेखन शुरू करें।</translation>
     </message>
     <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
@@ -879,7 +879,7 @@ Choose another in Settings.</source>
     </message>
     <message>
         <source>Dictation History…</source>
-        <translation type="unfinished">डिक्टेशन इतिहास…</translation>
+        <translation type="unfinished">श्रुतलेखन इतिहास…</translation>
     </message>
     <message>
         <source>Get TrackType %1…</source>

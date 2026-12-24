@@ -1,5 +1,7 @@
 #include "whisperdecoder.h"
 
+#include "ggml-backend.h"
+#include "gpuchoice.h"
 #include "logging.h"
 #include "nonspeechfilter.h"
 #include "whisper.h"
@@ -51,6 +53,35 @@ void skipMissingVulkan()
 #endif
 }
 
+// Before anything else is asked of whisper or ggml.
+void prepareWhisper()
+{
+    static std::once_flag done;
+    std::call_once(done, []{
+        whisper_log_set(&logFromWhisper, nullptr);
+        ggml_log_set(&logFromWhisper, nullptr);   // looking for GPUs logs too
+        skipMissingVulkan();
+    });
+}
+
+#if defined(TRACKTYPE_METAL) || defined(TRACKTYPE_VULKAN)
+// The GPUs, in the order whisper_context_params::gpu_device counts them.
+QList<GpuChoice::Gpu> gpus()
+{
+    QList<GpuChoice::Gpu> found;
+    for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        const auto type = ggml_backend_dev_type(dev);
+        if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU)
+            continue;
+        size_t free = 0, total = 0;
+        ggml_backend_dev_memory(dev, &free, &total);
+        found.append({type == GGML_BACKEND_DEVICE_TYPE_IGPU, quint64(total)});
+    }
+    return found;
+}
+#endif
+
 // CPU threads for one whisper call: all cores, up to 8 (more stops helping).
 int decodeThreads()
 {
@@ -60,11 +91,7 @@ int decodeThreads()
 
 std::unique_ptr<WhisperDecoder> WhisperDecoder::load(const QString& path)
 {
-    static std::once_flag routed;
-    std::call_once(routed, []{
-        whisper_log_set(&logFromWhisper, nullptr);
-        skipMissingVulkan();
-    });
+    prepareWhisper();
 
     const QByteArray file = path.toUtf8();
     whisper_context_params cparams = whisper_context_default_params();
@@ -73,6 +100,7 @@ std::unique_ptr<WhisperDecoder> WhisperDecoder::load(const QString& path)
     // Without a GPU it can use, whisper takes the CPU by itself; one that fails
     // to load the model leaves it to the CPU below.
     cparams.use_gpu = true;
+    cparams.gpu_device = qMax(0, GpuChoice::preferred(gpus()));
     ctx = whisper_init_from_file_with_params(file.constData(), cparams);
     if (!ctx)
         qCWarning(lcStt, "could not load the model on the GPU: trying the CPU");
@@ -84,6 +112,18 @@ std::unique_ptr<WhisperDecoder> WhisperDecoder::load(const QString& path)
     if (!ctx)
         return nullptr;
     return std::unique_ptr<WhisperDecoder>(new WhisperDecoder(ctx));
+}
+
+bool WhisperDecoder::hasFastGpu()
+{
+#if defined(TRACKTYPE_METAL)
+    return true;    // every Apple silicon GPU is
+#elif defined(TRACKTYPE_VULKAN)
+    prepareWhisper();
+    return GpuChoice::runsLargeModel(gpus());
+#else
+    return false;
+#endif
 }
 
 WhisperDecoder::~WhisperDecoder()

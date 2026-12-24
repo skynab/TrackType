@@ -39,6 +39,10 @@ loader and recent Vulkan and SPIR-V headers, all part of the
 
 Where there is no usable GPU, TrackType decodes on the CPU. If a graphics driver
 misbehaves, set the environment variable `GGML_DISABLE_VULKAN=1` to do the same.
+With several GPUs, it takes the first with memory of its own before an integrated one.
+
+What CI cannot check, real graphics drivers and Wayland desktops, is listed in
+[tests/MANUAL.md](tests/MANUAL.md), to go through before a release.
 
 ## Tests
 
@@ -91,7 +95,8 @@ directory (`QStandardPaths::AppLocalDataLocation/models/`) with a progress
 dialog and SHA-256 verification; if offline it reports the failure and continues.
 You can also put one of the catalog's model files there by hand (an offline
 install, say), or pick a different model in **Settings → Speech model**.  The
-Large model is offered only on Apple silicon: it is too slow without the GPU.  Any
+Large model is offered on Apple silicon, and in builds with Vulkan where there is a
+graphics card with about 4 GB of its own memory or more: it is too slow without one.  Any
 other whisper model in ggml format can go there too, as a `.bin` file of any
 name: Settings lists it by file name the next time it opens.  TrackType has
 nothing to check such a file against, so it is used as it is.  While a chosen one

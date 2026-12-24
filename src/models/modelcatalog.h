@@ -33,10 +33,11 @@ public:
     // app); it need not exist.  `offered` are the models to download, default
     // first; there must be one.
     explicit ModelCatalog(const QString& modelsDir,
-                          const QList<ModelInfo>& offered = builtIn());
+                          const QList<ModelInfo>& offered = builtIn(false));
 
-    // The models TrackType offers for download (default first).
-    static QList<ModelInfo> builtIn();
+    // The models TrackType offers for download (default first).  The Large one
+    // only with `fastGpu` (WhisperDecoder::hasFastGpu()): a CPU is too slow.
+    static QList<ModelInfo> builtIn(bool fastGpu = false);
     // Default model used on first run ("ggml-base.en.bin").
     static QString defaultModelName();
     // Like the UI translations (uilanguage.h), models live under the per-user

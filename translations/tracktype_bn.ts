@@ -20,11 +20,11 @@
     <name>HistoryDialog</name>
     <message>
         <source>Nothing has been dictated yet.</source>
-        <translation type="unfinished">এখনও কিছু ডিক্টেট করা হয়নি।</translation>
+        <translation type="unfinished">এখনও কোনো শ্রুতিলিখন করা হয়নি।</translation>
     </message>
     <message>
         <source>Dictation History</source>
-        <translation type="unfinished">ডিক্টেশনের ইতিহাস</translation>
+        <translation type="unfinished">শ্রুতিলিখনের ইতিহাস</translation>
     </message>
     <message>
         <source>Copy</source>
@@ -666,7 +666,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Keep a history of dictated text</source>
-        <translation type="unfinished">ডিক্টেট করা লেখার ইতিহাস রাখুন</translation>
+        <translation type="unfinished">শ্রুতিলিখিত লেখার ইতিহাস রাখুন</translation>
     </message>
     <message>
         <source>Dictation hotkey:</source>
@@ -697,11 +697,11 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Dictate</source>
-        <translation type="unfinished">ডিক্টেট করুন</translation>
+        <translation type="unfinished">শ্রুতিলিখন</translation>
     </message>
     <message>
         <source>Try it: click Dictate and speak.</source>
-        <translation type="unfinished">চেষ্টা করুন: &quot;ডিক্টেট করুন&quot;-এ ক্লিক করে কথা বলুন।</translation>
+        <translation type="unfinished">চেষ্টা করুন: &quot;শ্রুতিলিখন&quot;-এ ক্লিক করে কথা বলুন।</translation>
     </message>
     <message>
         <source>Welcome to TrackType</source>
@@ -829,7 +829,7 @@ Choose another in Settings.</source>
     </message>
     <message>
         <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
-        <translation type="unfinished">আপনার ডেস্কটপ জিজ্ঞাসা করলে TrackType-কে কীবোর্ড নিয়ন্ত্রণের অনুমতি দিন, তারপর আবার ডিক্টেশন শুরু করুন।</translation>
+        <translation type="unfinished">আপনার ডেস্কটপ জিজ্ঞাসা করলে TrackType-কে কীবোর্ড নিয়ন্ত্রণের অনুমতি দিন, তারপর আবার শ্রুতিলিখন শুরু করুন।</translation>
     </message>
     <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
@@ -879,7 +879,7 @@ Choose another in Settings.</source>
     </message>
     <message>
         <source>Dictation History…</source>
-        <translation type="unfinished">ডিক্টেশনের ইতিহাস…</translation>
+        <translation type="unfinished">শ্রুতিলিখনের ইতিহাস…</translation>
     </message>
     <message>
         <source>Get TrackType %1…</source>

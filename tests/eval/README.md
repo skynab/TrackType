@@ -127,6 +127,7 @@ TRACKTYPE_EVAL_REPORT=eval-base.en.tsv \
 | `TRACKTYPE_EVAL_REALTIME` | `1` feeds audio at wall-clock speed (see below) | `0` |
 | `TRACKTYPE_EVAL_BEAM` | beam size for the final text, `1` = greedy | engine default |
 | `TRACKTYPE_EVAL_CONTEXT` | `1` prompts each decode with the session's earlier text, `0` doesn't | engine default |
+| `TRACKTYPE_EVAL_GATE` | drop utterances whose probability of speech, by the Silero voice model, is below this, e.g. `0.5`. The app has no such check: this shows whether it should | `0` (off) |
 | `TRACKTYPE_EVAL_REPORT` | write per-clip results to this TSV file | none |
 | `TRACKTYPE_EVAL_MAX_WER` | fail if overall WER is above this, e.g. `0.15` or `15%` | none |
 

@@ -13,15 +13,19 @@
 
 namespace {
 const char* kDefaultModel = "ggml-base.en.bin";
-const char* kBaseUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";
+// A fixed revision, not "main": a file changed there would no longer match its
+// checksum here, and nobody could download it.  CI takes its test model from the
+// same one (build.yml).
+const char* kBaseUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/"
+    "5359861c739e955e79d9a303bcbc70fb988958b1/";
 
 // Download catalog.  Labels are marked for translation here and translated
 // when shown (displayLabel), so they follow a language change.  Checksums and
 // sizes are the Hugging Face LFS values for ggerganov/whisper.cpp, so every
 // download is verified.  Order matters: the default model is listed first.
-QList<ModelInfo> makeCatalog()
+QList<ModelInfo> makeCatalog(bool fastGpu)
 {
-    return {
+    QList<ModelInfo> models{
         { "ggml-base.en.bin", QT_TRANSLATE_NOOP("ModelCatalog", "Base — English (default)"),
           QString(kBaseUrl) + "ggml-base.en.bin",
           "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
@@ -45,16 +49,17 @@ QList<ModelInfo> makeCatalog()
           QString(kBaseUrl) + "ggml-small.bin",
           "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
           487601967, true },
-#ifdef TRACKTYPE_METAL
-        // Only where the GPU decodes.  On an M1 Pro the last text arrived ~1 s
-        // after stopping (base.en: ~0.15 s), with half of base.en's word errors
-        // on a few synthetic clips; on its CPU, ~3 s, and slower than real time.
-        { "ggml-large-v3-turbo-q5_0.bin", QT_TRANSLATE_NOOP("ModelCatalog", "Large — multilingual (most accurate, slowest)"),
+    };
+    if (fastGpu) {
+        // On an M1 Pro the last text arrived ~1 s after stopping (base.en:
+        // ~0.15 s), with half of base.en's word errors on a few synthetic
+        // clips; on its CPU, ~3 s, and slower than real time.
+        models.append({ "ggml-large-v3-turbo-q5_0.bin", QT_TRANSLATE_NOOP("ModelCatalog", "Large — multilingual (most accurate, slowest)"),
           QString(kBaseUrl) + "ggml-large-v3-turbo-q5_0.bin",
           "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
-          574041195, true },
-#endif
-    };
+          574041195, true });
+    }
+    return models;
 }
 
 // Whether the whisper model at `path` is multilingual, or nothing if it is not
@@ -87,10 +92,9 @@ ModelCatalog::ModelCatalog(const QString& modelsDir, const QList<ModelInfo>& off
     Q_ASSERT(!m_offered.isEmpty());
 }
 
-QList<ModelInfo> ModelCatalog::builtIn()
+QList<ModelInfo> ModelCatalog::builtIn(bool fastGpu)
 {
-    static const QList<ModelInfo> models = makeCatalog();   // built once
-    return models;
+    return makeCatalog(fastGpu);
 }
 
 QString ModelCatalog::defaultModelName()

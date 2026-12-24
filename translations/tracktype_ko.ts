@@ -685,7 +685,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Try it: click Dictate and speak.</source>
-        <translation type="unfinished">사용해 보세요: 받아쓰기를 클릭하고 말하세요.</translation>
+        <translation type="unfinished">사용해 보십시오: 받아쓰기를 클릭하고 말하십시오.</translation>
     </message>
     <message>
         <source>Welcome to TrackType</source>
@@ -813,7 +813,7 @@ Choose another in Settings.</source>
     </message>
     <message>
         <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
-        <translation type="unfinished">데스크톱에서 요청하면 TrackType의 키보드 제어를 허용한 다음 받아쓰기를 다시 시작하세요.</translation>
+        <translation type="unfinished">데스크톱에서 요청하면 TrackType의 키보드 제어를 허용한 다음 받아쓰기를 다시 시작하십시오.</translation>
     </message>
     <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>

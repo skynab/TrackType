@@ -151,11 +151,11 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel --target TrackType
 
-      # ── Whisper end-to-end integration test (Linux only) ─────────────────────
+      # ── Whisper end-to-end integration test (Linux, Windows) ─────────────────
       # Real recognition against a small model (the unit-test job leaves out
       # everything that links whisper).
-      - name: Cache whisper test model (Linux)
-        if: matrix.name == 'Linux'
+      - name: Cache whisper test model
+        if: matrix.name != 'macOS'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4.3.0
         with:
           path: test-assets
@@ -163,8 +163,9 @@ jobs:
 
       # Checked every run, cached or not.  The clip, jfk.wav, comes with the
       # whisper.cpp sources CMake fetched (and checked) at configure time.
-      - name: Fetch whisper test model (Linux)
-        if: matrix.name == 'Linux'
+      - name: Fetch whisper test model
+        if: matrix.name != 'macOS'
+        shell: bash
         run: |
           mkdir -p test-assets
           if [ ! -f test-assets/ggml-tiny.en.bin ]; then
@@ -172,8 +173,11 @@ jobs:
           fi
           echo "$TEST_MODEL_SHA256  test-assets/ggml-tiny.en.bin" | sha256sum -c -
 
-      - name: Whisper integration test (Linux)
-        if: matrix.name == 'Linux'
+      # The runners have no GPU, so this is the Vulkan build falling back to the
+      # CPU, as on a computer without a graphics driver.
+      - name: Whisper integration test
+        if: matrix.name != 'macOS'
+        shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
           TRACKTYPE_TEST_MODEL: ${{ github.workspace }}/test-assets/ggml-tiny.en.bin
@@ -181,6 +185,24 @@ jobs:
         run: |
           cmake --build build --config Release --parallel --target tst_whisperengine
           ctest --test-dir build -C Release -R Whisper --output-on-failure
+
+      # The same through Vulkan itself, on Mesa's software driver, which ggml
+      # uses only when told to.  Ubuntu's Mesa may be too old for ggml, and that
+      # says nothing about TrackType, so a failure here is shown but does not
+      # stop the packages.
+      - name: Whisper on software Vulkan (Linux)
+        if: matrix.name == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          QT_QPA_PLATFORM: offscreen
+          GGML_VK_VISIBLE_DEVICES: "0"
+          QT_LOGGING_RULES: "tracktype.whisper.info=true"
+          TRACKTYPE_TEST_MODEL: ${{ github.workspace }}/test-assets/ggml-tiny.en.bin
+          TRACKTYPE_TEST_WAV: ${{ github.workspace }}/build/_deps/whisper-src/samples/jfk.wav
+        run: |
+          sudo apt-get install -y mesa-vulkan-drivers
+          ctest --test-dir build -C Release -R Whisper -V
 
       # ── Package: Linux ────────────────────────────────────────────────────────
       - name: Package (Linux)

@@ -709,7 +709,7 @@ Instale &apos;onboard&apos; ou &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
-        <translation type="unfinished">O TrackType digita o que você diz na janela em que está trabalhando. Você pode alterar tudo isso depois nas Configurações.</translation>
+        <translation type="unfinished">O TrackType digita o que você diz na janela em que você está trabalhando. Você pode alterar tudo isso depois nas Configurações.</translation>
     </message>
     <message>
         <source>Microphone:</source>

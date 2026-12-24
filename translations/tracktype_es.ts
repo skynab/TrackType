@@ -685,7 +685,7 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>Try it: click Dictate and speak.</source>
-        <translation type="unfinished">Pruébelo: haga clic en Dictar y hable.</translation>
+        <translation type="unfinished">Pruébalo: haz clic en Dictar y habla.</translation>
     </message>
     <message>
         <source>Welcome to TrackType</source>
@@ -693,7 +693,7 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>TrackType types what you say into the window you are working in. You can change all of this later in Settings.</source>
-        <translation type="unfinished">TrackType escribe lo que usted dice en la ventana en la que está trabajando. Puede cambiar todo esto más tarde en Configuración.</translation>
+        <translation type="unfinished">TrackType escribe lo que dices en la ventana en la que estás trabajando. Puedes cambiar todo esto más tarde en Configuración.</translation>
     </message>
     <message>
         <source>Microphone:</source>
@@ -721,7 +721,7 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>Your words appear here.</source>
-        <translation type="unfinished">Sus palabras aparecen aquí.</translation>
+        <translation type="unfinished">Tus palabras aparecen aquí.</translation>
     </message>
     <message>
         <source>Done</source>
@@ -813,7 +813,7 @@ Elige otro en Configuración.</translation>
     </message>
     <message>
         <source>Allow TrackType to control the keyboard when your desktop asks, then start dictating again.</source>
-        <translation type="unfinished">Permita que TrackType controle el teclado cuando su escritorio lo pregunte y vuelva a iniciar el dictado.</translation>
+        <translation type="unfinished">Permite que TrackType controle el teclado cuando tu escritorio lo pregunte y vuelve a iniciar el dictado.</translation>
     </message>
     <message>
         <source>TrackType cannot type here: there is no X display, and it has no access to /dev/uinput.</source>
