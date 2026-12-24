@@ -206,7 +206,7 @@
     </message>
     <message>
         <source>Close application</source>
-        <translation>Fechar aplicação</translation>
+        <translation type="unfinished">Fechar aplicativo</translation>
     </message>
     <message>
         <source>Start dictation</source>
@@ -273,6 +273,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 %1
 
 O ditado ficará indisponível até que você escolha outro em Configurações.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">Fechar</translation>
     </message>
     <message>
         <source>Download Again</source>
@@ -543,19 +547,19 @@ Instale &apos;onboard&apos; ou &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">Frase falada</translation>
+        <translation>Frase falada</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">Saída</translation>
+        <translation>Saída</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">Adicionar</translation>
+        <translation>Adicionar</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">Remover</translation>
+        <translation>Remover</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -592,6 +596,14 @@ Instale &apos;onboard&apos; ou &apos;florence&apos;.</translation>
     <message>
         <source>Simulated keystrokes</source>
         <translation>Toques de tecla simulados</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancelar</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

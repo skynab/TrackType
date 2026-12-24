@@ -263,6 +263,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 설정에서 다른 모델을 선택할 때까지 받아쓰기를 사용할 수 없습니다.</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">닫기</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">다시 다운로드</translation>
     </message>
@@ -337,7 +341,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Open Accessibility Settings…</source>
-        <translation>접근성 설정 열기…</translation>
+        <translation type="unfinished">손쉬운 사용 설정 열기…</translation>
     </message>
     <message>
         <source>Visible Buttons</source>
@@ -503,19 +507,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">음성 문구</translation>
+        <translation>음성 문구</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">출력</translation>
+        <translation>출력</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">추가</translation>
+        <translation>추가</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">제거</translation>
+        <translation>제거</translation>
     </message>
     <message>
         <source>Lock to screen edge:</source>
@@ -572,6 +576,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Simulated keystrokes</source>
         <translation>가상 키 입력</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">확인</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">취소</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>
@@ -654,7 +666,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Transcribing…</source>
-        <translation>변환 중…</translation>
+        <translation type="unfinished">받아쓰는 중…</translation>
     </message>
     <message>
         <source>Injecting…</source>

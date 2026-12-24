@@ -263,6 +263,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 在“设置”中选择其他模型之前，听写将不可用。</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">关闭</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">重新下载</translation>
     </message>
@@ -333,7 +337,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Permissions:</source>
-        <translation>辅助功能权限：</translation>
+        <translation type="unfinished">权限：</translation>
     </message>
     <message>
         <source>Open Accessibility Settings…</source>
@@ -421,7 +425,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Opacity:</source>
-        <translation>透明度：</translation>
+        <translation type="unfinished">不透明度：</translation>
     </message>
     <message>
         <source>Always on top</source>
@@ -503,19 +507,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">语音短语</translation>
+        <translation>语音短语</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">输出</translation>
+        <translation>输出</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">添加</translation>
+        <translation>添加</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">移除</translation>
+        <translation>移除</translation>
     </message>
     <message>
         <source>Lock to screen edge:</source>
@@ -572,6 +576,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Simulated keystrokes</source>
         <translation>模拟按键</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">确定</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">取消</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>
@@ -646,7 +658,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Ready to dictate</source>
-        <translation>准备听写</translation>
+        <translation type="unfinished">可以开始听写</translation>
     </message>
     <message>
         <source>Listening</source>

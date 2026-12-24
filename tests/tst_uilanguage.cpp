@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QGuiApplication>
 #include <QTranslator>
 
 #include "uilanguage.h"
@@ -46,6 +47,7 @@ private slots:
     void endPreviewWithoutPreviewDoesNothing();
     void missingTranslationShowsEnglish();
     void destructionRemovesTheTranslator();
+    void languageSetsTheLayoutDirection();
 
 private:
     UiLanguage::Loader loader()
@@ -147,5 +149,26 @@ void UiLanguageTest::destructionRemovesTheTranslator()
     QCOMPARE(hello(), QStringLiteral("Hello"));
 }
 
-QTEST_GUILESS_MAIN(UiLanguageTest)
+void UiLanguageTest::languageSetsTheLayoutDirection()
+{
+    UiLanguage ui(QCoreApplication::instance(), loader());
+    ui.setLanguage(QStringLiteral("en"));
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::LeftToRight);
+    ui.preview(QStringLiteral("ar"));
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::RightToLeft);
+    ui.endPreview();
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::LeftToRight);
+    ui.setLanguage(QStringLiteral("ur"));
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::RightToLeft);
+    ui.setLanguage(QStringLiteral("zh_CN"));
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::LeftToRight);
+
+    // No translation: English is shown, so its direction too.
+    UiLanguage none(QCoreApplication::instance(),
+                    [](const QString&){ return std::unique_ptr<QTranslator>(); });
+    none.setLanguage(QStringLiteral("ar"));
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::LeftToRight);
+}
+
+QTEST_MAIN(UiLanguageTest)
 #include "tst_uilanguage.moc"

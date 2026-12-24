@@ -267,6 +267,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 Diktování nebude dostupné, dokud v Nastavení nevyberete jiný.</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">Zavřít</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">Stáhnout znovu</translation>
     </message>
@@ -425,7 +429,7 @@ Diktování nebude dostupné, dokud v Nastavení nevyberete jiný.</translation>
     </message>
     <message>
         <source>Opacity:</source>
-        <translation>Průhlednost:</translation>
+        <translation type="unfinished">Krytí:</translation>
     </message>
     <message>
         <source>Always on top</source>
@@ -433,7 +437,7 @@ Diktování nebude dostupné, dokud v Nastavení nevyberete jiný.</translation>
     </message>
     <message>
         <source>Start minimized to tray</source>
-        <translation>Spustit minimalizovaně</translation>
+        <translation type="unfinished">Spustit minimalizovaně v liště</translation>
     </message>
     <message>
         <source>Top X minimizes app</source>
@@ -507,19 +511,19 @@ Nainstalujte prosím &apos;onboard&apos; nebo &apos;florence&apos;.</translation
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">Vyslovená fráze</translation>
+        <translation>Vyslovená fráze</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">Výstup</translation>
+        <translation>Výstup</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">Přidat</translation>
+        <translation>Přidat</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">Odebrat</translation>
+        <translation>Odebrat</translation>
     </message>
     <message>
         <source>Lock to screen edge:</source>
@@ -576,6 +580,14 @@ Nainstalujte prosím &apos;onboard&apos; nebo &apos;florence&apos;.</translation
     <message>
         <source>Simulated keystrokes</source>
         <translation>Simulované stisky kláves</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Zrušit</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

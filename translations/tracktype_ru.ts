@@ -275,6 +275,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 Диктовка будет недоступна, пока вы не выберете другую модель в настройках.</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">Закрыть</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">Скачать снова</translation>
     </message>
@@ -361,7 +365,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Open Accessibility Settings…</source>
-        <translation>Открыть параметры специальных возможностей…</translation>
+        <translation type="unfinished">Открыть настройки универсального доступа…</translation>
     </message>
     <message>
         <source>Visible Buttons</source>
@@ -497,7 +501,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Opacity:</source>
-        <translation>Прозрачность:</translation>
+        <translation type="unfinished">Непрозрачность:</translation>
     </message>
     <message>
         <source>Button layout:</source>
@@ -543,19 +547,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">Произносимая фраза</translation>
+        <translation>Произносимая фраза</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">Вывод</translation>
+        <translation>Вывод</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">Добавить</translation>
+        <translation>Добавить</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -592,6 +596,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Simulated keystrokes</source>
         <translation>Имитация нажатий клавиш</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Отмена</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

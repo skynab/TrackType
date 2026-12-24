@@ -220,6 +220,9 @@ QWidget* makeBrandHeader()
     auto* versionLbl = new QLabel(QStringLiteral("Version %1%2")
                                       .arg(QCoreApplication::applicationVersion(), build));
     versionLbl->setObjectName("brandVersion");
+    // Both are English in every language, so they stay left to right.
+    appNameLbl->setLayoutDirection(Qt::LeftToRight);
+    versionLbl->setLayoutDirection(Qt::LeftToRight);
     nameLay->addWidget(appNameLbl);
     nameLay->addWidget(versionLbl);
     hLay->addLayout(nameLay);
@@ -270,6 +273,11 @@ void SettingsDialog::buildUi(const QList<AudioInputDevice>& inputDevices)
     // Some desktop themes (GTK's) put icons on the standard buttons; remove them.
     for (QAbstractButton* btn : m_buttons->buttons())
         btn->setIcon(QIcon());
+    // Qt's own translations are not installed, so their texts are ours.
+    addText([this]{
+        m_buttons->button(QDialogButtonBox::Ok)->setText(tr("OK"));
+        m_buttons->button(QDialogButtonBox::Cancel)->setText(tr("Cancel"));
+    });
     m_resetBtn = m_buttons->addButton(QString(), QDialogButtonBox::ResetRole);
     addText([this]{ m_resetBtn->setText(tr("Reset to Defaults")); });
     root->addWidget(m_buttons);
@@ -282,6 +290,9 @@ QWidget* SettingsDialog::buildWindowPage()
 
     auto* opacity = new QSlider(Qt::Horizontal);
     opacity->setRange(qRound(AppSettings::kMinOpacity * 100), 100);
+    // Left to right in every language: the style sheet fills the groove on the
+    // left of the handle, which in a mirrored slider is the wrong side.
+    opacity->setLayoutDirection(Qt::LeftToRight);
     auto* percent = new QLabel("100%");
     percent->setFixedWidth(36);
     connect(opacity, &QSlider::valueChanged, percent, [percent](int v){

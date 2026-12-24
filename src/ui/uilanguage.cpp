@@ -4,6 +4,8 @@
 #include "logging.h"
 
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QLocale>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTranslator>
@@ -37,7 +39,8 @@ void UiLanguage::endPreview()
     show(m_language);
 }
 
-// Replace the installed translator with `lang`'s.  Nothing happens if `lang`
+// Replace the installed translator with `lang`'s, and lay the windows out in its
+// direction.  Nothing happens if `lang`
 // is already shown, so committing a preview does not reload or flicker.
 void UiLanguage::show(const QString& lang)
 {
@@ -49,13 +52,18 @@ void UiLanguage::show(const QString& lang)
         m_app->removeTranslator(m_translator.get());
         m_translator.reset();
     }
-    if (lang == QLatin1String(Languages::kSourceUiLanguage))
-        return;   // English: tr() returns the source text
-    m_translator = m_loader(lang);
+    if (lang != QLatin1String(Languages::kSourceUiLanguage)) {   // English is the source text
+        m_translator = m_loader(lang);
+        if (!m_translator)
+            qCWarning(lcUi, "no translation for '%s'; showing English", qUtf8Printable(lang));
+    }
+    // First the direction, so windows that retranslate themselves already have
+    // it.  English shown for want of a translation still reads left to right.
+    if (qobject_cast<QGuiApplication*>(m_app))
+        QGuiApplication::setLayoutDirection(m_translator ? QLocale(lang).textDirection()
+                                                         : Qt::LeftToRight);
     if (m_translator)
         m_app->installTranslator(m_translator.get());
-    else
-        qCWarning(lcUi, "no translation for '%s'; showing English", qUtf8Printable(lang));
 }
 
 std::unique_ptr<QTranslator> UiLanguage::loadTranslator(const QString& lang)

@@ -275,6 +275,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 সেটিংসে অন্য একটি মডেল না বাছা পর্যন্ত শ্রুতিলিখন ব্যবহার করা যাবে না।</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">বন্ধ করুন</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">আবার ডাউনলোড করুন</translation>
     </message>
@@ -543,19 +547,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">উচ্চারিত বাক্যাংশ</translation>
+        <translation>উচ্চারিত বাক্যাংশ</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">আউটপুট</translation>
+        <translation>আউটপুট</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">যোগ করুন</translation>
+        <translation>যোগ করুন</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">সরান</translation>
+        <translation>সরান</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -592,6 +596,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Simulated keystrokes</source>
         <translation>অনুকরণ করা কীস্ট্রোক</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">ঠিক আছে</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">বাতিল</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

@@ -275,6 +275,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 لن يكون الإملاء متاحًا حتى تختار نموذجًا آخر من الإعدادات.</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">إغلاق</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">التنزيل مرة أخرى</translation>
     </message>
@@ -543,19 +547,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">العبارة المنطوقة</translation>
+        <translation>العبارة المنطوقة</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">الناتج</translation>
+        <translation>الناتج</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">إضافة</translation>
+        <translation>إضافة</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">إزالة</translation>
+        <translation>إزالة</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -592,6 +596,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Simulated keystrokes</source>
         <translation>ضغطات مفاتيح محاكاة</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">موافق</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">إلغاء</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

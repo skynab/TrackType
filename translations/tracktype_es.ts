@@ -263,6 +263,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 El dictado no estará disponible hasta que elijas otro en Configuración.</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">Cerrar</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">Descargar de nuevo</translation>
     </message>
@@ -429,7 +433,7 @@ El dictado no estará disponible hasta que elijas otro en Configuración.</trans
     </message>
     <message>
         <source>Start minimized to tray</source>
-        <translation>Iniciar minimizado</translation>
+        <translation type="unfinished">Iniciar minimizado en la bandeja</translation>
     </message>
     <message>
         <source>Top X minimizes app</source>
@@ -503,19 +507,19 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">Frase hablada</translation>
+        <translation>Frase hablada</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">Salida</translation>
+        <translation>Salida</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">Añadir</translation>
+        <translation>Añadir</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">Quitar</translation>
+        <translation>Quitar</translation>
     </message>
     <message>
         <source>Lock to screen edge:</source>
@@ -535,7 +539,7 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>Slide off screen when idle</source>
-        <translation>Ocultar fuera de la pantalla al inactivar</translation>
+        <translation type="unfinished">Ocultar fuera de la pantalla cuando esté inactivo</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -572,6 +576,14 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
     <message>
         <source>Simulated keystrokes</source>
         <translation>Pulsaciones simuladas</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">Aceptar</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancelar</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

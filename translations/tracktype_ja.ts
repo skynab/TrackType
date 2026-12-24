@@ -263,6 +263,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 設定で別のモデルを選択するまで、ディクテーションは利用できません。</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">閉じる</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">再ダウンロード</translation>
     </message>
@@ -503,19 +507,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">発話フレーズ</translation>
+        <translation>発話フレーズ</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">出力</translation>
+        <translation>出力</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">追加</translation>
+        <translation>追加</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Lock to screen edge:</source>
@@ -574,6 +578,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>擬似キー入力</translation>
     </message>
     <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">キャンセル</translation>
+    </message>
+    <message>
         <source>Also recognize commands within a sentence</source>
         <translation type="unfinished">文中のコマンドも認識する</translation>
     </message>
@@ -587,7 +599,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Names and terms:</source>
-        <translation type="unfinished">名前と用語:</translation>
+        <translation type="unfinished">名前と用語：</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

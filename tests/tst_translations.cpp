@@ -92,6 +92,9 @@ void TranslationsTest::initTestCase()
                         + QString::fromLocal8Bit(lupdate.readAll())));
     m_source = read(ts);
     QVERIFY(m_source.contains(QStringLiteral("SettingsDialog: Speech model:")));
+    // Translated through a function of its own, which hides a text from lupdate
+    // unless it is marked (commandseditor.cpp).
+    QVERIFY(m_source.contains(QStringLiteral("SettingsDialog: Spoken phrase")));
 }
 
 void TranslationsTest::everyTextIsTranslated_data()

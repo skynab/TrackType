@@ -36,13 +36,18 @@ void TranscriptPreview::showText(const QString& text, const QRect& anchorGlobal)
         return;
     }
     m_label->setText(text);
+    // The direction of what was said, not of the UI, or the full stop of an
+    // English sentence would show at its start in an Arabic UI.
+    m_label->setLayoutDirection(text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight);
     adjustSize();
 
-    // Place just below the toolbar, left-aligned with it, clamped to its width.
+    // Just below the toolbar, at least as wide, and lined up with the side the
+    // UI starts from: the left, or the right in a right-to-left UI.
     const int w = qMax(width(), anchorGlobal.width());
     setFixedWidth(qMin(w, maximumWidth()));
     adjustSize();
-    move(anchorGlobal.left(), anchorGlobal.bottom() + 4);
+    const int x = isRightToLeft() ? anchorGlobal.right() + 1 - width() : anchorGlobal.left();
+    move(x, anchorGlobal.bottom() + 4);
 
     if (!isVisible())
         show();

@@ -21,6 +21,10 @@ QT_END_NAMESPACE
 //
 //  Installing or removing a translator sends QEvent::LanguageChange to every
 //  widget; windows retranslate themselves in changeEvent().
+//
+//  The language also sets the direction the UI is laid out in: Arabic and Urdu
+//  mirror it.  Qt does that for layouts and standard widgets; what shows text
+//  of its own direction (the transcript, the command table) sets that itself.
 // ─────────────────────────────────────────────────────────────────────────────
 class UiLanguage
 {

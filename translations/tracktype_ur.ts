@@ -275,6 +275,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 ترتیبات میں کوئی دوسرا ماڈل منتخب کرنے تک املا دستیاب نہیں ہوگی۔</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">بند کریں</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">دوبارہ ڈاؤن لوڈ کریں</translation>
     </message>
@@ -361,7 +365,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Open Accessibility Settings…</source>
-        <translation>رسائی ترتیبات کھولیں…</translation>
+        <translation type="unfinished">رسائی کی ترتیبات کھولیں…</translation>
     </message>
     <message>
         <source>Visible Buttons</source>
@@ -445,7 +449,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Lock to screen edge:</source>
-        <translation>اسکرین کنارے سے لاک کریں:</translation>
+        <translation type="unfinished">اسکرین کے کنارے سے لاک کریں:</translation>
     </message>
     <message>
         <source>None</source>
@@ -473,7 +477,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Top X minimizes app</source>
-        <translation>اوپر X ایپ کو چھوٹا کرتا ہے</translation>
+        <translation type="unfinished">اوپر والا X ایپ کو چھوٹا کرتا ہے</translation>
     </message>
     <message>
         <source>Close application</source>
@@ -497,7 +501,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Opacity:</source>
-        <translation>شفافیت:</translation>
+        <translation type="unfinished">غیر شفافیت:</translation>
     </message>
     <message>
         <source>Button layout:</source>
@@ -543,19 +547,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">بولا گیا جملہ</translation>
+        <translation>بولا گیا جملہ</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">آؤٹ پٹ</translation>
+        <translation>آؤٹ پٹ</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">شامل کریں</translation>
+        <translation>شامل کریں</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">ہٹائیں</translation>
+        <translation>ہٹائیں</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -592,6 +596,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Simulated keystrokes</source>
         <translation>مصنوعی کی اسٹروکس</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">ٹھیک ہے</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">منسوخ کریں</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

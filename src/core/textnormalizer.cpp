@@ -7,7 +7,7 @@ namespace {
 bool endsSentence(const QString& s)
 {
     static const QString enders = QStringLiteral(".!?\u3002\uFF01\uFF1F\uFF0E");
-    for (int i = s.size() - 1; i >= 0; --i) {
+    for (qsizetype i = s.size() - 1; i >= 0; --i) {
         const QChar c = s.at(i);
         if (!c.isSpace())
             return enders.contains(c);

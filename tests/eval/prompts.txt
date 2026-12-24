@@ -1,0 +1,41 @@
+# What to record for the dictation eval: see README.md, and evalprompts.h for the
+# format.  Make a copy with your own names, terms and habits: the results only
+# mean something for speech like yours.  If you say something else than a line
+# says, correct the clip's .txt afterwards.
+
+# Email and chat
+01-email-short | Hi Sarah, thanks for the quick reply. Tuesday afternoon works well for me.
+02-email-long | I've attached the updated report. The second section still needs numbers from the finance team, so please don't send it to the customer until I've had a chance to check it again.
+03-chat | Running about ten minutes late, sorry. Go ahead and start without me.
+04-question | Could you check whether the build finished, and let me know if any of the tests failed?
+05-apology | Sorry for the confusion earlier. I was looking at last week's version, not the current one.
+
+# Notes and plans
+06-note | The meeting is moved to Thursday, because the room is being painted on Wednesday.
+07-todo | Order more cables, call the plumber, renew the parking permit, and book a table for six.
+08-idea | What if we let people try it for a month first, and only ask for payment once they have set everything up?
+
+# Numbers, dates and times
+09-numbers | We sold 340 units in March, which is 15 percent more than last year.
+10-date | The deadline is June 21, 2027 at 3 pm.
+11-measure | The camera should be mounted 2.5 meters above the floor.
+
+# Names and terms: replace with yours
+12-names | Please ask Priya and Miguel to review the draft before it goes to Dr. Nguyen.
+13-terms | TrackType runs Whisper locally, so nothing I dictate leaves my computer.
+14-technical | Merge the branch, rebuild the installer, and attach the log file to the ticket.
+15-product | OptiTrack cameras stream their data to Motive over Ethernet.
+
+# Hard cases
+16-short | Yes, please.
+17-quiet-start | So, I guess we could wait another week and see what happens.
+# (pause for two seconds at the comma)
+18-pause | I think the best option would be, to replace the whole thing.
+19-run-on | It started when I opened the settings and then the window went blank and I had to close it and open it again and after that everything was fine until this morning when it happened again.
+20-homophones | They're going to put their coats over there, and we'll meet you two at the theater too.
+
+# Without speech: any text here is made up
+21-typing | | type on your keyboard for about five seconds
+22-room | | stay quiet for about five seconds
+23-cough | | cough or clear your throat, then wait two seconds
+24-desk | | move things around on your desk for about five seconds

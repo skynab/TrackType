@@ -4,16 +4,37 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QPushButton>
+#include <QStyledItemDelegate>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
 namespace {
 // Translated in the "SettingsDialog" context, where these strings were before
 // the editor had its own class, so the existing translations still apply.
+// lupdate does not see through this function, so each text is marked for it
+// with QT_TRANSLATE_NOOP.
 QString trSettings(const char* text)
 {
     return QCoreApplication::translate("SettingsDialog", text);
 }
+
+// Shows each cell in the direction of its own text.  In a right-to-left UI an
+// output would otherwise read "n\" for "\n", and "(" for ")".
+class OwnDirectionDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        // Still lined up with the column's header, on the side the UI starts from.
+        option->displayAlignment =
+            QStyle::visualAlignment(option->direction, option->displayAlignment) | Qt::AlignAbsolute;
+        option->direction = option->text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;
+    }
+};
 } // namespace
 
 CommandsEditor::CommandsEditor(QWidget* parent) : QWidget(parent)
@@ -27,6 +48,7 @@ CommandsEditor::CommandsEditor(QWidget* parent) : QWidget(parent)
     m_table->verticalHeader()->setVisible(false);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setMaximumHeight(240);
+    m_table->setItemDelegate(new OwnDirectionDelegate(m_table));
     lay->addWidget(m_table);
 
     auto* buttons = new QHBoxLayout;
@@ -57,9 +79,10 @@ CommandsEditor::CommandsEditor(QWidget* parent) : QWidget(parent)
 
 void CommandsEditor::retranslateUi()
 {
-    m_table->setHorizontalHeaderLabels({trSettings("Spoken phrase"), trSettings("Output")});
-    m_add->setText(trSettings("Add"));
-    m_remove->setText(trSettings("Remove"));
+    m_table->setHorizontalHeaderLabels({trSettings(QT_TRANSLATE_NOOP("SettingsDialog", "Spoken phrase")),
+                                        trSettings(QT_TRANSLATE_NOOP("SettingsDialog", "Output"))});
+    m_add->setText(trSettings(QT_TRANSLATE_NOOP("SettingsDialog", "Add")));
+    m_remove->setText(trSettings(QT_TRANSLATE_NOOP("SettingsDialog", "Remove")));
 }
 
 void CommandsEditor::setCommands(const QMap<QString, QString>& commands)

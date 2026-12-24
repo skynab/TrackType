@@ -263,6 +263,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 La dictée sera indisponible tant que vous n&apos;en aurez pas choisi un autre dans les Paramètres.</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation type="unfinished">Fermer</translation>
+    </message>
+    <message>
         <source>Download Again</source>
         <translation type="unfinished">Télécharger à nouveau</translation>
     </message>
@@ -429,7 +433,7 @@ La dictée sera indisponible tant que vous n&apos;en aurez pas choisi un autre d
     </message>
     <message>
         <source>Start minimized to tray</source>
-        <translation>Démarrer minimisé</translation>
+        <translation type="unfinished">Démarrer réduit dans la zone de notification</translation>
     </message>
     <message>
         <source>Top X minimizes app</source>
@@ -503,19 +507,19 @@ Veuillez installer &apos;onboard&apos; ou &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">Phrase prononcée</translation>
+        <translation>Phrase prononcée</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">Sortie</translation>
+        <translation>Sortie</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">Ajouter</translation>
+        <translation>Ajouter</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">Supprimer</translation>
+        <translation>Supprimer</translation>
     </message>
     <message>
         <source>Lock to screen edge:</source>
@@ -535,7 +539,7 @@ Veuillez installer &apos;onboard&apos; ou &apos;florence&apos;.</translation>
     </message>
     <message>
         <source>Slide off screen when idle</source>
-        <translation>Glisser hors écran en veille</translation>
+        <translation type="unfinished">Glisser hors de l&apos;écran en cas d&apos;inactivité</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -572,6 +576,14 @@ Veuillez installer &apos;onboard&apos; ou &apos;florence&apos;.</translation>
     <message>
         <source>Simulated keystrokes</source>
         <translation>Frappes simulées</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Annuler</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>

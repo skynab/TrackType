@@ -206,7 +206,7 @@
     </message>
     <message>
         <source>Close application</source>
-        <translation>एप्लिकेशन बंद करें</translation>
+        <translation type="unfinished">ऐप्लिकेशन बंद करें</translation>
     </message>
     <message>
         <source>Start dictation</source>
@@ -273,6 +273,10 @@ Dictation will be unavailable until you choose another one in Settings.</source>
 %1
 
 सेटिंग्स में कोई दूसरा मॉडल चुनने तक श्रुतलेखन उपलब्ध नहीं होगा।</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">बंद करें</translation>
     </message>
     <message>
         <source>Download Again</source>
@@ -445,7 +449,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Lock to screen edge:</source>
-        <translation>स्क्रीन किनारे से लॉक:</translation>
+        <translation type="unfinished">स्क्रीन के किनारे पर लॉक करें:</translation>
     </message>
     <message>
         <source>None</source>
@@ -453,11 +457,11 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Left edge</source>
-        <translation>बाएं किनारे</translation>
+        <translation type="unfinished">बायां किनारा</translation>
     </message>
     <message>
         <source>Right edge</source>
-        <translation>दाएं किनारे</translation>
+        <translation type="unfinished">दायां किनारा</translation>
     </message>
     <message>
         <source>Slide off screen when idle</source>
@@ -473,7 +477,7 @@ Dictation will be unavailable until you choose another one in Settings.</source>
     </message>
     <message>
         <source>Top X minimizes app</source>
-        <translation>ऊपरी X एप्प को छोटा करता है</translation>
+        <translation type="unfinished">ऊपरी X ऐप को छोटा करता है</translation>
     </message>
     <message>
         <source>Close application</source>
@@ -543,19 +547,19 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Spoken phrase</source>
-        <translation type="vanished">बोला गया वाक्यांश</translation>
+        <translation>बोला गया वाक्यांश</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="vanished">आउटपुट</translation>
+        <translation>आउटपुट</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="vanished">जोड़ें</translation>
+        <translation>जोड़ें</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="vanished">हटाएं</translation>
+        <translation>हटाएं</translation>
     </message>
     <message>
         <source>Audio feedback</source>
@@ -592,6 +596,14 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     <message>
         <source>Simulated keystrokes</source>
         <translation>अनुकरणित कीस्ट्रोक</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">ठीक है</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">रद्द करें</translation>
     </message>
     <message>
         <source>Also recognize commands within a sentence</source>
@@ -670,7 +682,7 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
     </message>
     <message>
         <source>Transcribing…</source>
-        <translation>लिप्यंतरण हो रहा है…</translation>
+        <translation type="unfinished">प्रतिलेखन हो रहा है…</translation>
     </message>
     <message>
         <source>Injecting…</source>

@@ -26,6 +26,7 @@
 #include "settingsdialog.h"
 #include "statusdisplay.h"
 #include "testmodel.h"
+#include "transcriptpreview.h"
 #include "traymenu.h"
 #include "uilanguage.h"
 
@@ -58,6 +59,7 @@ private slots:
     void trayQuitsWhateverClosingDoes();
     void onlyOneSettingsDialog();
     void unpluggedMicrophoneShows();
+    void previewFollowsTheDirection();
 
 private:
     // The controller over the fakes, with `settings` saved, and the window.
@@ -471,6 +473,28 @@ void MainWindowTest::unpluggedMicrophoneShows()
     QVERIFY(!button("dictateButton")->isChecked());
     QCOMPARE(statusText(), QStringLiteral("The microphone was disconnected."));
     QTRY_COMPARE(meter->value(), 0);
+}
+
+// The preview lines up with the side of the toolbar the UI starts from, and
+// shows a text in the direction of that text.
+void MainWindowTest::previewFollowsTheDirection()
+{
+    const QRect toolbar(300, 50, 500, 30);   // wider than the preview gets
+    const auto restore = qScopeGuard([]{ QGuiApplication::setLayoutDirection(Qt::LeftToRight); });
+    for (const Qt::LayoutDirection ui : {Qt::LeftToRight, Qt::RightToLeft}) {
+        QGuiApplication::setLayoutDirection(ui);
+        TranscriptPreview preview;
+        preview.showText(QStringLiteral("Hello there."), toolbar);
+        QVERIFY(preview.width() < toolbar.width());
+        if (ui == Qt::LeftToRight)
+            QCOMPARE(preview.geometry().left(), toolbar.left());
+        else
+            QCOMPARE(preview.geometry().right(), toolbar.right());
+        const auto* label = preview.findChild<QLabel*>();
+        QCOMPARE(label->layoutDirection(), Qt::LeftToRight);
+        preview.showText(QStringLiteral("\u0645\u0631\u062D\u0628\u0627."), toolbar);
+        QCOMPARE(label->layoutDirection(), Qt::RightToLeft);
+    }
 }
 
 QTEST_MAIN(MainWindowTest)

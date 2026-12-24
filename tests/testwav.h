@@ -39,6 +39,34 @@ struct TestWav
     // Duration of `pcm`, assuming the STT format.
     int durationMs() const { return int(PcmFormat::msForBytes(pcm.size())); }
 
+    // Write `pcm`, in the STT capture format, as a WAV file.  False if the file
+    // could not be written in full, or is there already.
+    static bool write(const QString& path, const QByteArray& pcm)
+    {
+        QByteArray head;
+        auto put = [&head](quint32 value, int bytes) {
+            for (int i = 0; i < bytes; ++i)
+                head += char(quint8(value >> (8 * i)));
+        };
+        const quint32 frame = PcmFormat::kChannelCount * PcmFormat::kBytesPerSample;
+        head += "RIFF";
+        put(quint32(36 + pcm.size()), 4);
+        head += "WAVEfmt ";
+        put(16, 4);
+        put(1, 2);   // integer PCM
+        put(PcmFormat::kChannelCount, 2);
+        put(PcmFormat::kSampleRate, 4);
+        put(PcmFormat::kSampleRate * frame, 4);
+        put(frame, 2);
+        put(8 * PcmFormat::kBytesPerSample, 2);
+        head += "data";
+        put(quint32(pcm.size()), 4);
+
+        QFile f(path);
+        return f.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+            && f.write(head) == head.size() && f.write(pcm) == pcm.size() && f.flush();
+    }
+
     static TestWav read(const QString& path)
     {
         TestWav w;

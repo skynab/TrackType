@@ -46,7 +46,7 @@ KeyboardOutput::Result WinKeyboard::check()
 
 KeyboardOutput::Result WinKeyboard::typeUnicode(const QString& text)
 {
-    const int n = text.size();
+    const int n = int(text.size());
     if (n <= 0)
         return Result::Ok;
 

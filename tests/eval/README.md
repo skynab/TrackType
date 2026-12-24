@@ -30,6 +30,27 @@ on the microphone and in the room you dictate in.
 - **Leave out voice commands** ("new line", "period"). The eval scores the
   recognizer's text before command handling.
 
+### With the recorder
+
+`tracktype_record_clips` shows a prompt at a time, records it from the default
+microphone just as the app would hear it, and writes the clip and its reference
+text. [prompts.txt](prompts.txt) has 24 prompts that follow the list above. Copy
+it and put in your own names, terms and kind of sentences first.
+
+```sh
+cmake -B build-eval -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-eval --config Release --target tracktype_record_clips
+./build-eval/tests/tracktype_record_clips tests/eval/prompts.txt tests/eval/clips
+```
+
+On Windows it is `build-eval\tests\Release\tracktype_record_clips.exe`. On macOS
+your terminal needs permission to use the microphone, and asks for it the first
+time. Clips already in the folder are left alone, so you can stop and go on later;
+to record one again, delete its `.wav` and `.txt`. If you said something else than
+the prompt, correct the `.txt`.
+
+You can also record with any other app, as described below.
+
 ### Reference text
 
 Next to each `name.wav`, put a `name.txt` (UTF-8) with exactly what you said,

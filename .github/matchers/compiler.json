@@ -1,0 +1,31 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "tracktype-gcc",
+      "pattern": [
+        {
+          "regexp": "^(?:.*[\\\\/]TrackType[\\\\/]TrackType[\\\\/])((?:src|tests)[\\\\/][^:(]+):(\\d+):(\\d+):\\s+(warning|(?:fatal )?error):\\s+(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      ]
+    },
+    {
+      "owner": "tracktype-msvc",
+      "pattern": [
+        {
+          "regexp": "^(?:.*[\\\\/]TrackType[\\\\/]TrackType[\\\\/])((?:src|tests)[\\\\/][^:(]+)\\((\\d+)(?:,(\\d+))?\\):\\s+(warning|(?:fatal )?error)\\s+(C\\d+):\\s+(.*?)(?:\\s+\\[.*\\])?$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "code": 5,
+          "message": 6
+        }
+      ]
+    }
+  ]
+}

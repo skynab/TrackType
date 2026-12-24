@@ -43,12 +43,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       # Warnings fail the build where the code is known to have none.  Linux and
-      # Windows only show them: once a run there has none, add them here.
+      # Windows only show them, on the run's page: once a run there has none, add
+      # them here.
       WERROR: ${{ matrix.name == 'macOS' && 'ON' || 'OFF' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
 
       - uses: ./.github/actions/install-qt
+
+      # Compiler warnings and errors in TrackType's own code (not whisper.cpp's)
+      # show on the run's page and in pull requests, next to the line.
+      - name: Annotate compiler warnings
+        run: echo "::add-matcher::.github/matchers/compiler.json"
 
       - name: Configure
         run: cmake -B build-tests -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug "-DTRACKTYPE_WERROR=${{ env.WERROR }}" "-DTRACKTYPE_SANITIZE=${{ matrix.sanitize }}"
@@ -98,6 +104,11 @@ jobs:
           wix extension add --global "WixToolset.Bal.wixext/$env:WIX_EXT_VERSION"
 
       # ── Build ─────────────────────────────────────────────────────────────────
+      # Compiler warnings and errors in TrackType's own code (not whisper.cpp's)
+      # show on the run's page and in pull requests, next to the line.
+      - name: Annotate compiler warnings
+        run: echo "::add-matcher::.github/matchers/compiler.json"
+
       # BUILD_TESTS: the whisper integration test below builds on this Release
       # build, so whisper.cpp is compiled once per run, not again for the test.
       - name: Configure

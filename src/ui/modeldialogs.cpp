@@ -80,7 +80,7 @@ void ModelDialogs::showFailure(const QString& error)
     m_failure = new QMessageBox(QMessageBox::Warning, tr("TrackType"), text.arg(error),
         QMessageBox::NoButton, m_window->isVisible() ? m_window : nullptr);
     m_failure->setAttribute(Qt::WA_DeleteOnClose);
-    m_failure->addButton(QMessageBox::Close);
+    m_failure->addButton(QMessageBox::Close)->setText(tr("Close"));
     if (canDownload) {
         QPushButton* again = m_failure->addButton(tr("Download Again"),
                                                   QMessageBox::AcceptRole);

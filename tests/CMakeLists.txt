@@ -72,6 +72,17 @@ tracktype_test(AppSettings tst_appsettings.cpp tracktype_settings)
 tracktype_test(Wer tst_wer.cpp)
 target_sources(tst_wer PRIVATE wer.cpp)
 
+# The eval's clips: the prompts to record, and the WAV files written.
+tracktype_test(EvalClips tst_evalclips.cpp tracktype_core)
+target_compile_definitions(tst_evalclips PRIVATE
+    TT_EVAL_PROMPTS="${CMAKE_CURRENT_SOURCE_DIR}/eval/prompts.txt")
+
+# Records them: a tool to run by hand, built with the fast tests so that it
+# keeps building.  See tests/eval/README.md.
+add_executable(tracktype_record_clips recordclips.cpp)
+target_link_libraries(tracktype_record_clips PRIVATE tracktype_audio)
+add_dependencies(tracktype_fast_tests tracktype_record_clips)
+
 # The models offered: the catalog's and the whisper models the user added to
 # the models folder, told from other files by their header.
 tracktype_test(ModelCatalog tst_modelcatalog.cpp tracktype_models)
