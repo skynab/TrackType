@@ -165,3 +165,22 @@ system: Console.app on macOS, a debugger or DebugView on Windows, the journal
 CI (`.github/workflows/build.yml`) produces per-platform artifacts:
 `TrackType-Windows-Setup.exe` (WiX bundle), `TrackType-macOS.dmg` (macdeployqt),
 `TrackType-Linux.AppImage` and a `tracktype` `.deb`.
+
+### Releasing
+
+1. Set the new version in `project(TrackType VERSION …)` in `CMakeLists.txt`, and
+   commit and push it.
+2. Tag that commit with `v` and the version, and push the tag:
+
+   ```sh
+   git tag v0.9.0
+   git push origin v0.9.0
+   ```
+
+3. CI builds and tests it, and puts the packages and their checksums in a draft
+   release on GitHub. It stops at once if the tag and the version differ.
+4. Go through [tests/MANUAL.md](tests/MANUAL.md) with those packages, edit the notes,
+   and publish the draft. From then on, TrackType tells its users of the new version.
+
+The packages are not signed: Windows and macOS warn about them when they are first
+opened.
