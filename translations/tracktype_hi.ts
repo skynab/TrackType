@@ -235,6 +235,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">बेस — बहुभाषी</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">छोटा — बहुभाषी (अधिक सटीक, धीमा)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">बड़ा — बहुभाषी (सबसे सटीक, सबसे धीमा)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -586,8 +594,20 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>अनुकरणित कीस्ट्रोक</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">वाक्य के भीतर भी कमांड पहचानें</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (नहीं मिला)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">कॉमा से अलग करें</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">नाम और शब्द:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

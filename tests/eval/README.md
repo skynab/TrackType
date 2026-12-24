@@ -100,6 +100,7 @@ TRACKTYPE_EVAL_REPORT=eval-base.en.tsv \
 | `TRACKTYPE_TEST_MODEL` | ggml model file to evaluate | required |
 | `TRACKTYPE_EVAL_DIR` | folder of `name.wav` + `name.txt` pairs | required |
 | `TRACKTYPE_EVAL_LANG` | whisper language code (`en`, `fr`, `auto`, …) | `en` |
+| `TRACKTYPE_EVAL_VOCABULARY` | names and terms to expect, with commas between them, as in Settings | none |
 | `TRACKTYPE_EVAL_CHUNK_MS` | size of each buffer fed to the engine | `20` |
 | `TRACKTYPE_EVAL_TAIL_MS` | silence after each clip, i.e. how long you wait before stopping dictation | `500` |
 | `TRACKTYPE_EVAL_REALTIME` | `1` feeds audio at wall-clock speed (see below) | `0` |

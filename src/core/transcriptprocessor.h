@@ -13,6 +13,11 @@
 // phrase → output text) is checked first; anything that isn't a command is
 // treated as dictation (spacing/capitalization normalized).
 //
+// A command is an utterance of its own ("new line", with a pause around it).
+// With setInlineCommands() it may also stand inside one ("hello comma world"),
+// where the phrase can then no longer be dictated as words.  Inline phrases are
+// found word by word, so not in languages written without spaces.
+//
 // The command map is a plain QMap so it is trivial to extend (and is made
 // user-editable via the settings "Voice commands" table).  A command's output
 // may contain the cursor marker "{|}" to position the caret after injection
@@ -28,9 +33,12 @@ public:
     TranscriptProcessor();
 
     void setAutoFormat(bool enabled) { m_normalizer.setEnabled(enabled); }
-    void reset() { m_normalizer.reset(); }
+    // Commands inside an utterance too.  Only with auto-format, which fits
+    // them into the sentence.
+    void setInlineCommands(bool enabled) { m_inlineCommands = enabled; }
+    void reset();
 
-    // Built-in proof-of-concept commands (spoken phrase → output).
+    // The built-in commands (spoken phrase → output).
     static QMap<QString, QString> defaultCommands();
 
     void setCommands(const QMap<QString, QString>& commands) { m_commands = commands; }
@@ -46,10 +54,19 @@ public:
     QString previewPartial(const QString& rawTranscript) const;
 
 private:
+    // The text to inject, on either side of where the caret ends up.
+    struct Output { QString before, after; };
+
     // Normalize a transcript to a command-lookup key (trim, lowercase, drop
     // trailing punctuation the recognizer may append).
     static QString commandKey(const QString& raw);
 
-    TextNormalizer        m_normalizer;
+    void addDictation(const QString& text, Output& out);
+    void addCommand(const QString& command, Output& out);
+    void addMixed(const QString& raw, Output& out);   // dictation with commands in it
+
+    TextNormalizer         m_normalizer;
     QMap<QString, QString> m_commands;
+    bool                   m_inlineCommands = false;
+    QChar                  m_dictatedEnd;   // last character, if it was dictated
 };

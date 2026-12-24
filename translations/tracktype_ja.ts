@@ -223,6 +223,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">ベース — 多言語</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">小 — 多言語（高精度、低速）</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">大 — 多言語（最高精度、最も低速）</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -566,8 +574,20 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>擬似キー入力</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">文中のコマンドも認識する</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1（見つかりません）</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">カンマで区切る</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">名前と用語:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

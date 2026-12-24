@@ -235,6 +235,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">بنیادی — کثیر لسانی</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">چھوٹا — کثیر لسانی (زیادہ درست، سست)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">بڑا — کثیر لسانی (سب سے درست، سب سے سست)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -586,8 +594,20 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>مصنوعی کی اسٹروکس</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">جملے کے اندر بھی کمانڈز پہچانیں</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (نہیں ملا)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">کوما سے الگ کریں</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">نام اور اصطلاحات:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

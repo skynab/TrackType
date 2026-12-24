@@ -68,6 +68,7 @@ public slots:
     }
 
     void setLanguage(const QString& lang)                   { m_session.setLanguage(lang); }
+    void setVocabulary(const QStringList& terms)            { m_session.setVocabulary(terms); }
     void setDecodeOptions(const DecodeOptions& options)     { m_session.setOptions(options); }
 
     // A buffer of contiguous pipeline-format PCM.
@@ -193,6 +194,11 @@ void ThreadedSttEngine::loadModel(const QString& modelPath)
 void ThreadedSttEngine::setLanguage(const QString& lang)
 {
     onWorker(m_worker, [w = m_worker, lang] { w->setLanguage(lang); });
+}
+
+void ThreadedSttEngine::setVocabulary(const QStringList& terms)
+{
+    onWorker(m_worker, [w = m_worker, terms] { w->setVocabulary(terms); });
 }
 
 void ThreadedSttEngine::setDecodeOptions(const DecodeOptions& options)

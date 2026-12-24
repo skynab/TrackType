@@ -223,6 +223,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">基础 — 多语言</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">小型 — 多语言（更准确，较慢）</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">大型 — 多语言（最准确，最慢）</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -566,8 +574,20 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>模拟按键</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">也识别句子中的命令</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1（未找到）</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">用逗号分隔</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">名称和术语：</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

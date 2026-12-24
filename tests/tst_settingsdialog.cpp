@@ -53,6 +53,7 @@ AppSettings everythingChanged()
     s.inputDevice      = QStringLiteral("usb");
     s.sttModel         = QStringLiteral("ggml-base.bin");   // multilingual
     s.sttLanguage      = QStringLiteral("fr");
+    s.vocabulary       = QStringList{QStringLiteral("OptiTrack"), QStringLiteral("São Paulo")};
     s.injectionMode    = InjectionMode::Type;
     s.injectPartials   = true;
     s.autoFormat       = false;
@@ -74,6 +75,8 @@ AppSettings otherChoices()
     s.injectionMode  = InjectionMode::ClipboardPaste;
     s.injectPartials = false;
     s.edgeLock       = EdgeLock::Left;
+    s.autoFormat     = true;
+    s.inlineCommands = true;
     s.edgeHide       = false;
     s.windowOpacity  = AppSettings::kMinOpacity;
     return s;
@@ -247,6 +250,16 @@ void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
     selectData(mode, int(InjectionMode::ClipboardPaste));
     QVERIFY(!partials->isEnabled());
 
+    auto* format = dlg.findChild<QCheckBox*>("autoFormat");
+    auto* within = dlg.findChild<QCheckBox*>("inlineCommands");
+    QVERIFY(format && within);
+    QVERIFY(!within->isEnabled());   // auto-format is off here
+    format->setChecked(true);
+    QVERIFY(within->isEnabled());
+    within->setChecked(true);
+    format->setChecked(false);
+    QVERIFY(!within->isEnabled());
+
     QVERIFY(hide->isEnabled());
     selectData(lock, int(EdgeLock::None));
     QVERIFY(!hide->isEnabled());
@@ -255,6 +268,7 @@ void SettingsDialogTest::rulesDisableWhatTheyWouldUndo()
     button(dlg, QDialogButtonBox::AcceptRole)->click();
     QCOMPARE(dlg.settings().injectPartials, false);
     QCOMPARE(dlg.settings().edgeHide, false);
+    QCOMPARE(dlg.settings().inlineCommands, false);
 }
 
 void SettingsDialogTest::startMinimizedIsShown()

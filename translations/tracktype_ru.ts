@@ -235,6 +235,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">Базовая — многоязычная</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">Малая — многоязычная (точнее, медленнее)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">Большая — многоязычная (самая точная, самая медленная)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -586,8 +594,20 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>Имитация нажатий клавиш</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">Распознавать команды и внутри предложения</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (не найдена)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">Разделяйте запятыми</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">Имена и термины:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

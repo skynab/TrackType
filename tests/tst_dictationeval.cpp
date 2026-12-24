@@ -206,6 +206,8 @@ void DictationEval::evaluateClips()
             [&](const QString& m){ errors << m; });
 
     engine.setLanguage(lang);
+    engine.setVocabulary(qEnvironmentVariable("TRACKTYPE_EVAL_VOCABULARY")
+                             .split(QLatin1Char(','), Qt::SkipEmptyParts));
     DecodeOptions decode = engine.decodeOptions();
     decode.beamSize   = qBound(1, envInt("TRACKTYPE_EVAL_BEAM", decode.beamSize), 8);
     decode.useContext = envInt("TRACKTYPE_EVAL_CONTEXT", decode.useContext ? 1 : 0) != 0;

@@ -227,6 +227,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">Základní — vícejazyčný</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">Malý — vícejazyčný (přesnější, pomalejší)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">Velký — vícejazyčný (nejpřesnější, nejpomalejší)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -570,8 +578,20 @@ Nainstalujte prosím &apos;onboard&apos; nebo &apos;florence&apos;.</translation
         <translation>Simulované stisky kláves</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">Rozpoznávat příkazy i uvnitř věty</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (nenalezeno)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">Oddělte čárkami</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">Jména a pojmy:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

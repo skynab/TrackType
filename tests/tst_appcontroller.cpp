@@ -182,14 +182,17 @@ void AppControllerTest::applyHandsOnOnlyWhatChanged()
     m_app->applySettings(s);   // nothing changed
     QCOMPARE(m_source->device, QStringLiteral("untouched"));
     QCOMPARE(m_engine->languages.size(), 1);
+    QCOMPARE(m_engine->vocabularies.size(), 1);
     QCOMPARE(m_engine->loads, loads);
     QVERIFY(m_app->isReady());
 
     s.sttLanguage = "de";
+    s.vocabulary = QStringList{"Motive"};
     s.inputDevice = "usb-mic";
     s.injectionMode = InjectionMode::ClipboardPaste;
     m_app->applySettings(s);
     QCOMPARE(m_engine->languages.last(), QStringLiteral("de"));
+    QCOMPARE(m_engine->vocabularies.last(), QStringList{"Motive"});
     QCOMPARE(m_source->device, QStringLiteral("usb-mic"));
     QCOMPARE(int(m_sink->mode), int(InjectionMode::ClipboardPaste));
     QCOMPARE(m_engine->loads, loads);   // same model: not reloaded

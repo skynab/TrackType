@@ -19,6 +19,9 @@ private slots:
     void saveThenLoadRoundTrips();
     void unversionedEmptyCommandMapLoadsBuiltInCommands();
     void emptiedCommandListStaysEmpty();
+    void untouchedOldCommandsGetTheNewOnes();
+    void normalizedTidiesTheVocabulary();
+    void normalizedInlineCommandsOnlyWithAutoFormat();
     void saveWritesTheStoreVersion();
     void outOfRangeEnumsFallBackToDefaults();
     void windowPositionReadsTheExistingKey();
@@ -67,6 +70,8 @@ void AppSettingsTest::compareAll(const AppSettings& got, const AppSettings& want
     QCOMPARE(got.sttLanguage,      want.sttLanguage);
     QCOMPARE(int(got.injectionMode), int(want.injectionMode));
     QCOMPARE(got.injectPartials,   want.injectPartials);
+    QCOMPARE(got.vocabulary,       want.vocabulary);
+    QCOMPARE(got.inlineCommands,   want.inlineCommands);
     QCOMPARE(got.autoFormat,       want.autoFormat);
     QCOMPARE(got.hotkey,           want.hotkey);
     QCOMPARE(got.hotkeyPushToTalk, want.hotkeyPushToTalk);
@@ -148,6 +153,8 @@ void AppSettingsTest::saveThenLoadRoundTrips()
     want.sttLanguage      = "de";
     want.injectionMode    = InjectionMode::ClipboardPaste;
     want.injectPartials   = true;
+    want.vocabulary       = QStringList{"OptiTrack", "São Paulo"};
+    want.inlineCommands   = true;
     want.autoFormat       = false;
     want.hotkey           = "Ctrl+Shift+Space";
     want.hotkeyPushToTalk = true;
@@ -196,6 +203,43 @@ void AppSettingsTest::emptiedCommandListStaysEmpty()
     }
     const QSettings store(storePath(), QSettings::IniFormat);
     QVERIFY(AppSettings::load(store).commands.isEmpty());
+}
+
+// A list saved before version 2 with just the built-in commands of then gets
+// the ones added since; one the user changed is left alone, and so is one saved
+// from version 2 on, where taking the others out was the user's doing.
+void AppSettingsTest::untouchedOldCommandsGetTheNewOnes()
+{
+    const QVariantMap old{{"new line", "\n"}, {"period", "."}, {"brackets", "[{|}]"}};
+    QSettings store(storePath(), QSettings::IniFormat);
+    store.setValue("settings/version", 1);
+    store.setValue("commands", old);
+    QVERIFY(AppSettings::load(store).commands == TranscriptProcessor::defaultCommands());
+
+    QVariantMap changed = old;
+    changed.remove("period");
+    store.setValue("commands", changed);
+    QCOMPARE(AppSettings::load(store).commands.size(), 2);
+
+    store.setValue("settings/version", 2);
+    store.setValue("commands", old);
+    QCOMPARE(AppSettings::load(store).commands.size(), 3);
+}
+
+void AppSettingsTest::normalizedTidiesTheVocabulary()
+{
+    AppSettings s;
+    s.vocabulary = QStringList{" Motive ", "", "São  Paulo", "Motive", "  "};
+    QCOMPARE(s.normalized(m_models).vocabulary, (QStringList{"Motive", "São Paulo"}));
+}
+
+void AppSettingsTest::normalizedInlineCommandsOnlyWithAutoFormat()
+{
+    AppSettings s;
+    s.inlineCommands = true;
+    QCOMPARE(s.normalized(m_models).inlineCommands, true);
+    s.autoFormat = false;
+    QCOMPARE(s.normalized(m_models).inlineCommands, false);
 }
 
 void AppSettingsTest::saveWritesTheStoreVersion()

@@ -384,6 +384,7 @@ void ThreadedSttEngineTest::languageAndOptionsReachTheDecoder()
     options.beamSize = 3;
     r.engine->setDecodeOptions(options);
     r.engine->setLanguage(QStringLiteral("fr"));
+    r.engine->setVocabulary({QStringLiteral("Motive")});
     QCOMPARE(r.engine->decodeOptions().beamSize, 3);
     QVERIFY(load(*r.engine, QStringLiteral("multi.bin")));
 
@@ -401,6 +402,7 @@ void ThreadedSttEngineTest::languageAndOptionsReachTheDecoder()
     QCOMPARE(finals.size(), 2);
     QCOMPARE(finals[0].language, QStringLiteral("fr"));
     QCOMPARE(finals[0].beamSize, 3);
+    QCOMPARE(finals[0].prompt, QStringLiteral("Motive."));
     QCOMPARE(finals[1].language, QStringLiteral("es"));
 }
 

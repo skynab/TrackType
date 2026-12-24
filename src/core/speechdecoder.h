@@ -37,7 +37,7 @@ public:
     struct Request
     {
         QString language = QStringLiteral("auto");   // a code, or "auto": detect
-        QString prompt;          // earlier text to continue from; empty: none
+        QString prompt;          // text to go by: terms, earlier text; empty: none
         int     beamSize = 1;    // 1: greedy (fast); more: beam search
         bool    preview  = false;   // a quick, single-segment partial
     };

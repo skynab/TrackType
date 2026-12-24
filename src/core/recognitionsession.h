@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 #include <functional>
 #include <optional>
 #include <vector>
@@ -36,8 +37,9 @@ struct DecodeOptions
 //
 //   * Language: LanguagePolicy picks it (fixed, or detected and locked per
 //     session); an English-only model always decodes English.
-//   * Prompt: with DecodeOptions::useContext, the session's recent final text,
-//     cut at a word boundary, so the decoder continues the same sentence.
+//   * Prompt: the user's vocabulary, so names are spelled as listed.  With
+//     DecodeOptions::useContext, then the session's recent final text, cut at a
+//     word boundary, so the decoder continues the same sentence.
 //   * Keeping up: a partial is skipped while the caller is behind by more than
 //     kMaxPartialLagMs or ending the session (lagMs()), since only the final
 //     text matters then.
@@ -79,6 +81,10 @@ public:
     // "auto" or a whisper language code (LanguagePolicy).
     void setLanguage(const QString& setting);
 
+    // Names and terms to expect (SttEngine::setVocabulary): as many as fit in
+    // kMaxVocabularyChars, from the first.
+    void setVocabulary(const QStringList& terms);
+
     // The beam size is kept within [1, kMaxBeamSize].
     void setOptions(const DecodeOptions& options);
     DecodeOptions options() const { return m_options; }
@@ -92,6 +98,9 @@ public:
 
     static constexpr int kMaxPartialLagMs = 300;   // skip partials when further behind
     static constexpr int kMaxContextChars = 300;   // ≈ 70 tokens of earlier text as prompt
+    // With the context, within the ~220 tokens whisper takes; names cost more
+    // tokens than plain words.
+    static constexpr int kMaxVocabularyChars = 400;
     static constexpr int kMaxBeamSize     = 8;
 
 private:
@@ -107,6 +116,7 @@ private:
     SpeechDecoder* m_decoder = nullptr;
     LanguagePolicy m_language;        // fixed setting, or per-session detection
     DecodeOptions  m_options;
+    QString        m_vocabulary;      // the user's terms, as a prompt
     QString        m_context;         // this session's recent final text
     bool           m_failureReported = false;
     UtteranceSegmenter m_segmenter;   // last: its handlers use the members above

@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  SttEngine — the recognizer as DictationController drives it: a model to
@@ -50,6 +51,10 @@ public:
     // Set the recognition language (a whisper language code such as "en"/"fr", or
     // "auto" to detect).  An English-only model decodes English whatever this says.
     virtual void setLanguage(const QString& lang) = 0;
+
+    // Names and terms to expect, so that they are spelled this way (most
+    // important first: there is room for a few dozen).
+    virtual void setVocabulary(const QStringList& terms) = 0;
 
 public slots:
     // Begin a recognition session.  Requires a loaded model: before one is

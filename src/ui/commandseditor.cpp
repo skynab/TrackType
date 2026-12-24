@@ -23,9 +23,10 @@ CommandsEditor::CommandsEditor(QWidget* parent) : QWidget(parent)
 
     m_table = new QTableWidget(0, 2);
     m_table->horizontalHeader()->setStretchLastSection(true);
+    m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_table->verticalHeader()->setVisible(false);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_table->setMaximumHeight(140);
+    m_table->setMaximumHeight(240);
     lay->addWidget(m_table);
 
     auto* buttons = new QHBoxLayout;

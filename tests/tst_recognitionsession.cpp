@@ -106,6 +106,8 @@ private slots:
     void autoDetectsOnceThenLocksForTheSession();
     void contextPromptsTheNextDecode();
     void contextIsCutAtAWordBoundary();
+    void vocabularyPromptsEveryDecode();
+    void vocabularyKeepsWholeTermsWithinTheLimit();
     void partialsSkippedWhileBehindOrEnding();
     void utteranceWithoutTextStillEnds();
     void failureReportedOncePerSession();
@@ -193,6 +195,46 @@ void RecognitionSessionTest::contextPromptsTheNextDecode()
     c.session.endSession();   // the next session may be in another document
     c.say();
     QVERIFY(c.decoder.finals().last().prompt.isEmpty());
+}
+
+void RecognitionSessionTest::vocabularyPromptsEveryDecode()
+{
+    Harness h;
+    h.session.setVocabulary({"OptiTrack", "Motive"});
+    h.say();
+    h.session.endSession();   // it is the user's, not the session's
+    h.say();
+    QVERIFY(!h.decoder.previews().isEmpty());
+    for (const SpeechDecoder::Request& r : h.decoder.requests)
+        QCOMPARE(r.prompt, QStringLiteral("OptiTrack, Motive."));
+
+    DecodeOptions o;
+    o.useContext = true;
+    h.session.setOptions(o);
+    h.say();
+    h.say();
+    QCOMPARE(h.decoder.finals().last().prompt, QStringLiteral("OptiTrack, Motive. final 3"));
+
+    h.session.setVocabulary({});
+    h.session.endSession();
+    h.say();
+    QVERIFY(h.decoder.finals().last().prompt.isEmpty());
+}
+
+void RecognitionSessionTest::vocabularyKeepsWholeTermsWithinTheLimit()
+{
+    QStringList terms;
+    for (int i = 100; i < 300; ++i)
+        terms << QStringLiteral("term%1").arg(i);
+    Harness h;
+    h.session.setVocabulary(terms);
+    h.say();
+    const QString prompt = h.decoder.finals().last().prompt;
+    QVERIFY(prompt.size() <= RecognitionSession::kMaxVocabularyChars);
+    QVERIFY(prompt.size() > RecognitionSession::kMaxVocabularyChars - 10);
+    QVERIFY(prompt.startsWith(QLatin1String("term100, term101, ")));
+    const QStringList kept = prompt.chopped(1).split(QStringLiteral(", "));
+    QCOMPARE(kept, terms.mid(0, kept.size()));
 }
 
 void RecognitionSessionTest::contextIsCutAtAWordBoundary()

@@ -51,9 +51,9 @@ FetchContent_Declare(whisper
     URL_HASH SHA256=147267177eef7b22ec3d2476dd514d1b12e160e176230b740e3d1bd600118447
 )
 
-# Built as a static library, CPU-only — all GPU/accelerator backends and the
-# upstream examples/tests are disabled before pulling the project in, except
-# Apple's Accelerate framework on macOS (below).  Linking the `whisper` target
+# Built as a static library — all GPU/accelerator backends and the upstream
+# examples/tests are disabled before pulling the project in, except Apple's
+# Accelerate framework on macOS and Metal on Apple silicon (below).  Linking the `whisper` target
 # transitively provides ggml and the whisper.h include path.
 #
 # These are forced CACHE values (not plain variables) so they win regardless of
@@ -62,8 +62,6 @@ set(BUILD_SHARED_LIBS        OFF CACHE BOOL "" FORCE)   # static whisper + ggml
 set(WHISPER_BUILD_TESTS      OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_EXAMPLES   OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER     OFF CACHE BOOL "" FORCE)
-set(GGML_METAL               OFF CACHE BOOL "" FORCE)   # no Apple GPU
-set(GGML_METAL_EMBED_LIBRARY OFF CACHE BOOL "" FORCE)
 set(GGML_CUDA                OFF CACHE BOOL "" FORCE)
 set(GGML_VULKAN              OFF CACHE BOOL "" FORCE)
 set(GGML_OPENCL              OFF CACHE BOOL "" FORCE)
@@ -86,6 +84,26 @@ else()
 endif()
 set(GGML_ACCELERATE          ${TT_ACCELERATE} CACHE BOOL "" FORCE)
 set(GGML_BLAS                ${TT_ACCELERATE} CACHE BOOL "" FORCE)   # vendor: Apple (Accelerate)
+
+# Apple silicon: the GPU, through Metal (WhisperDecoder::load falls back to the
+# CPU).  On an M1 Pro (base.en, six short clips) decoding took 0.09x the audio's
+# length instead of 0.44x, and the last text came ~0.15 s after stopping
+# instead of ~0.75 s, with the same number of word errors.  The first run of a
+# new build took ~15 s longer, while macOS compiled the shaders.
+# The shaders are embedded in the binary, so the bundle needs no extra file.
+# Not on Intel Macs, whose GPUs differ too much to rely on untested.
+set(TT_METAL OFF)
+if(APPLE)
+    set(TT_ARCHS "${CMAKE_OSX_ARCHITECTURES}")
+    if(NOT TT_ARCHS)
+        set(TT_ARCHS "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    if(TT_ARCHS STREQUAL "arm64")
+        set(TT_METAL ON)
+    endif()
+endif()
+set(GGML_METAL               ${TT_METAL} CACHE BOOL "" FORCE)
+set(GGML_METAL_EMBED_LIBRARY ${TT_METAL} CACHE BOOL "" FORCE)
 
 # Don't run Qt autogen (moc/uic/rcc) over the whisper.cpp sources.
 set(CMAKE_AUTOMOC OFF)
@@ -195,6 +213,9 @@ add_library(tracktype_stt STATIC
 )
 target_include_directories(tracktype_stt PUBLIC src/stt)
 target_link_libraries(tracktype_stt PUBLIC tracktype_core whisper)
+if(TT_METAL)
+    target_compile_definitions(tracktype_stt PRIVATE TRACKTYPE_METAL)
+endif()
 
 # Speech models: the catalog of those on offer (ModelCatalog), and finding a
 # model file on disk or downloading and verifying it (Qt Network, which only
@@ -207,6 +228,9 @@ add_library(tracktype_models STATIC
 target_include_directories(tracktype_models PUBLIC src/models)
 target_link_libraries(tracktype_models PUBLIC tracktype_core)   # logging
 target_link_libraries(tracktype_models PRIVATE Qt6::Network)
+if(TT_METAL)   # offers a model too slow for a CPU
+    target_compile_definitions(tracktype_models PRIVATE TRACKTYPE_METAL)
+endif()
 
 # The user's preferences (AppSettings) and the window's saved state: what they
 # are, the rules that tie them together, and how they are stored.  Qt Core

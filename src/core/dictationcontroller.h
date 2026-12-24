@@ -58,6 +58,7 @@ public:
     // reliably (keystroke mode), which the caller decides.
     void setInjectPartials(bool enabled)                 { m_injectPartials = enabled; }
     void setAutoFormat(bool enabled)                     { m_session.processor.setAutoFormat(enabled); }
+    void setInlineCommands(bool enabled)                 { m_session.processor.setInlineCommands(enabled); }
     void setCommands(const QMap<QString, QString>& cmds) { m_session.processor.setCommands(cmds); }
 
     // Load (or switch to) the speech model at `path`.  A running session is

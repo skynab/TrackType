@@ -1,7 +1,9 @@
 # Building TrackType
 
 TrackType is a Qt 6 (C++17) app that uses **whisper.cpp** for on-device
-speech-to-text. It builds CPU-only on Windows, macOS, and Linux.
+speech-to-text. Recognition uses the GPU (Metal) on Apple silicon, and the CPU on
+Windows, Linux and Intel Macs. The first launch of a new build on Apple silicon can
+take some seconds longer to load the model, while macOS compiles the GPU code.
 
 ## Prerequisites
 
@@ -75,7 +77,8 @@ On first run the app downloads `ggml-base.en.bin` into the per-user data
 directory (`QStandardPaths::AppLocalDataLocation/models/`) with a progress
 dialog and SHA-256 verification; if offline it reports the failure and continues.
 You can also put one of the catalog's model files there by hand (an offline
-install, say), or pick a different model in **Settings → Speech model**.  Any
+install, say), or pick a different model in **Settings → Speech model**.  The
+Large model is offered only on Apple silicon: it is too slow without the GPU.  Any
 other whisper model in ggml format can go there too, as a `.bin` file of any
 name: Settings lists it by file name the next time it opens.  TrackType has
 nothing to check such a file against, so it is used as it is.  While a chosen one

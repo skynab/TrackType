@@ -235,6 +235,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">Base — multilíngue</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">Pequeno — multilíngue (mais preciso, mais lento)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">Grande — multilíngue (o mais preciso, o mais lento)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -586,8 +594,20 @@ Instale &apos;onboard&apos; ou &apos;florence&apos;.</translation>
         <translation>Toques de tecla simulados</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">Reconhecer comandos também dentro de uma frase</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (não encontrado)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">Separe com vírgulas</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">Nomes e termos:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

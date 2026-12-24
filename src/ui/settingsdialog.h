@@ -63,6 +63,7 @@ private:
     void buildUi(const QList<AudioInputDevice>& inputDevices);
     QWidget* buildWindowPage();      // the "Window" tab
     QWidget* buildDictationPage(const QList<AudioInputDevice>& inputDevices);   // "Dictation"
+    QWidget* buildCommandsPage();    // "Voice commands"
     void loadFrom(const AppSettings& s);
     AppSettings readUi() const;
     void retranslateUi();
@@ -108,6 +109,8 @@ private:
     QComboBox*   m_cmbSttLanguage    = nullptr;
     QComboBox*   m_cmbInjectMode     = nullptr;
     QCheckBox*   m_chkInjectPartials = nullptr;
+    QCheckBox*   m_chkAutoFormat     = nullptr;
+    QCheckBox*   m_chkInlineCommands = nullptr;
     QLabel*      m_lblTypingProblem  = nullptr;   // hidden while there is none
     QLabel*      m_lblPermissions    = nullptr;   // these two: only with a page to open
     QPushButton* m_btnAccessibility  = nullptr;

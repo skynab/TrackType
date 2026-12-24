@@ -3,6 +3,7 @@
 #include <QMap>
 #include <QPoint>
 #include <QString>
+#include <QStringList>
 
 #include <memory>
 #include <optional>
@@ -44,6 +45,8 @@ struct AppSettings {
     // chose: while the model's file is missing, AppController uses another.
     QString sttModel    = ModelCatalog::defaultModelName();
     QString sttLanguage = "en";
+    // Names and terms the recognizer should expect, spelled as here.
+    QStringList vocabulary;
 
     // Text injection of recognized speech.
     InjectionMode injectionMode = InjectionMode::Type;
@@ -57,6 +60,9 @@ struct AppSettings {
     // Voice commands: spoken phrase → output text (the "{|}" marker positions the
     // caret).  Starts as the built-in commands; the user may remove them all.
     QMap<QString, QString> commands = TranscriptProcessor::defaultCommands();
+    // Also inside a sentence, not only said on their own.  Off by default: "a
+    // long period of time" could then not be dictated.
+    bool inlineCommands = false;
 
     // Language (ISO code: "en", "fr", "es", "zh_CN", "ja", "ko", …)
     QString language = "en";
@@ -75,6 +81,8 @@ struct AppSettings {
     //   * a UI language there is a translation for, else English;
     //   * live partials only when typing keystrokes: a partial is retracted
     //     with Backspace, which a clipboard paste cannot be;
+    //   * vocabulary terms trimmed, each once, none empty;
+    //   * commands inside a sentence only with auto-format, which fits them in;
     //   * sliding off screen only when locked to an edge.
     AppSettings normalized(const ModelCatalog& models) const;
 
@@ -85,6 +93,8 @@ struct AppSettings {
     static bool speechLanguageSelectable(const ModelCatalog& models, const QString& sttModel);
     //   * live partials only when typing keystrokes;
     static bool partialsAvailable(InjectionMode mode);
+    //   * commands inside a sentence only with auto-format;
+    static bool inlineCommandsAvailable(bool autoFormat);
     //   * sliding off screen only when locked to an edge.
     static bool edgeHideAvailable(EdgeLock lock);
 
@@ -103,7 +113,7 @@ struct AppSettings {
     // written by a build from before versions; load() reads each version the
     // way it was meant, so a change of meaning (or a renamed key) bumps this
     // and adds a case there, and existing settings carry over.
-    static constexpr int kStoreVersion = 1;
+    static constexpr int kStoreVersion = 2;
 
     // The user's settings file, the one existing installs already have.
     static std::unique_ptr<QSettings> openStore();

@@ -15,6 +15,8 @@ private slots:
     void disabledIsPassthrough();
     void previewDoesNotMutateState();
     void blankSegmentsIgnored();
+    void noSpacesInChineseAndJapanese();
+    void spacesInKorean();
 };
 
 void TextNormalizerTest::capitalizesFirstSegment()
@@ -75,6 +77,25 @@ void TextNormalizerTest::blankSegmentsIgnored()
     QCOMPARE(n.normalize("   "), QString());
     // A blank segment must not consume the document-start state.
     QCOMPARE(n.normalize("start"), QStringLiteral("Start"));
+}
+
+void TextNormalizerTest::noSpacesInChineseAndJapanese()
+{
+    TextNormalizer n;
+    QCOMPARE(n.normalize("你好。"),        QStringLiteral("你好。"));
+    QCOMPARE(n.previewPartial("世界"),     QStringLiteral("世界"));
+    QCOMPARE(n.normalize("こんにちは"),    QStringLiteral("こんにちは"));
+    QCOMPARE(n.normalize("カレー"),        QStringLiteral("カレー"));
+    QCOMPARE(n.normalize("𠮷野家？"),      QStringLiteral("𠮷野家？"));   // beyond the BMP
+    QCOMPARE(n.normalize("yes"),           QStringLiteral("Yes"));   // after '？'
+    QCOMPARE(n.normalize("indeed"),        QStringLiteral(" indeed"));
+}
+
+void TextNormalizerTest::spacesInKorean()
+{
+    TextNormalizer n;
+    QCOMPARE(n.normalize("안녕하세요."), QStringLiteral("안녕하세요."));
+    QCOMPARE(n.normalize("반갑습니다"),  QStringLiteral(" 반갑습니다"));
 }
 
 QTEST_APPLESS_MAIN(TextNormalizerTest)

@@ -223,6 +223,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">Base — multilingüe</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">Pequeño — multilingüe (más preciso, más lento)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">Grande — multilingüe (el más preciso, el más lento)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -566,8 +574,20 @@ Instale &apos;onboard&apos; o &apos;florence&apos;.</translation>
         <translation>Pulsaciones simuladas</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">Reconocer también comandos dentro de una frase</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (no encontrado)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">Separar con comas</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">Nombres y términos:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

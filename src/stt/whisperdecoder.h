@@ -9,7 +9,8 @@ struct whisper_context;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  WhisperDecoder — a whisper.cpp model behind SpeechDecoder: the blocking
-//  whisper calls and nothing else.  CPU only; each call uses up to 8 threads.
+//  whisper calls and nothing else.  On Apple silicon it uses
+//  the GPU (Metal), else the CPU alone, with up to 8 threads for each call.
 //  What to decode and when is RecognitionSession's.
 // ─────────────────────────────────────────────────────────────────────────────
 class WhisperDecoder final : public SpeechDecoder

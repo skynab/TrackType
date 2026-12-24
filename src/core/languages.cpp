@@ -35,6 +35,11 @@ const QList<Language>& speech()
         {QStringLiteral("zh"), QStringLiteral("中文")},
         {QStringLiteral("ja"), QStringLiteral("日本語")},
         {QStringLiteral("ko"), QStringLiteral("한국어")},
+        {QStringLiteral("cs"), QStringLiteral("Čeština")},
+        {QStringLiteral("hi"), QStringLiteral("हिन्दी")},
+        {QStringLiteral("ar"), QStringLiteral("العربية")},
+        {QStringLiteral("bn"), QStringLiteral("বাংলা")},
+        {QStringLiteral("ur"), QStringLiteral("اردو")},
     };
     return list;
 }

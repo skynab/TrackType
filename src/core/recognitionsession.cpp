@@ -28,6 +28,19 @@ void RecognitionSession::setLanguage(const QString& setting)
     m_language.setSetting(setting);
 }
 
+void RecognitionSession::setVocabulary(const QStringList& terms)
+{
+    m_vocabulary.clear();
+    for (const QString& term : terms) {
+        const QString next = m_vocabulary.isEmpty() ? term : QStringLiteral(", ") + term;
+        if (m_vocabulary.size() + next.size() >= kMaxVocabularyChars)
+            break;
+        m_vocabulary += next;
+    }
+    if (!m_vocabulary.isEmpty())
+        m_vocabulary += QLatin1Char('.');
+}
+
 void RecognitionSession::setOptions(const DecodeOptions& options)
 {
     m_options = options;
@@ -110,8 +123,12 @@ std::optional<QString> RecognitionSession::decode(const QByteArray& pcm, bool pa
     // decoding them quickly is what keeps the recognizer from falling behind.
     request.beamSize = partial ? 1 : m_options.beamSize;
     request.language = chooseLanguage(samples, partial, voicedMs);
-    if (m_options.useContext)
-        request.prompt = m_context;
+    request.prompt   = m_vocabulary;
+    if (m_options.useContext && !m_context.isEmpty()) {
+        if (!request.prompt.isEmpty())
+            request.prompt += QLatin1Char(' ');
+        request.prompt += m_context;
+    }
 
     return m_decoder->transcribe(samples, request);
 }

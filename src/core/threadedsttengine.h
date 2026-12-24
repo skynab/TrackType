@@ -52,6 +52,7 @@ public:
     bool isModelLoaded() const override { return m_modelLoaded.load(); }
     bool isRunning() const override     { return m_running.load(); }
     void setLanguage(const QString& lang) override;
+    void setVocabulary(const QStringList& terms) override;
 
     // How utterances are decoded (the dictation eval compares settings).
     void setDecodeOptions(const DecodeOptions& options);

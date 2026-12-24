@@ -235,6 +235,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">أساسي — متعدد اللغات</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">صغير — متعدد اللغات (أكثر دقة، أبطأ)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">كبير — متعدد اللغات (الأكثر دقة، الأبطأ)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -586,8 +594,20 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>ضغطات مفاتيح محاكاة</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">التعرف على الأوامر داخل الجملة أيضًا</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (غير موجود)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">افصل بينها بفواصل</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">الأسماء والمصطلحات:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

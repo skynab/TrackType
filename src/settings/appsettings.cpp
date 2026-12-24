@@ -21,12 +21,14 @@ constexpr char kAudioFeedback[]    = "audio/enabled";
 constexpr char kInputDevice[]      = "audio/inputDevice";
 constexpr char kSttModel[]         = "stt/model";
 constexpr char kSttLanguage[]      = "stt/language";
+constexpr char kVocabulary[]       = "stt/vocabulary";
 constexpr char kInjectionMode[]    = "inject/mode";
 constexpr char kInjectPartials[]   = "inject/partials";
 constexpr char kAutoFormat[]       = "inject/autoFormat";
 constexpr char kHotkey[]           = "hotkey/sequence";
 constexpr char kHotkeyPushToTalk[] = "hotkey/pushToTalk";
 constexpr char kCommands[]         = "commands";
+constexpr char kInlineCommands[]   = "inject/inlineCommands";
 constexpr char kLanguage[]         = "language";
 constexpr char kWindowPosition[]   = "window/pos";      // WindowState
 
@@ -35,7 +37,19 @@ constexpr char kWindowPosition[]   = "window/pos";      // WindowState
 //         user emptied or one never written; it loads as the built-in commands.
 //   1     save() writes "commands" every time, so what is stored (even nothing)
 //         is the user's list.
+//   2     More built-in commands.  A list saved before that still holds just the
+//         old ones if the user never changed it, and loads as the new ones.
 constexpr char kStoreVersionKey[]  = "settings/version";
+
+// The built-in commands up to store version 1.
+QMap<QString, QString> oldDefaultCommands()
+{
+    return {
+        {QStringLiteral("new line"), QStringLiteral("\n")},
+        {QStringLiteral("period"),   QStringLiteral(".")},
+        {QStringLiteral("brackets"), QStringLiteral("[{|}]")},
+    };
+}
 
 // The settings file: QSettings(organization, application).  Named here rather
 // than left to a default-constructed QSettings: that one uses
@@ -67,9 +81,11 @@ void eachPreference(Settings& s, Visit&& visit)
     visit(kInputDevice,      s.inputDevice);
     visit(kSttModel,         s.sttModel);
     visit(kSttLanguage,      s.sttLanguage);
+    visit(kVocabulary,       s.vocabulary);
     visit(kInjectionMode,    s.injectionMode);
     visit(kInjectPartials,   s.injectPartials);
     visit(kAutoFormat,       s.autoFormat);
+    visit(kInlineCommands,   s.inlineCommands);
     visit(kHotkey,           s.hotkey);
     visit(kHotkeyPushToTalk, s.hotkeyPushToTalk);
     visit(kLanguage,         s.language);
@@ -124,6 +140,11 @@ bool AppSettings::partialsAvailable(InjectionMode mode)
     return mode == InjectionMode::Type;
 }
 
+bool AppSettings::inlineCommandsAvailable(bool autoFormat)
+{
+    return autoFormat;
+}
+
 bool AppSettings::edgeHideAvailable(EdgeLock lock)
 {
     return lock != EdgeLock::None;
@@ -150,6 +171,16 @@ AppSettings AppSettings::normalized(const ModelCatalog& models) const
     if (!partialsAvailable(s.injectionMode))
         s.injectPartials = false;
 
+    s.vocabulary.clear();
+    for (const QString& term : vocabulary) {
+        const QString t = term.simplified();
+        if (!t.isEmpty() && !s.vocabulary.contains(t))
+            s.vocabulary << t;
+    }
+
+    if (!inlineCommandsAvailable(s.autoFormat))
+        s.inlineCommands = false;
+
     if (!edgeHideAvailable(s.edgeLock))
         s.edgeHide = false;
 
@@ -170,6 +201,8 @@ AppSettings AppSettings::load(const QSettings& store)
         s.commands.clear();
         for (auto it = stored.constBegin(); it != stored.constEnd(); ++it)
             s.commands.insert(it.key(), it.value().toString());
+        if (version < 2 && s.commands == oldDefaultCommands())
+            s.commands = TranscriptProcessor::defaultCommands();
     }
     return s;
 }

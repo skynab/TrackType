@@ -46,10 +46,21 @@ std::unique_ptr<WhisperDecoder> WhisperDecoder::load(const QString& path)
     static std::once_flag routed;
     std::call_once(routed, []{ whisper_log_set(&logFromWhisper, nullptr); });
 
+    const QByteArray file = path.toUtf8();
     whisper_context_params cparams = whisper_context_default_params();
-    cparams.use_gpu = false;   // CPU-only build
-
-    whisper_context* ctx = whisper_init_from_file_with_params(path.toUtf8().constData(), cparams);
+    whisper_context* ctx = nullptr;
+#ifdef TRACKTYPE_METAL
+    // Without a GPU it can use, whisper takes the CPU by itself; one that fails
+    // to load the model leaves it to the CPU below.
+    cparams.use_gpu = true;
+    ctx = whisper_init_from_file_with_params(file.constData(), cparams);
+    if (!ctx)
+        qCWarning(lcStt, "could not load the model on the GPU: trying the CPU");
+#endif
+    if (!ctx) {
+        cparams.use_gpu = false;
+        ctx = whisper_init_from_file_with_params(file.constData(), cparams);
+    }
     if (!ctx)
         return nullptr;
     return std::unique_ptr<WhisperDecoder>(new WhisperDecoder(ctx));

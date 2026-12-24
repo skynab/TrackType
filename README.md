@@ -17,6 +17,7 @@ downloaded, dictating needs no network.
 - **Live transcript preview** — see partial results before they're committed
 - **Special words → characters** — say "brackets" to insert `[ ]`, "new line"
   for a line break, etc. (user-editable command map)
+- **Your own vocabulary** — list names and terms so they are spelled your way
 - **Multilingual UI** — English, Čeština, Français, Español, 中文简体, 日本語,
   한국어, and more; language switches live without restart
 - **System tray** — minimize to tray; click the icon to restore
@@ -75,9 +76,22 @@ Settings, or with a tray notification at launch.
    Injection** removes the last committed text (and any live partial after it,
    which is typed again as you go on).
 5. **Voice commands** (Settings → *Voice commands*) map a spoken phrase to output
-   text — built in: *"new line"* → newline, *"period"* → `.`, *"brackets"* →
-   `[]` with the caret placed between. The table is editable and saved; the
-   `{|}` marker in an output positions the caret.
+   text — built in: *"new line"*, *"new paragraph"*, punctuation (*"period"* or
+   *"full stop"*, *"comma"*, *"question mark"*, *"exclamation mark"*, *"colon"*,
+   *"semicolon"*, *"hyphen"*), and *"brackets"*, *"parentheses"* and *"quotes"*
+   with the caret placed between. The table is editable and saved; the `{|}`
+   marker in an output positions the caret. With auto-format on, the output is
+   spaced to fit the text around it.
+
+   A phrase counts as a command only when said on its own, with a pause before
+   and after. Turn on *Also recognize commands within a sentence* to say
+   "hello comma world" in one go; the phrases can then not be dictated as words
+   ("a long period of time"). That needs auto-format, and works only in
+   languages written with spaces between words.
+6. **Names and terms** (Settings → *Dictation*) lists words the recognizer should
+   expect, separated by commas, so that they come out spelled as you wrote them.
+   It helps rather than guarantees. There is room for about 400 characters; put
+   the most important first, as the rest is ignored.
 
 See [BUILD.md](BUILD.md) for building, tests, model setup, and per-OS permissions.
 

@@ -223,6 +223,14 @@
         <source>Base — multilingual</source>
         <translation type="unfinished">기본 — 다국어</translation>
     </message>
+    <message>
+        <source>Small — multilingual (more accurate, slower)</source>
+        <translation type="unfinished">소형 — 다국어 (더 정확함, 더 느림)</translation>
+    </message>
+    <message>
+        <source>Large — multilingual (most accurate, slowest)</source>
+        <translation type="unfinished">대형 — 다국어 (가장 정확함, 가장 느림)</translation>
+    </message>
 </context>
 <context>
     <name>ModelDialogs</name>
@@ -566,8 +574,20 @@ Please install &apos;onboard&apos; or &apos;florence&apos;.</source>
         <translation>가상 키 입력</translation>
     </message>
     <message>
+        <source>Also recognize commands within a sentence</source>
+        <translation type="unfinished">문장 안의 명령도 인식</translation>
+    </message>
+    <message>
         <source>%1 (not found)</source>
         <translation type="unfinished">%1 (찾을 수 없음)</translation>
+    </message>
+    <message>
+        <source>Separate with commas</source>
+        <translation type="unfinished">쉼표로 구분</translation>
+    </message>
+    <message>
+        <source>Names and terms:</source>
+        <translation type="unfinished">이름 및 용어:</translation>
     </message>
     <message>
         <source>Clipboard paste</source>

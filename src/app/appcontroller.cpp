@@ -174,12 +174,15 @@ void AppController::pushSettings(const AppSettings* old)
         m_speechLanguage = language;
         m_engine->setLanguage(language);
     }
+    if (!old || s.vocabulary != old->vocabulary)
+        m_engine->setVocabulary(s.vocabulary);
 
     // Plain values, read at the next use.
     m_sink->setInjectionMode(s.injectionMode);
     m_dictation->setInjectPartials(s.injectPartials);
     m_dictation->setAutoFormat(s.autoFormat);
     m_dictation->setCommands(s.commands);
+    m_dictation->setInlineCommands(s.inlineCommands);
 
     // At first the model waits for start(); later a different one is fetched
     // and loaded now.  A download still running for the previous one is dropped

@@ -17,8 +17,10 @@
 #include <QHBoxLayout>
 #include <QKeySequenceEdit>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPainter>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QSlider>
 #include <QSvgRenderer>
 #include <QTabWidget>
@@ -257,15 +259,10 @@ void SettingsDialog::buildUi(const QList<AudioInputDevice>& inputDevices)
     langRow->addStretch(1);
     root->addLayout(langRow);
 
-    auto* commands = new CommandsEditor;
-    addText([commands]{ commands->retranslateUi(); });
-    bind([commands](const AppSettings& s){ commands->setCommands(s.commands); },
-         [commands](AppSettings& s){ s.commands = commands->commands(); });
-
     m_tabs = new QTabWidget;
     addTab(buildWindowPage(),                QT_TR_NOOP("Window"));
     addTab(buildDictationPage(inputDevices), QT_TR_NOOP("Dictation"));
-    addTab(commands,                         QT_TR_NOOP("Voice commands"));
+    addTab(buildCommandsPage(),              QT_TR_NOOP("Voice commands"));
     root->addWidget(m_tabs);
 
     // ── Buttons ───────────────────────────────────────────────
@@ -315,6 +312,27 @@ QWidget* SettingsDialog::buildWindowPage()
     addCheck(form, QT_TR_NOOP("Launch on system startup"), &AppSettings::launchOnStartup);
     addCheck(form, QT_TR_NOOP("Audio feedback"), &AppSettings::audioFeedback);
 
+    return page;
+}
+
+QWidget* SettingsDialog::buildCommandsPage()
+{
+    auto* page = new QWidget;
+    auto* lay  = new QVBoxLayout(page);
+    lay->setContentsMargins(0, 0, 0, 0);
+
+    auto* commands = new CommandsEditor;
+    addText([commands]{ commands->retranslateUi(); });
+    bind([commands](const AppSettings& s){ commands->setCommands(s.commands); },
+         [commands](AppSettings& s){ s.commands = commands->commands(); });
+    lay->addWidget(commands);
+
+    auto* form = new QFormLayout;
+    form->setContentsMargins(12, 0, 12, 12);
+    m_chkInlineCommands = addCheck(form, QT_TR_NOOP("Also recognize commands within a sentence"),
+                                   &AppSettings::inlineCommands);
+    m_chkInlineCommands->setObjectName("inlineCommands");
+    lay->addLayout(form);
     return page;
 }
 
@@ -372,6 +390,23 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     bind(m_cmbSttLanguage, &AppSettings::sttLanguage);
     form->addRow(makeLabel(QT_TR_NOOP("Speech language:")), m_cmbSttLanguage);
 
+    // Names and terms to expect, with commas between them.
+    auto* vocabulary = new QLineEdit;
+    vocabulary->setObjectName("vocabulary");
+    vocabulary->setMinimumWidth(220);
+    addText([vocabulary]{
+        vocabulary->setPlaceholderText(tr("Separate with commas"));
+    });
+    bind([vocabulary](const AppSettings& s){
+             vocabulary->setText(s.vocabulary.join(QStringLiteral(", ")));
+             vocabulary->setCursorPosition(0);
+         },
+         [vocabulary](AppSettings& s){
+             static const QRegularExpression comma(QStringLiteral("[,\u060C\u3001\uFF0C]"));
+             s.vocabulary = vocabulary->text().split(comma);   // normalized() tidies them
+         });
+    form->addRow(makeLabel(QT_TR_NOOP("Names and terms:")), vocabulary);
+
     // Text-injection mode + behaviour.
     m_cmbInjectMode = makeCombo();
     m_cmbInjectMode->setObjectName("injectMode");
@@ -383,7 +418,10 @@ QWidget* SettingsDialog::buildDictationPage(const QList<AudioInputDevice>& input
     m_chkInjectPartials = addCheck(form, QT_TR_NOOP("Type partial results live"),
                                    &AppSettings::injectPartials);
     m_chkInjectPartials->setObjectName("injectPartials");
-    addCheck(form, QT_TR_NOOP("Auto spacing && capitalization"), &AppSettings::autoFormat);
+    m_chkAutoFormat = addCheck(form, QT_TR_NOOP("Auto spacing && capitalization"),
+                               &AppSettings::autoFormat);
+    m_chkAutoFormat->setObjectName("autoFormat");
+    connect(m_chkAutoFormat, &QCheckBox::toggled, this, &SettingsDialog::updateEnabled);
 
     // Global dictation hotkey.
     auto* hotkey = new QKeySequenceEdit;   // only the first chord is used
@@ -430,6 +468,8 @@ void SettingsDialog::updateEnabled()
 
     m_chkInjectPartials->setEnabled(AppSettings::partialsAvailable(
         InjectionMode(m_cmbInjectMode->currentData().toInt())));
+    m_chkInlineCommands->setEnabled(
+        AppSettings::inlineCommandsAvailable(m_chkAutoFormat->isChecked()));
     m_chkEdgeHide->setEnabled(AppSettings::edgeHideAvailable(
         EdgeLock(m_cmbEdgeLock->currentData().toInt())));
 }

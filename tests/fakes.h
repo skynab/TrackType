@@ -60,11 +60,13 @@ public:
     QString           loadedPath;
     int               loads = 0;
     QStringList       languages;   // every setLanguage()
+    QList<QStringList> vocabularies;   // every setVocabulary()
     QList<QByteArray> fed;
     int               stops = 0;
 
     void loadModel(const QString& path) override { m_loaded = false; loadedPath = path; ++loads; }
     void setLanguage(const QString& lang) override { languages << lang; }
+    void setVocabulary(const QStringList& terms) override { vocabularies << terms; }
     bool isModelLoaded() const override { return m_loaded; }
     bool isRunning() const override     { return m_running; }
 
